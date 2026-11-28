@@ -710,6 +710,15 @@ one hollow with a 0.06 em outline. Firefox draws the marks in SVG text so; Chrom
 2026-11-27). Ruby is not in SVG, so nothing moves a mark outside one. In wrapped text (S17) the module makes the marks' effect on the line height
 that of ruby; the line breaker does not yet give a line that room, so a mark can reach into the line above (it is drawn, never cut off).
 
+**H30f `text-combine-upright`.** In vertical text (CSS Writing Modes 4) `all` combines the characters of its box and `digits n` each run of at most n
+ASCII digits (2 when n is left out); a sequence that a box boundary cuts, where the character across it would continue the sequence, does not
+combine (the module's `12<span>34</span>`, at risk in the module), and spans shaped as one run are told apart by their element. A composition is shaped
+by font as one horizontal run fitted into an em (its `combine_upright`: the face's `hwid`, `twid` or `qwid` when it has them for every character,
+and compressed otherwise), and placed as one upright character of the column: an em square on the column's middle, the glyphs centered across it
+and their em box along it, the pen moved an em (and the letter-spacing once). A compressed composition draws each glyph narrower about its origin.
+For emphasis it is one character, U+FFFC, which takes one mark. Firefox combines in SVG text so; Chromium does not apply the property to SVG text
+(probed 2026-11-27).
+
 **H30c `text-underline-position`.** Read from the element that declares the decoration (CSS Text Decoration 4: "It affects all decorations originating from this element"),
 with the zero position and direction of its table "Underline Offset Origin (Zero Position)", the line lying outside the zero position. `auto` is this library's choice: the
 line centered on the face's `post` underline position, or a tenth of the size below the baseline, and an offset from the alphabetic baseline. `from-font` puts the top of the

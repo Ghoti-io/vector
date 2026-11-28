@@ -1136,7 +1136,7 @@ PLANTS += [
     ('FV6', 'src/codec/svg/lower/lower_text.c', '    st->forbid_synthesis |= GFNT_SYNTHESIS_NO_POSITION;', '    st->forbid_synthesis |= 0;', 'font-synthesis-position: none forbids nothing'),
     # emphasis marks (design.md H30e)
     ('EM1', 'src/codec/svg/lower/lower_text.c', '        oy = st->emphasis_under ? y1 + ascent : y0 - descent;', '        oy = y0 - descent;', 'text-emphasis-position: under draws the marks over'),
-    ('EM2', 'src/codec/svg/lower/lower_text.c', '      const bool marked = gfnt_emphasis_marks_unit(cps + c, c_end - c);', '      const bool marked = c_end > c;', 'punctuation and spaces take marks'),
+    ('EM2', 'src/codec/svg/lower/lower_text.c', ': gfnt_emphasis_marks_unit(cps + c, c_end - c);', ': c_end > c;', 'punctuation and spaces take marks'),
     ('EM3', 'src/codec/svg/lower/lower_text.c', '      piece->has_color = glyphs[g].mark != 0;', '      piece->has_color = false;', 'a mark is painted with the fill, not text-emphasis-color'),
     ('EM4', 'src/codec/svg/lower/lower_text.c', '        oy = st->emphasis_left ? y1 + advance : y0;', '        oy = y0;', 'left puts vertical marks on the right'),
     ('EM5', 'src/codec/svg/lower/lower_text.c', '      const double cx = x0 + (x1 - x0) * ((double) u + 0.5) / (double) units;', '      const double cx = x0 + (x1 - x0) * ((double) u + 0.0) / (double) units;', 'a mark is put at the start of its character, not its middle'),
@@ -1148,6 +1148,14 @@ PLANTS += [
     ('NL2', 'src/codec/svg/lower/lower_text.c', '  if (before == 0x200B || after == 0x200B) {', '  if (before == 0x200C || after == 0x200C) {', 'a break beside a zero width space is a space'),
     ('NL3', 'src/codec/svg/lower/lower_text.c', '  return wide_b && wide_a && guni_script(before)', '  return wide_b && wide_a && false && guni_script(before)', 'a break between two ideographs is a space'),
     ('NL4', 'src/codec/svg/lower/lower_text.c', '        i = j; /* and the spaces after it */', '        (void) j; /* and the spaces after it */', 'the spaces after a removed break are kept'),
+    # text-combine-upright (design.md H30f)
+    ('TC1', 'src/codec/svg/lower/lower_text.c', '    shape->combine_upright = true;', '    shape->combine_upright = false;', 'a composition is not fitted into an em'),
+    ('TC2', 'src/codec/svg/lower/lower_text.c', '        out->y = comb_middle + comb_width / 2 - comb_pen - (double) sg->x_offset * s;', '        out->y = comb_middle - comb_pen - (double) sg->x_offset * s;', 'a composition starts at the middle of the column instead of being centered on it'),
+    ('TC3', 'src/codec/svg/lower/lower_text.c', '    *pen_x = comb_start + size0 + cs->letter_spacing;', '    *pen_x = comb_start + comb_width + cs->letter_spacing;', 'a composition takes its width, not an em, of the column'),
+    ('TC4', 'src/codec/svg/lower/lower_text.c', '    if (!cut && j - i <= (size_t) st->combine) {', '    if (!cut) {', 'a run of digits longer than the count combines'),
+    ('TC5', 'src/codec/svg/lower/lower_text.c', ' || !ONE_BOX(i, j);', ' || !ONE_BOX(i, i);', 'digits across a box boundary combine'),
+    ('TC6', 'src/codec/svg/lower/lower_text.c', '      if (glyphs[g].squeeze != 0) {\n        /* A composition', '      if (glyphs[g].squeeze < 0) {\n        /* A composition', 'a compressed composition is drawn at full width'),
+    ('TC7', 'src/codec/svg/lower/lower_text.c', '    if (gl->combined) {\n      units = 1;\n    }', '    if (gl->combined) {\n      units += 0;\n    }', 'a composition takes a mark for each of its characters'),
 ]
 
 

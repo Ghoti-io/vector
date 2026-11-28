@@ -87,6 +87,7 @@ typedef struct tstyle {
   bool emphasis_under;         ///< `text-emphasis-position`: `under` (else `over`).
   bool emphasis_left;          ///< ...and `left` (else `right`).
   GVEC_Svg_Color emphasis_color; ///< `text-emphasis-color`; `currentcolor` is the waist's foreground, as `color` is.
+  int combine;                 ///< `text-combine-upright`: 0 none, 1 all, or 2 to 4 for `digits` and its integer.
 } tstyle;
 
 /* The shapes of `text-emphasis-style`, and a string. */
@@ -125,7 +126,7 @@ static inline bool same_variations(const tstyle * a, const tstyle * b) {
 static inline bool same_font(const tstyle * a, const tstyle * b) {
   if (a->size != b->size || a->weight != b->weight || a->width != b->width || a->italic != b->italic || a->orientation != b->orientation || a->language != b->language || a->oblique != b->oblique || a->optical_none != b->optical_none || !same_variations(a, b) || a->family_count != b->family_count || !same_features(a, b) || a->size_adjust != b->size_adjust || a->rtl != b->rtl || a->bidi_override != b->bidi_override || a->dominant != b->dominant || a->alignment != b->alignment ||
       a->shift_length != b->shift_length || a->shift_sub != b->shift_sub || a->shift_super != b->shift_super || a->caps != b->caps || a->position != b->position ||
-      a->forbid_synthesis != b->forbid_synthesis) {
+      a->forbid_synthesis != b->forbid_synthesis || a->combine != b->combine) {
     return false;
   }
   for (size_t i = 0; i < a->family_count; i++) {
@@ -255,6 +256,9 @@ typedef struct tglyph {
   int mark_shape;    ///< For 2: EMPH_DOT to EMPH_SESAME.
   bool mark_open;    ///< For 2: hollow.
   GVEC_Svg_Color mark_color; ///< The mark's paint: `text-emphasis-color`.
+  bool combined;     ///< A glyph of a `text-combine-upright` composition: the composition is one upright character of the column.
+  bool combine_first; ///< ...its first glyph, which stands for the composition (an emphasis mark, a decoration's character).
+  double squeeze;    ///< The horizontal scale the composition's glyphs are drawn at to fit one em (font's combine_scale), or 0 for none.
 } tglyph;
 
 static inline bool same_coords(const tglyph * a, const tglyph * b) {

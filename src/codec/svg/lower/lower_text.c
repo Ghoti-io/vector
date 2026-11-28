@@ -902,6 +902,21 @@ static GVEC_Result span_style(tctx * t, const GVEC_Svg_Instance * inst, const ts
   if (r != GVEC_OK) {
     return r;
   }
+  /* `text-combine-upright` (CSS Writing Modes 4): `none`, `all`, or `digits` and an integer of 2 to 4 (2 when it is left out). */
+  st->combine = 0;
+  r = read_style(ctx, inst, GVEC_SVG_PROP_TEXT_COMBINE_UPRIGHT, &v, &ok);
+  if (r != GVEC_OK) {
+    return r;
+  }
+  if (ok && v.kind == GVEC_SVG_STYLE_KEYWORD && v.keyword) {
+    if (strcmp(v.keyword, "all") == 0) {
+      st->combine = 1;
+    }
+    else if (strncmp(v.keyword, "digits", 6) == 0) {
+      const int n = v.keyword[6] == ' ' && v.keyword[7] >= '0' && v.keyword[7] <= '9' && v.keyword[8] == 0 ? v.keyword[7] - '0' : 2;
+      st->combine = n >= 2 && n <= 4 ? n : 2;
+    }
+  }
   r = read_style(ctx, inst, GVEC_SVG_PROP_TEXT_ORIENTATION, &v, &ok);
   if (r != GVEC_OK || !ok) {
     t->refused = true;
@@ -2129,12 +2144,78 @@ static GFNT_Result shape_segment(const GFNT_Face * const * faces, size_t face_co
     const tloc * loc, GFNT_FaceRuns * out) {
   GFNT_Variation variation = {loc->coords, loc->count, 0};
   shape->variation = loc->count ? &variation : NULL;
+  if (mode == 3) {
+    /* A `text-combine-upright` composition: one horizontal run that font fits into an em (CSS Writing Modes 4, "Compression Rules"). */
+    shape->direction = GFNT_DIRECTION_LTR;
+    shape->combine_upright = true;
+    GFNT_Result r = gfnt_faces_shape(faces, face_count, cps, count, shape, NULL, out, NULL);
+    shape->combine_upright = false;
+    return r;
+  }
   if (mode == 1 || mode == 2) {
     shape->direction = mode == 2 ? GFNT_DIRECTION_TTB : rtl ? GFNT_DIRECTION_RTL : GFNT_DIRECTION_LTR;
     return gfnt_faces_shape(faces, face_count, cps, count, shape, NULL, out, NULL);
   }
   shape->direction = GFNT_DIRECTION_LTR; /* A vertical direction left by an upright stretch would shape this one as a single vertical run. */
   return gfnt_faces_shape_bidi(faces, face_count, cps, count, rtl ? GFNT_BIDI_RTL : GFNT_BIDI_LTR, shape, NULL, out, NULL);
+}
+
+/*
+ * Which characters of [from, to), one span's run, `text-combine-upright` combines (CSS Writing Modes 4): for `all`, the whole run; for `digits n`,
+ * each maximal sequence of ASCII digits of at most n. "the UA must ensure that the contents of the box effecting the combination are not part of an
+ * otherwise-combinable sequence that happens to begin or end outside the box": a sequence the run's boundary cuts, where the character on the other
+ * side would continue it, does not combine. `comb[i]` is for the character from + i.
+ */
+/* Whether the characters [a, b) are all of one element. */
+static bool one_box(const tctx * t, size_t a, size_t b) {
+  for (size_t i = a + 1; i < b; i++) {
+    if (t->styles[t->chars[i].style].inst != t->styles[t->chars[a].style].inst) {
+      return false;
+    }
+  }
+  return true;
+}
+
+static void combinable(const tctx * t, const tstyle * st, size_t from, size_t to, bool * comb) {
+  const size_t count = to - from;
+  for (size_t i = 0; i <= count; i++) {
+    comb[i] = false;
+  }
+  if (!st->combine || count == 0) {
+    return;
+  }
+  #define DIGIT(c) ((c) >= '0' && (c) <= '9')
+  const bool before = from > 0 && !t->chars[from].chunk_start && t->styles[t->chars[from - 1].style].combine;
+  const bool after = to < t->count && !t->chars[to].chunk_start && t->styles[t->chars[to].style].combine;
+  /* Spans that ask for one font are shaped as one run, so a box boundary can be inside the run too: a sequence across one does not combine. */
+  #define ONE_BOX(a, b) one_box(t, from + (a), from + (b))
+  if (st->combine == 1) {
+    const bool cut = (before && t->styles[t->chars[from - 1].style].combine == 1) || (after && t->styles[t->chars[to].style].combine == 1) ||
+        !ONE_BOX(0, count);
+    for (size_t i = 0; i < count && !cut; i++) {
+      comb[i] = true;
+    }
+    return;
+  }
+  for (size_t i = 0; i < count;) {
+    if (!DIGIT(t->chars[from + i].cp)) {
+      i++;
+      continue;
+    }
+    size_t j = i;
+    while (j < count && DIGIT(t->chars[from + j].cp)) {
+      j++;
+    }
+    const bool cut = (i == 0 && before && DIGIT(t->chars[from - 1].cp)) || (j == count && after && DIGIT(t->chars[to].cp)) || !ONE_BOX(i, j);
+    if (!cut && j - i <= (size_t) st->combine) {
+      for (size_t k = i; k < j; k++) {
+        comb[k] = true;
+      }
+    }
+    i = j;
+  }
+  #undef DIGIT
+  #undef ONE_BOX
 }
 
 /* Shape the characters [from, to) of one span: the faces its characters need (the first name of the list that maps each), shaped with fallback;
@@ -2282,13 +2363,21 @@ GVEC_Result gvec_lw_text_shape_run(tctx * t, const GVEC_Fonts * fonts, size_t fr
   size_t seg_count = 0;
 #define SEG(n, f) seg[3 * (n) + (f)]
   if (t->vertical) {
-    /* Upright characters are shaped on the vertical axis (mode 2), the others lie on their side and are shaped as horizontal text (mode 0). */
+    /* Upright characters are shaped on the vertical axis (mode 2), the others lie on their side and are shaped as horizontal text (mode 0), and the
+     * characters `text-combine-upright` combines are each a composition of their own (mode 3). */
+    bool * comb = gvec_arena_array(&ctx->arena, count + 1, sizeof *comb, sizeof *comb);
+    if (!comb) {
+      return GVEC_ERR_OOM;
+    }
+    combinable(t, st, from, to, comb);
     size_t start = 0;
     for (size_t i = 1; i <= count; i++) {
-      if (i == count || upright(st, cps[i]) != upright(st, cps[start])) {
+      const bool split = comb[start] ? !comb[i] || i == count || (st->combine > 1 && (cps[i] < '0' || cps[i] > '9'))
+                                     : comb[i] || upright(st, cps[i]) != upright(st, cps[start]);
+      if (i == count || split) {
         SEG(seg_count, 0) = start;
         SEG(seg_count, 1) = i - start;
-        SEG(seg_count, 2) = upright(st, cps[start]) ? 2 : 0;
+        SEG(seg_count, 2) = comb[start] ? 3 : upright(st, cps[start]) ? 2 : 0;
         seg_count++;
         start = i;
       }
@@ -2360,6 +2449,28 @@ GVEC_Result gvec_lw_text_shape_run(tctx * t, const GVEC_Fonts * fonts, size_t fr
       memset(&other[k], 0, sizeof other[k]);
     }
   }
+  /* A composition of `text-combine-upright` (CSS Writing Modes 4, "Layout Rules"): one upright character of the column, an em square whose middle
+   * is the column's middle; its glyphs, composed left to right and fitted into the em by font, are centered in it across the column, and their em
+   * box along it. The dx and dy of its first character move it; letter-spacing is not applied inside it, and once after it. */
+  const bool composing = SEG(si, 2) == 3;
+  double comb_width = 0, comb_start = 0, comb_middle = 0, comb_pen = 0;
+  size_t comb_first = SIZE_MAX;
+  if (composing) {
+    const size_t first_ch = from + seg_from;
+    *pen_x += t->chars[first_ch].dx;
+    *pen_y += t->chars[first_ch].dy;
+    t->chars[first_ch].dx = t->chars[first_ch].dy = 0;
+    comb_start = *pen_x;
+    comb_middle = *pen_y;
+    for (size_t i = 0; i < runs.count; i++) {
+      uint16_t u = 0;
+      if (gfnt_face_units_per_em(faces[runs.runs[i].face], &u, NULL) == GFNT_OK && u) {
+        for (size_t g = 0; g < runs.runs[i].run.count; g++) {
+          comb_width += (double) runs.runs[i].run.glyphs[g].x_advance * size0 / (double) u;
+        }
+      }
+    }
+  }
   for (size_t i = 0; result == GVEC_OK && i < runs.count; i++) {
     const GFNT_FaceRun * fr = &runs.runs[i];
     if (other[cls[fr->face]].runs) {
@@ -2418,6 +2529,40 @@ GVEC_Result gvec_lw_text_shape_run(tctx * t, const GVEC_Fonts * fonts, size_t fr
       size_t ch = from + seg_from + sg->cluster;
       if (ch >= to) {
         ch = to - 1;
+      }
+      if (composing) {
+        /* In the frame the column is laid out in, along the line is +x and across it +y is the column's left: a glyph's place across the column,
+         * left to right, is at -y. */
+        tglyph * out = &glyphs[(*glyph_count)++];
+        memset(out, 0, sizeof *out);
+        out->face = faces[fr->face];
+        out->coords = stable[fr->face];
+        out->coord_count = locs[fr->face].count;
+        out->id = sg->glyph;
+        out->sideways = false;
+        out->x = comb_start + size0 / 2 + (ascent + descent) / 2 - (double) sg->y_offset * s;
+        out->y = comb_middle + comb_width / 2 - comb_pen - (double) sg->x_offset * s;
+        comb_pen += (double) sg->x_advance * s;
+        out->style = t->chars[ch].style;
+        out->cell_x0 = comb_start;
+        out->cell_x1 = comb_start + size0;
+        out->cell_y0 = comb_middle - size0 / 2;
+        out->cell_y1 = comb_middle + size0 / 2;
+        out->advance = comb_first == SIZE_MAX ? size0 : 0;
+        out->ch = ch;
+        out->base = comb_middle;
+        const size_t head = from + seg_from;
+        out->rotate = t->chars[head].has_rotate ? t->chars[head].rotate : 0;
+        const size_t own = (size_t) (out - glyphs);
+        if (comb_first == SIZE_MAX) {
+          comb_first = own;
+          out->combine_first = true;
+        }
+        out->pivot = comb_first;
+        out->size = size;
+        out->combined = true;
+        out->squeeze = fr->run.combine_scale ? (double) fr->run.combine_scale / 16384.0 : 0;
+        continue;
       }
       *pen_x += t->chars[ch].dx;
       *pen_y += t->chars[ch].dy;
@@ -2494,6 +2639,15 @@ GVEC_Result gvec_lw_text_shape_run(tctx * t, const GVEC_Fonts * fonts, size_t fr
         out->trail = *pen_x - (out->cell_x0 + advance);
         out->cell_x1 = *pen_x;
       }
+    }
+  }
+  if (composing && comb_first != SIZE_MAX) {
+    /* The composition takes an em of the column, and the letter-spacing of its first character once. */
+    const tstyle * cs = &t->styles[t->chars[from + seg_from].style];
+    *pen_x = comb_start + size0 + cs->letter_spacing;
+    glyphs[comb_first].trail = cs->letter_spacing;
+    for (size_t k = comb_first; k < *glyph_count; k++) {
+      glyphs[k].cell_x1 = *pen_x;
     }
   }
   gfnt_face_runs_free(&runs);
@@ -2777,7 +2931,7 @@ static GVEC_Result emphasis_marks(gvec_lw_ctx * ctx, tctx * t, const GVEC_Svg_El
   for (size_t g = 0; g < base_count; g++) {
     const tglyph * gl = &glyphs[g];
     const tstyle * st = &t->styles[gl->style];
-    if (!st->emphasis || gl->hidden || (g > 0 && glyphs[g - 1].ch == gl->ch)) {
+    if (!st->emphasis || gl->hidden || (g > 0 && glyphs[g - 1].ch == gl->ch) || (gl->combined && !gl->combine_first)) {
       continue;
     }
     /* The glyphs of this cluster, and the characters it is of: from its character to the next character any glyph begins at. */
@@ -2799,9 +2953,25 @@ static GVEC_Result emphasis_marks(gvec_lw_ctx * ctx, tctx * t, const GVEC_Svg_El
       y1 = glyphs[k].cell_y1 > y1 ? glyphs[k].cell_y1 : y1;
     }
     x1 -= gl->trail; /* the spacing after the cluster is not the character's */
+    if (gl->combined) {
+      /* A composition is "treated as a single glyph representing the Object Replacement Character U+FFFC" for emphasis: one unit, which takes a mark,
+       * across its em square. */
+      x0 = gl->cell_x0;
+      x1 = gl->cell_x0 + gl->advance;
+      y0 = gl->cell_y0;
+      y1 = gl->cell_y1;
+      size_t k = g + 1;
+      while (k < base_count && glyphs[k].combined && !glyphs[k].combine_first) {
+        k++;
+      }
+      ch_end = k < base_count ? glyphs[k].ch : t->count;
+    }
     size_t units = 0;
     for (size_t c = gl->ch; c < ch_end; c++) {
       units += unit_start[c] || c == gl->ch;
+    }
+    if (gl->combined) {
+      units = 1;
     }
     const bool upright_marks = t->vertical && st->orientation != 2; /* a vertical typographic mode */
     const double m = st->size / 2;
@@ -2811,11 +2981,12 @@ static GVEC_Result emphasis_marks(gvec_lw_ctx * ctx, tctx * t, const GVEC_Svg_El
     size_t index = 0;
     for (size_t c = gl->ch; c < ch_end; index++) {
       size_t c_end = c + 1;
-      while (c_end < ch_end && !unit_start[c_end]) {
+      while (c_end < ch_end && (gl->combined || !unit_start[c_end])) {
         c_end++;
       }
       const size_t u = st->rtl ? units - 1 - index : index;
-      const bool marked = gfnt_emphasis_marks_unit(cps + c, c_end - c);
+      static const uint32_t replacement = 0xFFFC;
+      const bool marked = gl->combined ? gfnt_emphasis_marks_unit(&replacement, 1) : gfnt_emphasis_marks_unit(cps + c, c_end - c);
       c = c_end;
       if (!marked) {
         continue;
@@ -3729,7 +3900,7 @@ static GVEC_Result text_layout(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst
         continue;
       }
       const double slant = is_colour || t.vertical || glyphs[g].mark ? 0 : synthetic_slant(glyphs[g].face, &t.styles[glyphs[g].style]);
-      while (!is_colour && h < glyph_count && !glyphs[g].mark && !glyphs[h].mark && !(glyphs[g].on_path && glyphs[g].group) && (slant == 0 || glyphs[h].y == glyphs[g].y) && glyphs[h].style == glyphs[g].style && glyphs[h].face == glyphs[g].face && same_coords(&glyphs[h], &glyphs[g]) && glyphs[h].group == glyphs[g].group &&
+      while (!is_colour && h < glyph_count && !glyphs[g].mark && !glyphs[h].mark && glyphs[g].squeeze == 0 && glyphs[h].squeeze == 0 && !(glyphs[g].on_path && glyphs[g].group) && (slant == 0 || glyphs[h].y == glyphs[g].y) && glyphs[h].style == glyphs[g].style && glyphs[h].face == glyphs[g].face && same_coords(&glyphs[h], &glyphs[g]) && glyphs[h].group == glyphs[g].group &&
           glyphs[h].size == glyphs[g].size && glyphs[h].hidden == glyphs[g].hidden && glyphs[h].rotate == glyphs[g].rotate && (glyphs[g].rotate == 0 || glyphs[h].pivot == glyphs[g].pivot)) {
         h++;
       }
@@ -3862,6 +4033,17 @@ static GVEC_Result text_layout(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst
           r = gvec_lw_refuse(ctx, e, GVEC_LOWER_LIMIT, "a turn or a stretch of a glyph is past the range the waist can carry");
           break;
         }
+      }
+      if (glyphs[g].squeeze != 0) {
+        /* A composition of `text-combine-upright` too wide for its em is drawn narrower across the column, about the glyph's own origin, before its
+         * turn: font has already set the glyphs' places at that scale. */
+        const double sq[4] = {glyphs[g].squeeze, 0, 0, 1}, shift[2] = {glyphs[g].x * (1 - glyphs[g].squeeze), 0};
+        GSHGEOM_Map narrow, composed;
+        if (gshgeom_map_from_matrix(2, sq, shift, &narrow) != GSHGEOM_OK || !gvec_lw_compose(&piece->map, &narrow, &composed)) {
+          r = gvec_lw_refuse(ctx, e, GVEC_LOWER_LIMIT, "a composition of text-combine-upright is past the range the waist can carry");
+          break;
+        }
+        piece->map = composed;
       }
       if (slant != 0) {
         /* leaned about the baseline the run sits on: x' = x - slant * (y - baseline), before the glyph's own turn */

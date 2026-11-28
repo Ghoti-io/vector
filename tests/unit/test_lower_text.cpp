@@ -768,6 +768,87 @@ TEST(LowerText, InVerticalTextEmphasisMarksStandUprightBesideTheColumn) {
   EXPECT_NEAR(r.max.x - r.min.x, 0.3 * 50 * 2 * 0.8660254037844386, 0.2);
 }
 
+TEST(LowerText, CombinedTextIsOneUprightEmOfTheColumnCompressedToFitIt) {
+  // CSS Writing Modes 4, text-combine-upright. The test font's digits are 600 wide of a 1000 em at a size of 100: "12" is 1200, so font compresses
+  // it to the em (a scale of 1000/1200) and the two glyphs, 50 wide each, are centered across the column's middle (x 200): at 150 and 200. B after it
+  // starts an em further down the column.
+  Fonts f;
+  Lowered l;
+  ASSERT_TRUE(LowerText(f, "x=\"200\" y=\"0\" style=\"writing-mode: vertical-rl\"", "A<tspan style=\"text-combine-upright: all\">12</tspan>B", l));
+  ASSERT_EQ(l.Refusals(), (size_t) 0);
+  std::vector<GSHSCENE_Glyph_Run> runs;
+  std::vector<size_t> items;
+  for (size_t i = 0; i < l.Items(); i++) {
+    GSHSCENE_Glyph_Run run;
+    if (ReadRun(l, i, run)) {
+      runs.push_back(run);
+      items.push_back(i);
+    }
+  }
+  // A on its side, then each glyph of the composition a piece of its own (each narrowed about its origin), then B on its side.
+  ASSERT_EQ(runs.size(), (size_t) 4);
+  EXPECT_NEAR(runs[1].glyphs[0].x, 150.0, 1e-9);
+  EXPECT_NEAR(runs[2].glyphs[0].x, 200.0, 1e-9);
+  EXPECT_NEAR(runs[1].glyphs[0].y, runs[2].glyphs[0].y, 1e-9) << "side by side across the column";
+  EXPECT_NEAR(l.Item(items[1]).map.m[0][0], 13653.0 / 16384.0, 1e-9) << "narrowed by font's scale";
+  EXPECT_NEAR(l.Item(items[1]).map.m[1][0], 0.0, 1e-9) << "upright: not turned";
+  // B is an em (100) after the composition begins, which begins where A ends.
+  EXPECT_NEAR(runs[3].glyphs[0].y - runs[0].glyphs[0].y, 60.0 + 100.0, 1e-9);
+  // For emphasis the composition is one character (U+FFFC): A and the composition take a mark each, not three.
+  Lowered marked;
+  ASSERT_TRUE(LowerText(f, "x=\"200\" y=\"0\" style=\"writing-mode: vertical-rl; text-emphasis: filled circle\"",
+      "A<tspan style=\"text-combine-upright: all\">12</tspan>", marked));
+  size_t marks = 0;
+  for (size_t i = 0; i < marked.Items(); i++) {
+    GSHSCENE_Glyph_Run run;
+    marks += !ReadRun(marked, i, run);
+  }
+  EXPECT_EQ(marks, (size_t) 2);
+  // ...centered on the composition's em square, which runs down the column from A's end (60) for an em: its middle is at 110.
+  GSHGEOM_Bounds mark;
+  ASSERT_EQ(gshgeom_path_bounds(gshscene_resource_path(marked.Item(marked.Items() - 1).resource), &mark), GSHGEOM_OK);
+  EXPECT_NEAR((mark.min.y + mark.max.y) / 2, 110.0, 1e-9);
+  // A composition narrower than an em (one digit, 60) still takes an em of the column: B starts 60 + 100 after A.
+  Lowered one;
+  ASSERT_TRUE(LowerText(f, "x=\"200\" y=\"0\" style=\"writing-mode: vertical-rl\"", "A<tspan style=\"text-combine-upright: all\">1</tspan>B", one));
+  std::vector<GSHSCENE_Glyph_Run> one_runs;
+  for (size_t i = 0; i < one.Items(); i++) {
+    GSHSCENE_Glyph_Run run;
+    if (ReadRun(one, i, run)) {
+      one_runs.push_back(run);
+    }
+  }
+  ASSERT_EQ(one_runs.size(), (size_t) 3);
+  EXPECT_NEAR(one_runs[2].glyphs[0].y - one_runs[0].glyphs[0].y, 60.0 + 100.0, 1e-9);
+  EXPECT_NEAR(one_runs[1].glyphs[0].x, 170.0, 1e-9) << "60 wide, centered on 200";
+}
+
+TEST(LowerText, DigitsCombineOnlyInRunsOfAtMostTheirCountAndNotAcrossABoxBoundary) {
+  // Latin and digits lie on their side in vertical text (each glyph a turned piece); combined ones stand upright: count the upright pieces.
+  Fonts f;
+  auto upright = [&](const std::string & attributes, const std::string & body) {
+    Lowered l;
+    EXPECT_TRUE(LowerText(f, attributes, body, l)) << body;
+    size_t n = 0;
+    for (size_t i = 0; i < l.Items(); i++) {
+      GSHSCENE_Glyph_Run run;
+      if (ReadRun(l, i, run) && l.Item(i).map.m[1][0] == 0.0 && l.Item(i).map.m[0][0] != 1.0) {
+        n += run.glyph_count;  // upright and narrowed: a composition's glyph
+      }
+    }
+    return n;
+  };
+  const std::string v = "x=\"200\" y=\"0\" style=\"writing-mode: vertical-rl\"";
+  EXPECT_EQ(upright(v, "A<tspan style=\"text-combine-upright: digits\">12</tspan>"), (size_t) 2);
+  EXPECT_EQ(upright(v, "A<tspan style=\"text-combine-upright: digits\">123</tspan>"), (size_t) 0) << "three digits are more than two";
+  EXPECT_EQ(upright(v, "A<tspan style=\"text-combine-upright: digits 3\">123</tspan>"), (size_t) 3);
+  EXPECT_EQ(upright(v, "A<tspan style=\"text-combine-upright: digits\">12B34</tspan>"), (size_t) 4) << "each run of digits on its own";
+  // Two boxes whose digits would be one sequence without the boundary between them: neither combines (the module's `12<span>34</span>`).
+  EXPECT_EQ(upright(v, "A<tspan style=\"text-combine-upright: digits 4\">12<tspan>34</tspan></tspan>"), (size_t) 0);
+  // Horizontal text: no effect.
+  EXPECT_EQ(upright("x=\"0\" y=\"100\"", "A<tspan style=\"text-combine-upright: all\">12</tspan>"), (size_t) 0);
+}
+
 TEST(LowerText, ADecorationOnVerticalTextIsASetOfRectsTurnedWithTheLine) {
   Fonts f;
   Lowered tb;
