@@ -345,9 +345,6 @@ static const variant_keyword kVariants[] = {
   {"discretionary-ligatures", {"dlig", NULL}, true}, {"no-discretionary-ligatures", {"dlig", NULL}, false},
   {"historical-ligatures", {"hlig", NULL}, true}, {"no-historical-ligatures", {"hlig", NULL}, false},
   {"contextual", {"calt", NULL}, true}, {"no-contextual", {"calt", NULL}, false},
-  {"small-caps", {"smcp", NULL}, true}, {"all-small-caps", {"smcp", "c2sc", NULL}, true},
-  {"petite-caps", {"pcap", NULL}, true}, {"all-petite-caps", {"pcap", "c2pc", NULL}, true},
-  {"unicase", {"unic", NULL}, true}, {"titling-caps", {"titl", NULL}, true},
   {"lining-nums", {"lnum", NULL}, true}, {"oldstyle-nums", {"onum", NULL}, true},
   {"proportional-nums", {"pnum", NULL}, true}, {"tabular-nums", {"tnum", NULL}, true},
   {"diagonal-fractions", {"frac", NULL}, true}, {"stacked-fractions", {"afrc", NULL}, true},
@@ -355,7 +352,6 @@ static const variant_keyword kVariants[] = {
   {"jis78", {"jp78", NULL}, true}, {"jis83", {"jp83", NULL}, true}, {"jis90", {"jp90", NULL}, true}, {"jis04", {"jp04", NULL}, true},
   {"simplified", {"smpl", NULL}, true}, {"traditional", {"trad", NULL}, true},
   {"full-width", {"fwid", NULL}, true}, {"proportional-width", {"pwid", NULL}, true}, {"ruby", {"ruby", NULL}, true},
-  {"sub", {"subs", NULL}, true}, {"super", {"sups", NULL}, true},
 };
 
 /* The words of a computed `font-variant-*` value, each applied. `none` of the ligatures turns off every ligature. */
@@ -377,6 +373,24 @@ static bool apply_variant_words(tstyle * st, const char * text) {
           return false;
         }
       }
+    }
+    /* `font-variant-caps` and `font-variant-position` go to the shaper as what they ask for, not as features: whether the face has them, CSS's
+     * fallbacks and the synthetic forms are decided there, for every run alike (font's GFNT_ShapeCaps). */
+    static const struct {
+      const char * word;
+      GFNT_ShapeCaps caps;
+    } caps_words[] = {{"small-caps", GFNT_CAPS_SMALL}, {"all-small-caps", GFNT_CAPS_ALL_SMALL}, {"petite-caps", GFNT_CAPS_PETITE},
+        {"all-petite-caps", GFNT_CAPS_ALL_PETITE}, {"unicase", GFNT_CAPS_UNICASE}, {"titling-caps", GFNT_CAPS_TITLING}};
+    for (size_t k = 0; n && k < sizeof caps_words / sizeof caps_words[0]; k++) {
+      if (strlen(caps_words[k].word) == n && strncmp(caps_words[k].word, p, n) == 0) {
+        st->caps = caps_words[k].caps;
+      }
+    }
+    if (n == 3 && strncmp(p, "sub", 3) == 0) {
+      st->position = GFNT_POSITION_SUB;
+    }
+    else if (n == 5 && strncmp(p, "super", 5) == 0) {
+      st->position = GFNT_POSITION_SUPER;
     }
     for (size_t k = 0; n && k < sizeof kVariants / sizeof kVariants[0]; k++) {
       if (strlen(kVariants[k].word) == n && strncmp(kVariants[k].word, p, n) == 0) {
@@ -512,6 +526,8 @@ static bool apply_alternates(gvec_lw_ctx * ctx, tstyle * st, const char * text) 
 static GVEC_Result read_features(tctx * t, const GVEC_Svg_Instance * inst, tstyle * st) {
   gvec_lw_ctx * ctx = t->lw;
   st->feature_count = 0;
+  st->caps = GFNT_CAPS_NORMAL;
+  st->position = GFNT_POSITION_NORMAL;
   bool fits = true;
   static const GVEC_Svg_Property longhands[] = {GVEC_SVG_PROP_FONT_VARIANT_LIGATURES, GVEC_SVG_PROP_FONT_VARIANT_CAPS,
       GVEC_SVG_PROP_FONT_VARIANT_NUMERIC, GVEC_SVG_PROP_FONT_VARIANT_EAST_ASIAN, GVEC_SVG_PROP_FONT_VARIANT_POSITION};
@@ -761,6 +777,22 @@ static GVEC_Result span_style(tctx * t, const GVEC_Svg_Instance * inst, const ts
     return r;
   }
   st->synthesis_weight = !gvec_lw_keyword_is(&v, "none");
+  /* `font-synthesis-small-caps` and `font-synthesis-position` (CSS Fonts 4): `none` forbids the shaper's synthetic forms. */
+  st->forbid_synthesis = 0;
+  r = read_style(ctx, inst, GVEC_SVG_PROP_FONT_SYNTHESIS_SMALL_CAPS, &v, &ok);
+  if (r != GVEC_OK) {
+    return r;
+  }
+  if (ok && gvec_lw_keyword_is(&v, "none")) {
+    st->forbid_synthesis |= GFNT_SYNTHESIS_NO_SMALL_CAPS;
+  }
+  r = read_style(ctx, inst, GVEC_SVG_PROP_FONT_SYNTHESIS_POSITION, &v, &ok);
+  if (r != GVEC_OK) {
+    return r;
+  }
+  if (ok && gvec_lw_keyword_is(&v, "none")) {
+    st->forbid_synthesis |= GFNT_SYNTHESIS_NO_POSITION;
+  }
   r = read_style(ctx, inst, GVEC_SVG_PROP_TEXT_ORIENTATION, &v, &ok);
   if (r != GVEC_OK || !ok) {
     t->refused = true;
@@ -2080,6 +2112,11 @@ GVEC_Result gvec_lw_text_shape_run(tctx * t, const GVEC_Fonts * fonts, size_t fr
     }
   }
   shape.language = st->language;
+  shape.caps = st->caps;
+  shape.position = st->position;
+  shape.forbid_synthesis = st->forbid_synthesis;
+  /* The size a synthetic sub- or superscript's reduction depends on: the font size, in CSS pixels, which SVG's user units are. */
+  shape.font_size_px = size0 > 0 && size0 < 1e7 ? (GFNT_F26Dot6) (size0 * 64.0 + 0.5) : 0;
   shape.features = feature_count ? features : NULL;
   shape.feature_count = feature_count;
   /* The stretches shaped on their own, in the order they are drawn: the whole text (the bidirectional algorithm orders it), or, under an
@@ -2282,6 +2319,13 @@ GVEC_Result gvec_lw_text_shape_run(tctx * t, const GVEC_Fonts * fonts, size_t fr
       out->placed = false;
       out->path_angle = 0;
       out->size = size;
+      /* A synthetic small capital or sub- or superscript is drawn smaller; its advance and offsets came from the shaper already scaled. */
+      if (sg->synthetic & GFNT_SYNTHETIC_SMALL_CAP) {
+        out->size *= (double) fr->run.small_caps_scale / 16384.0;
+      }
+      if (sg->synthetic & GFNT_SYNTHETIC_POSITION) {
+        out->size *= (double) fr->run.position_scale / 16384.0;
+      }
       *pen_x += advance;
       /* The spacing after a character (a cluster of glyphs takes it once, after its last): letter-spacing, and word-spacing after a space. */
       bool last_of_cluster = g + 1 >= fr->run.count || fr->run.glyphs[g + 1].cluster != sg->cluster;

@@ -1127,6 +1127,13 @@ PLANTS += [
     ('UP3', 'src/codec/svg/lower/lower_text.c', '          const bool typographic_vertical = t.vertical && ds->orientation != 2;', '          const bool typographic_vertical = t.vertical;', 'sideways text is taken for a vertical typographic mode'),
     ('UP4', 'src/codec/svg/lower/lower_text.c', '(kind == 2 && side == 2)) {', '(kind == 2 && side == 3)) {', 'an overline stays on the right under an underline that went right'),
     ('UP5', 'src/codec/svg/lower/lower_text.c', 'base - (double) post->underline_position * sc : base) + offset + dr->thickness / 2;', 'base - (double) post->underline_position * sc : base) + offset;', 'from-font centers the line on the metric instead of putting its top there'),
+    # capitals and positions through font's shaper (design.md H30d)
+    ('FV1', 'src/codec/svg/lower/lower_text.c', '  shape.caps = st->caps;', '  shape.caps = GFNT_CAPS_NORMAL;', 'font-variant-caps does not reach the shaper'),
+    ('FV2', 'src/codec/svg/lower/lower_text.c', '    st->forbid_synthesis |= GFNT_SYNTHESIS_NO_SMALL_CAPS;', '    st->forbid_synthesis |= 0;', 'font-synthesis-small-caps: none forbids nothing'),
+    ('FV3', 'src/codec/svg/lower/lower_text.c', '        out->size *= (double) fr->run.position_scale / 16384.0;', '        out->size *= 1.0;', 'a synthetic superscript is drawn at the full size'),
+    ('FV4', 'src/codec/svg/lower/lower_text.c', '        out->size *= (double) fr->run.small_caps_scale / 16384.0;', '        out->size *= 1.0;', 'a synthetic small capital is drawn at the full size'),
+    ('FV5', 'src/codec/svg/lower/lower_text.c', '  shape.font_size_px = size0 > 0 && size0 < 1e7 ? (GFNT_F26Dot6) (size0 * 64.0 + 0.5) : 0;', '  shape.font_size_px = 0;', 'small text is reduced as much as large'),
+    ('FV6', 'src/codec/svg/lower/lower_text.c', '    st->forbid_synthesis |= GFNT_SYNTHESIS_NO_POSITION;', '    st->forbid_synthesis |= 0;', 'font-synthesis-position: none forbids nothing'),
 ]
 
 

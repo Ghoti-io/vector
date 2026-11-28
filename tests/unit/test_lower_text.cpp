@@ -549,6 +549,57 @@ TEST(LowerText, KerningCanBeSwitchedOffSmallCapsAskForTheFacesOwnAndAnInvalidLen
   EXPECT_EQ(run.glyphs[1].x, 60.0);
 }
 
+TEST(LowerText, AFaceWithoutSmallCapitalsHasThemSynthesizedUnlessSynthesisIsForbidden) {
+  // CSS Fonts 4, 6.5: the test font has no smcp; its OS/2 gives an x-height of 500 and a cap height of 700, so a synthetic small capital is drawn
+  // at 500/700 of the size (11703 in 2.14) and is the uppercase letter's glyph.
+  Fonts f;
+  Lowered caps, plain, forbidden;
+  GSHSCENE_Glyph_Run upper, small, lower;
+  ASSERT_TRUE(LowerText(f, "x=\"0\" style=\"font-variant-caps: small-caps\"", "Aa", caps));
+  ASSERT_EQ(caps.Refusals(), (size_t) 0);
+  ASSERT_EQ(caps.Items(), (size_t) 2);  // the full-size capital, then the smaller one: two sizes, two runs
+  ASSERT_TRUE(ReadRun(caps, 0, upper));
+  ASSERT_TRUE(ReadRun(caps, 1, small));
+  EXPECT_DOUBLE_EQ(upper.size, 100.0);
+  EXPECT_NEAR(small.size, 100.0 * 11703 / 16384, 1e-9);
+  EXPECT_EQ(small.glyphs[0].id, upper.glyphs[0].id) << "the lowercase letter is drawn as its capital";
+  EXPECT_DOUBLE_EQ(small.glyphs[0].x, 60.0);
+  ASSERT_TRUE(LowerText(f, "x=\"0\"", "a", plain));
+  ASSERT_TRUE(ReadRun(plain, 0, lower));
+  ASSERT_TRUE(LowerText(f, "x=\"0\" style=\"font-variant-caps: small-caps; font-synthesis-small-caps: none\"", "a", forbidden));
+  GSHSCENE_Glyph_Run kept;
+  ASSERT_TRUE(ReadRun(forbidden, 0, kept));
+  EXPECT_EQ(kept.glyphs[0].id, lower.glyphs[0].id) << "font-synthesis-small-caps: none leaves the lowercase letter";
+  EXPECT_DOUBLE_EQ(kept.size, 100.0);
+  Lowered shorthand;
+  ASSERT_TRUE(LowerText(f, "x=\"0\" style=\"font-variant-caps: small-caps; font-synthesis: weight style\"", "a", shorthand));
+  GSHSCENE_Glyph_Run kept2;
+  ASSERT_TRUE(ReadRun(shorthand, 0, kept2));
+  EXPECT_EQ(kept2.glyphs[0].id, lower.glyphs[0].id) << "the shorthand without small-caps forbids it too";
+}
+
+TEST(LowerText, AFaceWithoutSuperscriptsHasTheRunDrawnSmallerAndRaised) {
+  // CSS Fonts 4, 6.4: two thirds of the size at 45 CSS pixels and over, 0.82 at 20 and under; up 0.34 em, down 0.20 em, from the baseline.
+  Fonts f;
+  Lowered sup, sub, small, forbidden;
+  GSHSCENE_Glyph_Run run;
+  ASSERT_TRUE(LowerText(f, "x=\"0\" y=\"100\" style=\"font-variant-position: super\"", "A", sup));
+  ASSERT_EQ(sup.Refusals(), (size_t) 0);
+  ASSERT_TRUE(ReadRun(sup, 0, run));
+  EXPECT_NEAR(run.size, 100.0 * 10923 / 16384, 1e-9);
+  EXPECT_DOUBLE_EQ(run.glyphs[0].y, 66.0);
+  ASSERT_TRUE(LowerText(f, "x=\"0\" y=\"100\" style=\"font-variant-position: sub\"", "A", sub));
+  ASSERT_TRUE(ReadRun(sub, 0, run));
+  EXPECT_DOUBLE_EQ(run.glyphs[0].y, 120.0);
+  ASSERT_TRUE(LowerText(f, "x=\"0\" y=\"100\" font-size=\"10\" style=\"font-variant-position: super\"", "A", small));
+  ASSERT_TRUE(ReadRun(small, 0, run));
+  EXPECT_NEAR(run.size, 10.0 * 13435 / 16384, 1e-9);
+  ASSERT_TRUE(LowerText(f, "x=\"0\" y=\"100\" style=\"font-variant-position: super; font-synthesis-position: none\"", "A", forbidden));
+  ASSERT_TRUE(ReadRun(forbidden, 0, run));
+  EXPECT_DOUBLE_EQ(run.size, 100.0);
+  EXPECT_DOUBLE_EQ(run.glyphs[0].y, 100.0);
+}
+
 TEST(LowerText, TheUnderlinePositionSetsWhereTheLineStartsAndWhichWayItsOffsetGoes) {
   // CSS Text Decoration 4, "Underline Offset Origin (Zero Position)". The test font, at 100: ascent 80, descent 20 (the text-under edge is 20 below the
   // baseline), and `post` says the underline's top is 10 below it and the line 5 thick.

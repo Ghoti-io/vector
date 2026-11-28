@@ -670,8 +670,8 @@ element that is not of the SVG language give no characters. Text in a `clipPath`
 `clip-rule` of the span it is of; its fill, stroke and paint do not matter, and a `clip-path` on the text is refused.
 
 **H30 What text does not read.** An `em` or an `ex` in a list of positions is the element's font size, or half of it. `glyph-orientation-horizontal`
-and `-vertical` are not read (SVG 2 dropped them, and the references ignore them); a `font-variant` other than `normal` and `small-caps` refuses
-the text, as do the other refusals `refusals.md` lists for `GVEC_LOWER_TEXT`. A `textPath` whose `href` names something that is not a shape has no characters.
+and `-vertical` are not read (SVG 2 dropped them, and the references ignore them); the refusals `refusals.md` lists for `GVEC_LOWER_TEXT` refuse
+the text. A `textPath` whose `href` names something that is not a shape has no characters.
 
 **H30b What text reads besides.** `text-transform` (`uppercase`, `lowercase`, `capitalize` and `full-width`) maps the characters before they are shaped, by the
 full case mappings (so `ß` is `SS`: one character becomes two), a letter that begins a word being titlecased for `capitalize`; a text whose mapped characters no face
@@ -681,6 +681,16 @@ two lines a thickness apart; dotted, squares of the thickness a thickness apart;
 falls a thickness about the line, four thicknesses long), `text-decoration-thickness` (a length, or a percentage of the font size) and `text-underline-offset`
 (a length or a percentage, from the zero position `text-underline-position` gives, outward). The wave's shape is this library's; the references draw it each their own way. The face's `@font-face` rules
 of the document give faces too (H34).
+
+**H30d Capitals and positions.** `font-variant-caps` and `font-variant-position` reach the shaper as what they ask for (font's `GFNT_ShapeCaps` and
+`GFNT_ShapePosition`), not as features, and font decides there, as for every caller: the face's `smcp`, `c2sc`, `pcap`, `c2pc`, `unic`, `titl`, `sups`
+and `subs` where its feature list has them, CSS Fonts 4's fallbacks, and otherwise synthetic forms (6.4, 6.5). A synthetic small capital is the
+letter's full uppercase mapping in the language's tailoring, drawn at the face's x-height over its cap height; a run whose face has no superscript
+(or subscript) for some visible character is drawn throughout at 0.82 of the size up to 20 CSS pixels and two thirds from 45, raised 0.34 em (or
+lowered 0.20 em). `font-synthesis-small-caps: none` and `font-synthesis-position: none` (and the `font-synthesis` shorthand without them) forbid the
+synthetic forms: the letters stay lowercase and the run stays on the baseline. The lowering draws a synthetic glyph at the run's scale of its size
+(the shaper has scaled its advance and offsets). The section fixes none of the numbers: Firefox draws small capitals at 0.8 and Chromium at 0.7
+whatever the face, Firefox's sub- and superscripts follow the curve above, and Chromium synthesizes none (probed 2026-11-27).
 
 **H30c `text-underline-position`.** Read from the element that declares the decoration (CSS Text Decoration 4: "It affects all decorations originating from this element"),
 with the zero position and direction of its table "Underline Offset Origin (Zero Position)", the line lying outside the zero position. `auto` is this library's choice: the

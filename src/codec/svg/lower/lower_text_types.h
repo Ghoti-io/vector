@@ -77,6 +77,9 @@ typedef struct tstyle {
   int transform;      ///< `text-transform`: 0 none, 1 uppercase, 2 lowercase, 3 capitalize.
   bool full_width;    ///< `text-transform: full-width`.
   bool rtl, bidi_override; ///< `direction: rtl`; `unicode-bidi: bidi-override` (or isolate-override): the order is the direction's, not the algorithm's.
+  GFNT_ShapeCaps caps;         ///< `font-variant-caps`, which the shaper resolves (the face's features, CSS's fallbacks, or synthetic small capitals).
+  GFNT_ShapePosition position; ///< `font-variant-position`, likewise (the face's `sups`/`subs`, or synthetic forms for the whole run).
+  unsigned forbid_synthesis;   ///< `font-synthesis-small-caps: none` and `font-synthesis-position: none`, as GFNT_SYNTHESIS_NO_*.
 } tstyle;
 
 static inline bool same_features(const tstyle * a, const tstyle * b) {
@@ -106,7 +109,8 @@ static inline bool same_variations(const tstyle * a, const tstyle * b) {
 /* Whether two spans ask for one font: their characters are shaped together, so kerning and joining run across the boundary. */
 static inline bool same_font(const tstyle * a, const tstyle * b) {
   if (a->size != b->size || a->weight != b->weight || a->width != b->width || a->italic != b->italic || a->orientation != b->orientation || a->language != b->language || a->oblique != b->oblique || a->optical_none != b->optical_none || !same_variations(a, b) || a->family_count != b->family_count || !same_features(a, b) || a->size_adjust != b->size_adjust || a->rtl != b->rtl || a->bidi_override != b->bidi_override || a->dominant != b->dominant || a->alignment != b->alignment ||
-      a->shift_length != b->shift_length || a->shift_sub != b->shift_sub || a->shift_super != b->shift_super) {
+      a->shift_length != b->shift_length || a->shift_sub != b->shift_sub || a->shift_super != b->shift_super || a->caps != b->caps || a->position != b->position ||
+      a->forbid_synthesis != b->forbid_synthesis) {
     return false;
   }
   for (size_t i = 0; i < a->family_count; i++) {
