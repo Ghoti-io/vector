@@ -38,7 +38,7 @@ typedef struct buffer {
   bool failed;
 } buffer;
 
-static GTEXT_Markup_Status buffer_write(void * user, const char * bytes, size_t length) {
+static GMARK_Tree_Status buffer_write(void * user, const char * bytes, size_t length) {
   buffer * b = user;
   if (b->length + length > b->capacity) {
     size_t capacity = b->capacity ? b->capacity : 4096;
@@ -48,14 +48,14 @@ static GTEXT_Markup_Status buffer_write(void * user, const char * bytes, size_t 
     char * grown = gvec_realloc(b->allocator, b->data, capacity);
     if (!grown) {
       b->failed = true;
-      return GTEXT_MARKUP_E_OOM;
+      return GMARK_TREE_E_OOM;
     }
     b->data = grown;
     b->capacity = capacity;
   }
   memcpy(b->data + b->length, bytes, length);
   b->length += length;
-  return GTEXT_MARKUP_OK;
+  return GMARK_TREE_OK;
 }
 
 typedef struct stream_sink {
@@ -63,31 +63,31 @@ typedef struct stream_sink {
   bool failed;
 } stream_sink;
 
-static GTEXT_Markup_Status stream_write(void * user, const char * bytes, size_t length) {
+static GMARK_Tree_Status stream_write(void * user, const char * bytes, size_t length) {
   stream_sink * s = user;
   if (gvec_stream_write(s->stream, bytes, length) != GVEC_OK) {
     s->failed = true;
-    return GTEXT_MARKUP_E_WRITE;
+    return GMARK_TREE_E_WRITE;
   }
-  return GTEXT_MARKUP_OK;
+  return GMARK_TREE_OK;
 }
 
 GVEC_Result gvec_svg_style_dump(GVEC_Svg_Style_Context * context, const GVEC_Svg_Instance * instance, GVEC_Stream * out) {
   if (!context || !instance || !out) {
     return GVEC_ERR_INVALID;
   }
-  const GTEXT_CSS_Computed_Style * style = NULL;
+  const GMARK_CSS_Computed_Style * style = NULL;
   GVEC_Result r = gvec_svg_instance_style(context, instance, &style);
   if (r != GVEC_OK) {
     return r;
   }
   stream_sink state = {out, false};
-  GTEXT_Markup_Sink sink = {stream_write, &state};
-  GTEXT_CSS_Status status = gtext_css_computed_dump(style, &sink);
-  if (status == GTEXT_CSS_OK) {
+  GMARK_Tree_Sink sink = {stream_write, &state};
+  GMARK_CSS_Status status = gmark_css_computed_dump(style, &sink);
+  if (status == GMARK_CSS_OK) {
     return GVEC_OK;
   }
-  return state.failed ? GVEC_ERR_IO : status == GTEXT_CSS_E_OOM ? GVEC_ERR_OOM : GVEC_ERR_INTERNAL;
+  return state.failed ? GVEC_ERR_IO : status == GMARK_CSS_E_OOM ? GVEC_ERR_OOM : GVEC_ERR_INTERNAL;
 }
 
 /* The style of every element in document order. */
@@ -108,17 +108,17 @@ GVEC_Result gvec_svg_style_hash(GVEC_Svg_Style_Context * context, uint64_t * out
     r = GVEC_ERR_OOM;
   }
   for (size_t i = 0; r == GVEC_OK && i < n; i++) {
-    const GTEXT_CSS_Computed_Style * style = NULL;
+    const GMARK_CSS_Computed_Style * style = NULL;
     r = gvec_svg_instance_style(context, instances[i], &style);
     if (r != GVEC_OK) {
       break;
     }
     text.length = 0;
-    GTEXT_Markup_Sink sink = {buffer_write, &text};
-    GTEXT_CSS_Status status = gtext_css_computed_dump(style, &sink);
-    if (status != GTEXT_CSS_OK) {
+    GMARK_Tree_Sink sink = {buffer_write, &text};
+    GMARK_CSS_Status status = gmark_css_computed_dump(style, &sink);
+    if (status != GMARK_CSS_OK) {
       /* The sink refuses output only when it cannot grow its buffer. */
-      r = status == GTEXT_CSS_E_OOM || text.failed ? GVEC_ERR_OOM : GVEC_ERR_INTERNAL;
+      r = status == GMARK_CSS_E_OOM || text.failed ? GVEC_ERR_OOM : GVEC_ERR_INTERNAL;
       break;
     }
     uint64_t key = doc->elements[i]->key;

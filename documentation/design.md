@@ -72,7 +72,7 @@ small member that would inflate past the cap is stopped at the cap, not after. A
 records the transport.
 
 **L7 The probe.** Each codec is asked, in order, whether the bytes are its format. SVG's probe runs
-`text`'s pull reader, with L9's options, until the first start tag, and says yes when that element
+`markup`'s pull reader, with L9's options, until the first start tag, and says yes when that element
 is `svg` in the SVG namespace. SVG has no magic number, and the root can sit behind a doctype whose
 internal subset has no length a fixed window could know, in any of five encodings; only an XML
 parser can say where the root is, so the probe asks the parser that will read the file, and the two
@@ -84,14 +84,14 @@ because an allocation failed or a limit was reached before the root, passes that
 than saying no: a limit or a lack of memory is not a verdict on the format.
 
 **L8 Loading.** The probe, then the matched codec's load: SVG's parses the bytes with
-`gtext_xml_parse`, checks the root again (unreachable after L7, kept against a defect in the probe),
+`gmark_xml_parse`, checks the root again (unreachable after L7, kept against a defect in the probe),
 counts the elements against `max_elements`, reports each kept external entity reference where it is
 used, and reports once when an external DTD subset or parameter entity was not read. The tree is
 freed before the load returns. `GVEC_Load_Options` carries the limits and the document's allocator;
 each further input (languages for `switch`, a viewport, a colour scheme, a default font) will be
 added by the step that reads it, and none comes from the environment.
 
-**L9 The XML options.** One function writes `text`'s parse options from the limits: the DTD
+**L9 The XML options.** One function writes `markup`'s parse options from the limits: the DTD
 processed, so internal entities expand in content and attributes; external access denied and no
 resolver, so the parser has no way to fetch anything; the policy for an unavailable external general
 entity set to keep it as a reference node instead of failing the load; no base URI. Every other
@@ -108,7 +108,7 @@ Neither publishes, renders or touches a sink.
 
 ## The typed document (T1 to T14)
 
-`svg.h` is the public face; `src/codec/svg/` holds the build. The markup tree from `text` is built into the document
+`svg.h` is the public face; `src/codec/svg/` holds the build. The tree `markup` reads the file into is built into the document
 and freed inside the load, so no pointer into it survives.
 
 **T1 Tables.** The element kinds, the attributes the SVG 2 attribute index defines for each element, the presentation
@@ -188,7 +188,7 @@ one hostile attribute does not erase the rest of a drawing.
 
 ## The style of the document (C1 to C14)
 
-`style.h` is the public face; `src/codec/svg/style/` holds the parts. The engine is the `text` library's: its registry of
+`style.h` is the public face; `src/codec/svg/style/` holds the parts. The engine is the `markup` library's: its registry of
 properties, its cascade, `var()` and the computed value of every type. This library does not tokenise, parse or cascade
 CSS; it supplies the SVG view of the engine, runs it over the document, and resolves the used values only an SVG
 renderer can.
@@ -199,7 +199,7 @@ index and presentation attribute list, and the properties the chapters take from
 properties). The generator fails when a property of either page is not in the file, writes `svg_prop.h` (one enumerator
 for each) and `documentation/properties.md`, and `check-tables` fails when they differ.
 
-**C2 Registration and overrides.** Each property is `generated` (the pin the registry of `text` is made from defines it
+**C2 Registration and overrides.** Each property is `generated` (the pin the registry of `markup` is made from defines it
 and the definition stands), `registered` (the pin lacks it: `color-rendering`, `glyph-orientation-horizontal`) or
 `overridden` (the pin defines it differently from the CR or cannot decide a value for it: `fill` and `stroke`, whose
 `<paint>` has no `<color>` in Fill and Stroke 3; `stroke-width`, which that module makes a list; `stop-color` and
@@ -302,7 +302,7 @@ thread; `gvec_svg_style_cache_clear()` releases them. A context with another all
 
 `lower.h` is the public face; `src/codec/svg/lower/` holds the walk and the two emitters. The lowering reads the typed
 document and the used values of the style layer and nothing else: no XML and no CSS text, and `check-front-end` fails if
-an object of the lowering references the `text` library or the loader.
+an object of the lowering references the `markup` library or the loader.
 
 **P1 One walk, two emitters.** The walk (`lower_walk.c`) visits every element in the context it is drawn in and builds a
 drawing tree: fills, opacity groups, clips, and `use` nodes that hold a picture's content. It owns every decision: what is
@@ -563,9 +563,9 @@ the paint reads as its fallback or none; the lowering also refuses to nest a pat
 which no reference engine draws; no case of the suite has content outside its cell, so none tells the two apart. A `context-fill` or `context-stroke` that names a pattern is the pattern of the context element, placed in that element's box (as a gradient is). The pattern's items are not traced: a refusal inside a tile is reported for the element that has it.
 
 **H18 Style sheets.** The `style` elements of the document (of type `text/css` or of none, in document order, the text and CDATA of each) are parsed and
-compiled by `text` and held, once for the document, in one frozen rule index; the rules are matched against the document's own tree through the element
+compiled by `markup` and held, once for the document, in one frozen rule index; the rules are matched against the document's own tree through the element
 interface (the parent, siblings, `id`, the words of `class`, attributes, order), so a clone made by `use` is matched as the element it clones, and
-`defs > path` matches the path whichever way it is drawn. The cascade is `text`'s: a rule beats a presentation attribute, the `style` attribute beats a
+`defs > path` matches the path whichever way it is drawn. The cascade is `markup`'s: a rule beats a presentation attribute, the `style` attribute beats a
 rule, and importance, specificity and order of appearance decide between rules. A rule or declaration that is not valid is dropped and reported as a
 warning at its `style` element. A sheet that cannot be applied whole is not applied, and the lowering refuses its `style` element (GVEC_LOWER_STYLESHEET)
 so that the document is not drawn half styled: an `@import` the caller's resolver does not supply (the Resources section; the library never fetches), or an imported sheet
@@ -890,9 +890,9 @@ directory is the same policy with the caller holding it, and folding the fields 
 lowered as an image (R3) with its own references resolved against its own `url` and one level deeper, so an image of a document that imports a sheet, or draws
 another image, asks for those at depth 2, and a recursion (the document being drawn as its own image) draws nothing.
 
-**S6 `@import`.** The sheet of a `style` element is compiled by `text`, which asks the caller for each `@import` and keeps the order of appearance, the layers and the
+**S6 `@import`.** The sheet of a `style` element is compiled by `markup`, which asks the caller for each `@import` and keeps the order of appearance, the layers and the
 import depth: the library's callback resolves the URL against the sheet that names it (the document's `base_uri` for the inline sheet), asks the resolver for a
-`style` resource, parses and compiles what it returns the same way (so its own imports are resolved against it, one level deeper), and gives it to `text` to enter
+`style` resource, parses and compiles what it returns the same way (so its own imports are resolved against it, one level deeper), and gives it to `markup` to enter
 the cascade where the `@import` stands. A rule after the import is later than it, and an import in a later `style` element is later than an earlier element's rules.
 `layer` and `layer(name)` are the engine's. An import with `media`, `supports` or `scope` is refused as a sheet that cannot be applied whole (the library has no evaluator
 of the environment, S4 of the style layer's rule above, and a scope's root would be the document's) and is not asked for. A sheet that imports itself, directly or
@@ -1098,7 +1098,7 @@ in which "animation elements or CSS Transitions or Animations must not be applie
 that is negative or not finite is GVEC_ERR_INVALID. The same time is the time of an SVG document an `image` draws (secure animated mode);
 a `use` of an element of another document and a paint server of another document are drawn static, as SVG 2 requires of them.
 
-**A2 What moves.** SMIL animation elements and CSS Animations (text's sampler) are applied. Nothing in a snapshot makes a style change event,
+**A2 What moves.** SMIL animation elements and CSS Animations (markup's sampler) are applied. Nothing in a snapshot makes a style change event,
 so no CSS Transition runs; no event is dispatched and no script runs, so an event value, a repeat value (`id.repeat(n)` is the element's
 repeat event, which a seek does not fire: both browsers ignore it when paused and seeked, probed), an `accessKey` value and `indefinite`
 never resolve; the wall clock is not known, so a `wallclock()` value never resolves either. Both
@@ -1121,7 +1121,7 @@ names, by the presentation attribute table, either a property or an attribute. A
 `transform`, and `gradientTransform` and `patternTransform`, which are the `transform` of their element) animates the property (styling
 6.6); `attributeType` does not change that. Its value goes into the cascade where both browsers put it: above every normal declaration, the
 `style` attribute included, and below the important ones and below CSS Animations (probed). That is the animation origin, as the effects of
-text's sampler of the class of a replaced transition. Chromium is the one exception both ways: it keeps `animateTransform` at the level of
+markup's sampler of the class of a replaced transition. Chromium is the one exception both ways: it keeps `animateTransform` at the level of
 the attribute, under a style rule's `transform`, where Firefox and styling 6.6 put it above; this library follows styling 6.6. Any other
 attribute that SVG 2 defines on the target is animated as the attribute unless its definition says "Animatable: no" (`id`, `lang`,
 `xml:space`, `style`, `tabindex`, `role`, `systemLanguage`, `requiredExtensions`, `zoomAndPan`, an `a`'s `download`, `ping`, `rel`,
@@ -1139,8 +1139,8 @@ that is not a value of the attribute and a `keySplines` that is not four numbers
 `dur`, `repeatCount`, `repeatDur`, `min` or `max` that is invalid (a `dur` of 0 or less included) is ignored alone: an animation with no valid
 `dur` has an indefinite simple duration and shows its first value (probed). `additive="sum"` adds to the value beneath it and `accumulate="sum"` adds the last
 value once for each finished iteration; a to-animation takes its start from the value beneath it and is never additive or cumulative; a
-by-animation is additive. For a property the values are written as the presentation attribute is (text's own conversion of an attribute's
-value into CSS) and handed to text's sampler as the keyframes of one effect, so a property is interpolated, added and accumulated by the
+by-animation is additive. For a property the values are written as the presentation attribute is (markup's own conversion of an attribute's
+value into CSS) and handed to markup's sampler as the keyframes of one effect, so a property is interpolated, added and accumulated by the
 CSS rules for its type, in the element's own context (`em`, `currentColor`, `inherit`); calcMode is carried in the keyframes' offsets and the
 progress, so no easing is needed. `paced` uses the distance of SMIL for the type: the difference of numbers and lengths, the Euclidean
 distance of RGB colors, the angle of a rotation and the vector of a translation or a scale; a type with no distance is linear. Path data
@@ -1154,7 +1154,7 @@ the viewport there too). Any other type, and two values that cannot be interpola
 discrete: the first value until half way.
 
 **A6 `animateTransform`** writes its `type` and values as the transform function they stand for (`rotate(a cx cy)` is the three-function
-form text's conversion makes), so its interpolation, addition (the function after the transform beneath it) and accumulation (the
+form markup's conversion makes), so its interpolation, addition (the function after the transform beneath it) and accumulation (the
 arguments) are the CSS ones. Its distance for `paced` is the one in A5.
 
 **A7 `animateMotion`** moves its target along `path` (or its `mpath`, which wins, or `values`, `from`, `to`, `by` as points), with
@@ -1169,7 +1169,7 @@ Chromium moves by distance instead, as for `paced`, and also ignores a `rotate` 
 **A8 `discard`** removes its target, and the target's subtree, from the document at its begin time. Neither browser removes it when paused
 and seeked (probed); SVG 2 lists the element and Tiny 1.2 defines it, so this library follows the text. The root is never discarded.
 
-**A9 CSS Animations** are text's sampler over the document's `@keyframes`. Every animation was made by the first style, at time 0, so the
+**A9 CSS Animations** are markup's sampler over the document's `@keyframes`. Every animation was made by the first style, at time 0, so the
 current time of each is the document time (0 when `animation-play-state` is `paused`); an animation on a scroll or view timeline has no
 scrolling to follow and is not sampled.
 
@@ -1196,8 +1196,8 @@ a `d` a style sheet declares (text interpolates `path()` discretely, so this lib
 | `check-fp-contract` | a compile-flag set without `-ffp-contract=off`, or with fast math |
 | `check-libm` | any reference to or definition of a libm function |
 | `check-no-x87` | an x87 instruction in the objects |
-| `check-edges` | an include or a linked library outside `cutil`, `compress`, `text`, `shape-scene`, `shape-geometry`, `color`, `math`; so no renderer |
-| `check-front-end` | an include of `shape-scene/scene.h`; a reference to `getenv`, `setlocale`, `localeconv`, a clock, or a C-library decimal reader; an object of the lowering that references the `text` library or the loader |
+| `check-edges` | an include or a linked library outside `cutil`, `compress`, `unicode`, `markup`, `shape-scene`, `shape-geometry`, `color`, `math`, `font`, `image`; so no renderer |
+| `check-front-end` | an include of `shape-scene/scene.h`; a reference to `getenv`, `setlocale`, `localeconv`, a clock, or a C-library decimal reader; an object of the lowering that references the `markup` library or the loader |
 | `check-gates` | runs each gate above on a control, a planted violation and an empty population |
 | `check-test-data` | a fixture, a fuzz seed, a vector, a reason table or a namespace list that is not what its generator writes |
 | `fuzz-replay` | a seed that crashes or breaks an invariant (the load, style and lowering fuzzers), and a corpus that leaves an outcome unreached |

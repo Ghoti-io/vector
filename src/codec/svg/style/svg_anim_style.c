@@ -21,11 +21,11 @@
 /**
  * @file
  *
- * The style of a document at a time (design.md A4, A5, A9): text's sampler is handed the time of every CSS Animation (each was made
+ * The style of a document at a time (design.md A4, A5, A9): markup's sampler is handed the time of every CSS Animation (each was made
  * by the first style, at 0, so its current time is the document time, or 0 while it is paused), and the SMIL animations of the
  * element's properties as keyframe effects of the class of a replaced CSS Transition, which the sampler stacks in the animation origin
  * below the element's CSS Animations: where both browsers put them. A value is written as its presentation attribute is and turned into
- * CSS by text's own conversion; one that is not a value of its property makes its animation apply nothing, as in both browsers.
+ * CSS by markup's own conversion; one that is not a value of its property makes its animation apply nothing, as in both browsers.
  */
 
 #include <ghoti.io/vector/macros.h>
@@ -33,10 +33,10 @@
 #include <stdint.h>
 #include <string.h>
 
-#include <ghoti.io/text/allocator.h>
-#include <ghoti.io/text/css/css_presentation.h>
-#include <ghoti.io/text/css/css_property.h>
-#include <ghoti.io/text/css/css_registry.h>
+#include <ghoti.io/markup/allocator.h>
+#include <ghoti.io/markup/css/css_presentation.h>
+#include <ghoti.io/markup/css/css_property.h>
+#include <ghoti.io/markup/css/css_registry.h>
 
 #include "../animate/anim_internal.h"
 #include "svg_style.h"
@@ -53,15 +53,15 @@ void gvec_svg_style_animation_free(GVEC_Svg_Style_Context * context) {
   gvec_arena_destroy(&context->animation_scratch);
 }
 
-static GTEXT_CSS_Status cb_time(void * user, GTEXT_CSS_Element_Handle element, const GTEXT_CSS_Selector_List * pseudo,
-    const GTEXT_CSS_Anim_Effect * effect, double * time_ms, bool * known) {
+static GMARK_CSS_Status cb_time(void * user, GMARK_CSS_Element_Handle element, const GMARK_CSS_Selector_List * pseudo,
+    const GMARK_CSS_Anim_Effect * effect, double * time_ms, bool * known) {
   (void) element;
   (void) pseudo;
   const GVEC_Svg_Style_Context * context = user;
   /* A scroll or view timeline has nothing to scroll in a drawing: it is inactive, and such an animation is not sampled. */
   *known = effect->timeline_auto;
   *time_ms = effect->paused ? 0 : context->animation_time_ms;
-  return GTEXT_CSS_OK;
+  return GMARK_CSS_OK;
 }
 
 /* A presentation attribute may write a length without its unit (SVG 2, 6.6: a number is in user units, which are `px`); CSS may not. The value
@@ -121,35 +121,35 @@ static const char * with_px(gvec_arena * arena, const char * s, size_t n, size_t
   return out;
 }
 
-static bool valid_for(const GTEXT_CSS_Registry * registry, const char * name, size_t name_length, const char * css, size_t length, bool * oom) {
-  GTEXT_CSS_Property_Value parsed;
-  GTEXT_CSS_Status st = gtext_css_parse_property_text(registry, name, name_length, css, length, NULL, &parsed);
-  bool valid = st == GTEXT_CSS_OK && (parsed.outcome == GTEXT_CSS_PROP_RESULT_VALID || parsed.outcome == GTEXT_CSS_PROP_RESULT_WIDE ||
-                                      parsed.outcome == GTEXT_CSS_PROP_RESULT_PENDING);
-  gtext_css_property_value_free(&parsed);
-  *oom = st == GTEXT_CSS_E_OOM;
+static bool valid_for(const GMARK_CSS_Registry * registry, const char * name, size_t name_length, const char * css, size_t length, bool * oom) {
+  GMARK_CSS_Property_Value parsed;
+  GMARK_CSS_Status st = gmark_css_parse_property_text(registry, name, name_length, css, length, NULL, &parsed);
+  bool valid = st == GMARK_CSS_OK && (parsed.outcome == GMARK_CSS_PROP_RESULT_VALID || parsed.outcome == GMARK_CSS_PROP_RESULT_WIDE ||
+                                      parsed.outcome == GMARK_CSS_PROP_RESULT_PENDING);
+  gmark_css_property_value_free(&parsed);
+  *oom = st == GMARK_CSS_E_OOM;
   return valid;
 }
 
-/* One SMIL effect as text's sampler takes it; false when a value is not one of the property (the effect then applies nothing). */
+/* One SMIL effect as markup's sampler takes it; false when a value is not one of the property (the effect then applies nothing). */
 static bool convert(GVEC_Svg_Style_Context * context, const GVEC_Svg_Element * e, const gvec_anim_effect * ef, size_t rank,
-    GTEXT_CSS_Script_Effect * out, bool * oom) {
+    GMARK_CSS_Script_Effect * out, bool * oom) {
   *oom = false;
-  const GTEXT_CSS_Registry * registry = context->engine->reg.registry;
+  const GMARK_CSS_Registry * registry = context->engine->reg.registry;
   const char * ns = e->ns ? e->ns : "";
-  const GTEXT_CSS_Presentation_Row * row = gtext_css_presentation_find(&context->engine->reg.table, ns, strlen(ns), e->name, strlen(e->name),
+  const GMARK_CSS_Presentation_Row * row = gmark_css_presentation_find(&context->engine->reg.table, ns, strlen(ns), e->name, strlen(e->name),
       ef->attribute, strlen(ef->attribute));
   if (!row) {
     return false;
   }
   size_t name_length = strlen(row->property);
-  GTEXT_CSS_Property_Id id = gtext_css_registry_find_property(registry, row->property, name_length);
-  if (id == GTEXT_CSS_PROPERTY_NONE) {
+  GMARK_CSS_Property_Id id = gmark_css_registry_find_property(registry, row->property, name_length);
+  if (id == GMARK_CSS_PROPERTY_NONE) {
     return false;
   }
   gvec_arena * arena = &context->animation_scratch;
-  GTEXT_CSS_Keyframe * frames = gvec_arena_array(arena, ef->frame_count, sizeof *frames, 8);
-  GTEXT_CSS_Keyframe_Property * props = gvec_arena_array(arena, ef->frame_count, sizeof *props, 8);
+  GMARK_CSS_Keyframe * frames = gvec_arena_array(arena, ef->frame_count, sizeof *frames, 8);
+  GMARK_CSS_Keyframe_Property * props = gvec_arena_array(arena, ef->frame_count, sizeof *props, 8);
   signed char * composites = gvec_arena_array(arena, ef->frame_count, sizeof *composites, 1);
   if (!frames || !props || !composites) {
     *oom = true;
@@ -162,17 +162,17 @@ static bool convert(GVEC_Svg_Style_Context * context, const GVEC_Svg_Element * e
     char * converted = NULL;
     if (!ef->css) {
       size_t length = 0;
-      GTEXT_CSS_Status st = gtext_css_presentation_value_text(row, f->text, f->length, NULL, NULL, &converted, &length, NULL);
-      if (st == GTEXT_CSS_E_OOM) {
+      GMARK_CSS_Status st = gmark_css_presentation_value_text(row, f->text, f->length, NULL, NULL, &converted, &length, NULL);
+      if (st == GMARK_CSS_E_OOM) {
         *oom = true;
         return false;
       }
-      if (st != GTEXT_CSS_OK) {
+      if (st != GMARK_CSS_OK) {
         return false;
       }
       css = gvec_arena_strndup(arena, converted, length);
       css_length = length;
-      gtext_allocator_free(NULL, converted);
+      gmark_allocator_free(NULL, converted);
       if (!css) {
         *oom = true;
         return false;
@@ -213,7 +213,7 @@ static bool convert(GVEC_Svg_Style_Context * context, const GVEC_Svg_Element * e
   out->frame_count = ef->frame_count;
   out->easings = NULL;
   out->composites = composites;
-  out->composite = ef->add ? GTEXT_CSS_ANIM_COMPOSITE_ADD : GTEXT_CSS_ANIM_COMPOSITE_REPLACE;
+  out->composite = ef->add ? GMARK_CSS_ANIM_COMPOSITE_ADD : GMARK_CSS_ANIM_COMPOSITE_REPLACE;
   out->iteration_accumulate = ef->accumulate;
   out->progress = ef->progress;
   out->current_iteration = ef->iteration;
@@ -226,26 +226,26 @@ static bool convert(GVEC_Svg_Style_Context * context, const GVEC_Svg_Element * e
   return true;
 }
 
-static GTEXT_CSS_Status cb_effects(void * user, GTEXT_CSS_Element_Handle element, const GTEXT_CSS_Selector_List * pseudo,
-    const GTEXT_CSS_Script_Effect ** effects, size_t * count) {
+static GMARK_CSS_Status cb_effects(void * user, GMARK_CSS_Element_Handle element, const GMARK_CSS_Selector_List * pseudo,
+    const GMARK_CSS_Script_Effect ** effects, size_t * count) {
   GVEC_Svg_Style_Context * context = user;
   *effects = NULL;
   *count = 0;
   if (pseudo) {
-    return GTEXT_CSS_OK;
+    return GMARK_CSS_OK;
   }
   const GVEC_Svg_Element * e = ((const gvec_svg_handle *) element)->element;
   size_t n = 0;
   const gvec_anim_effect * list = gvec_anim_effects_of(context->document, e, &n);
   if (n == 0) {
-    return GTEXT_CSS_OK;
+    return GMARK_CSS_OK;
   }
   gvec_arena_destroy(&context->animation_scratch);
   gvec_arena_init(&context->animation_scratch, context->allocator);
   if (n > context->animation_effect_capacity) {
-    GTEXT_CSS_Script_Effect * fresh = gvec_realloc(context->allocator, context->animation_effects, n * sizeof *fresh);
+    GMARK_CSS_Script_Effect * fresh = gvec_realloc(context->allocator, context->animation_effects, n * sizeof *fresh);
     if (!fresh) {
-      return GTEXT_CSS_E_OOM;
+      return GMARK_CSS_E_OOM;
     }
     context->animation_effects = fresh;
     context->animation_effect_capacity = n;
@@ -257,24 +257,24 @@ static GTEXT_CSS_Status cb_effects(void * user, GTEXT_CSS_Element_Handle element
     if (convert(context, e, &list[i], i, &context->animation_effects[k], &oom)) {
       k++;
     } else if (oom) {
-      return GTEXT_CSS_E_OOM;
+      return GMARK_CSS_E_OOM;
     } else if (!reported) {
       reported = true;
       if (gvec_svg_once_first(context, GVEC_ONCE_ANIMATION, e)) {
         const GVEC_Svg_Element * a = list[i].animation;
         if (gvec_diag_add(context->diagnostics, GVEC_DIAG_WARNING, GVEC_DIAG_ANIMATION_INVALID, 0, a->node.line, a->node.column, a->node.offset,
                 a->name, "a value of the animation is not a value of the property it animates; the animation is ignored") == GVEC_ERR_OOM) {
-          return GTEXT_CSS_E_OOM;
+          return GMARK_CSS_E_OOM;
         }
       }
     }
   }
   *effects = context->animation_effects;
   *count = k;
-  return GTEXT_CSS_OK;
+  return GMARK_CSS_OK;
 }
 
-const GTEXT_CSS_Style_Animation * gvec_svg_style_animation(GVEC_Svg_Style_Context * context) {
+const GMARK_CSS_Style_Animation * gvec_svg_style_animation(GVEC_Svg_Style_Context * context) {
   if (!context->animated) {
     return NULL;
   }
@@ -283,7 +283,7 @@ const GTEXT_CSS_Style_Animation * gvec_svg_style_animation(GVEC_Svg_Style_Contex
   bool usable = context->atrules != NULL;
   if (usable && !context->atrules_frozen) {
     context->atrules_frozen = true;
-    usable = gtext_css_atrule_set_freeze(context->atrules) == GTEXT_CSS_OK;
+    usable = gmark_css_atrule_set_freeze(context->atrules) == GMARK_CSS_OK;
   }
   /* No sheets, or a set that could not be frozen: no `@keyframes`, so no CSS Animation (the SMIL effects still apply). */
   context->animation.keyframes = usable ? context->atrules : NULL;

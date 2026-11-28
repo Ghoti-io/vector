@@ -23,7 +23,7 @@
  *
  * Colours (C7, C8): `currentColor`, and a CSS colour as the waist carries it, never as 8 bits.
  *
- * The engine of `text` parses a colour and does not convert it. The spaces the waist has a gamut and a transfer for are carried as
+ * The engine of `markup` parses a colour and does not convert it. The spaces the waist has a gamut and a transfer for are carried as
  * they are: sRGB, linear sRGB, Display P3, linear Display P3 and Adobe RGB (1998). Rec. 2020 and ProPhoto, whose transfer curves or
  * white point the waist does not take, are converted here, through the `color` library's matrices, to linear Rec. 2020, a gamut that
  * holds both. `hsl()` and `hwb()` are converted in `double` (the engine rounds them to 8 bits for its serialisation). Every other colour
@@ -54,35 +54,35 @@ static double saturate(double v) {
 
 /* The numeric value of a channel; `scale` is what 100% is. false for a channel that needs an environment (a keyword of a relative colour,
  * a calculation that is not a number). */
-static bool channel(const GTEXT_CSS_Color_Component * c, double scale, double * out) {
+static bool channel(const GMARK_CSS_Color_Component * c, double scale, double * out) {
   switch (c->kind) {
-  case GTEXT_CSS_COMP_NUMBER:
-  case GTEXT_CSS_COMP_ANGLE:
+  case GMARK_CSS_COMP_NUMBER:
+  case GMARK_CSS_COMP_ANGLE:
     *out = c->value;
     return true;
-  case GTEXT_CSS_COMP_PERCENT:
+  case GMARK_CSS_COMP_PERCENT:
     *out = c->value * scale / 100.0;
     return true;
-  case GTEXT_CSS_COMP_NONE:
+  case GMARK_CSS_COMP_NONE:
     *out = 0; /* A missing component is 0 when the colour is used (Color 4, 4.4). */
     return true;
-  case GTEXT_CSS_COMP_MATH: {
+  case GMARK_CSS_COMP_MATH: {
     double value;
     bool percent = false;
-    GTEXT_CSS_Unit unit;
-    if (!c->math || !gtext_css_math_numeric(c->math, &value, &unit, &percent)) {
+    GMARK_CSS_Unit unit;
+    if (!c->math || !gmark_css_math_numeric(c->math, &value, &unit, &percent)) {
       return false;
     }
     *out = percent ? value * scale / 100.0 : value;
     return true;
   }
-  case GTEXT_CSS_COMP_SYMBOL:
+  case GMARK_CSS_COMP_SYMBOL:
     return false;
   }
   return false;
 }
 
-static bool alpha_of(const GTEXT_CSS_Color * c, double * out) {
+static bool alpha_of(const GMARK_CSS_Color * c, double * out) {
   if (!c->alpha_written) {
     *out = 1;
     return true;
@@ -234,9 +234,9 @@ static void oklab_to_xyz_d65(double l, double a, double b, double xyz[3]) {
 
 /* lab(), lch(), oklab() and oklch(): the three channels as the grammar gives them (the references of a percentage are 100 and 125 for Lab,
  * 100 and 150 for LCH, 1 and 0.4 for Oklab, 1 and 0.4 for Oklch), to linear Rec. 2020. */
-static bool cie_color(GTEXT_CSS_Color_Function fn, const GTEXT_CSS_Color * c, double rgb[3]) {
-  const bool ok_space = fn == GTEXT_CSS_COLOR_FN_OKLAB || fn == GTEXT_CSS_COLOR_FN_OKLCH;
-  const bool polar = fn == GTEXT_CSS_COLOR_FN_LCH || fn == GTEXT_CSS_COLOR_FN_OKLCH;
+static bool cie_color(GMARK_CSS_Color_Function fn, const GMARK_CSS_Color * c, double rgb[3]) {
+  const bool ok_space = fn == GMARK_CSS_COLOR_FN_OKLAB || fn == GMARK_CSS_COLOR_FN_OKLCH;
+  const bool polar = fn == GMARK_CSS_COLOR_FN_LCH || fn == GMARK_CSS_COLOR_FN_OKLCH;
   double v0, v1, v2;
   if (!channel(&c->components[0], ok_space ? 1.0 : 100.0, &v0) || !channel(&c->components[1], polar ? (ok_space ? 0.4 : 150.0) : (ok_space ? 0.4 : 125.0), &v1) ||
       !channel(&c->components[2], polar ? 360.0 : (ok_space ? 0.4 : 125.0), &v2)) {
@@ -259,16 +259,16 @@ static bool cie_color(GTEXT_CSS_Color_Function fn, const GTEXT_CSS_Color * c, do
 }
 
 /* The keywords of a `color-scheme` value, which the engine nests in the lists of its grammar. */
-static void scan_scheme(const GTEXT_CSS_Value * v, bool * light, bool * dark, unsigned depth) {
+static void scan_scheme(const GMARK_CSS_Value * v, bool * light, bool * dark, unsigned depth) {
   if (depth > 8) {
     return;
   }
-  if (v->kind == GTEXT_CSS_VAL_LIST) {
+  if (v->kind == GMARK_CSS_VAL_LIST) {
     for (size_t i = 0; i < v->child_count; i++) {
       scan_scheme(&v->children[i], light, dark, depth + 1);
     }
   }
-  else if (v->kind == GTEXT_CSS_VAL_KEYWORD) {
+  else if (v->kind == GMARK_CSS_VAL_KEYWORD) {
     if (v->text.length == 5 && memcmp(v->text.data, "light", 5) == 0) {
       *light = true;
     }
@@ -281,11 +281,11 @@ static void scan_scheme(const GTEXT_CSS_Value * v, bool * light, bool * dark, un
 /* The used color scheme of an element: the `color-scheme` it computes to is a list of `light`, `dark` and `only`; with both, the
  * preference decides; with `dark` alone, dark; otherwise light (`normal` is light). */
 static bool used_scheme_is_dark(GVEC_Svg_Style_Context * context, const GVEC_Svg_Instance * instance) {
-  const GTEXT_CSS_Computed_Style * style = NULL;
+  const GMARK_CSS_Computed_Style * style = NULL;
   if (gvec_svg_instance_style(context, instance, &style) != GVEC_OK) {
     return false;
   }
-  const GTEXT_CSS_Value * v = gtext_css_computed_root(style, context->engine->reg.color_scheme);
+  const GMARK_CSS_Value * v = gmark_css_computed_root(style, context->engine->reg.color_scheme);
   if (!v) {
     return false;
   }
@@ -294,7 +294,7 @@ static bool used_scheme_is_dark(GVEC_Svg_Style_Context * context, const GVEC_Svg
   return dark && (!light || context->color_scheme == GVEC_COLOR_SCHEME_DARK);
 }
 
-static bool is_name(const GTEXT_CSS_Color * c, const char * name) {
+static bool is_name(const GMARK_CSS_Color * c, const char * name) {
   return c->name.length == strlen(name) && memcmp(c->name.data, name, c->name.length) == 0;
 }
 
@@ -342,7 +342,7 @@ static const system_color system_colors[] = {
 static const char * const canvas_names[] = {"activecaption", "appworkspace", "background", "infobackground", "menu", "scrollbar", "window"};
 static const char * const canvas_text_names[] = {"captiontext", "infotext", "menutext", "windowtext"};
 
-static bool one_of(const GTEXT_CSS_Color * c, const char * const * names, size_t count) {
+static bool one_of(const GMARK_CSS_Color * c, const char * const * names, size_t count) {
   for (size_t i = 0; i < count; i++) {
     if (is_name(c, names[i])) {
       return true;
@@ -373,21 +373,21 @@ static void solid(GVEC_Svg_Color * out, const double rgba[4], GCOL_Primaries pri
  * compute from the color alone) is made from the color with the element's own `color` in the place of each `currentcolor`; the engine writes the
  * color it computes to (`color(srgb 0.5 0 0.5)`, `lch(...)`), and that text is read back as the color it is. */
 typedef struct subst {
-  GTEXT_CSS_Color pool[8];
+  GMARK_CSS_Color pool[8];
   size_t used;
-  const GTEXT_CSS_Color * ptrs[16];
+  const GMARK_CSS_Color * ptrs[16];
   size_t pused;
-  const GTEXT_CSS_Color * current;
+  const GMARK_CSS_Color * current;
   GVEC_Svg_Style_Context * context;      ///< For a system color: the table and the scheme it is read in.
   const GVEC_Svg_Instance * instance;
-  GTEXT_CSS_Color_Component hex[4][4];   ///< The channels and alpha of the system colors made into hex colors.
+  GMARK_CSS_Color_Component hex[4][4];   ///< The channels and alpha of the system colors made into hex colors.
   size_t hex_used;
 } subst;
 
 /* The sRGB value (red, green, blue, alpha in [0, 1]) of a system color in the scheme of `instance`; false when `c` is not one. `CanvasText` is
  * the document's foreground, which a color computation cannot leave open: it is black in the light scheme and white in the dark (Chromium's). */
-static bool system_rgba(GVEC_Svg_Style_Context * context, const GVEC_Svg_Instance * instance, const GTEXT_CSS_Color * c, double rgba[4]) {
-  if (c->kind != GTEXT_CSS_COLOR_KEYWORD || (c->keyword != GTEXT_CSS_COLOR_KW_SYSTEM && c->keyword != GTEXT_CSS_COLOR_KW_DEPRECATED)) {
+static bool system_rgba(GVEC_Svg_Style_Context * context, const GVEC_Svg_Instance * instance, const GMARK_CSS_Color * c, double rgba[4]) {
+  if (c->kind != GMARK_CSS_COLOR_KEYWORD || (c->keyword != GMARK_CSS_COLOR_KW_SYSTEM && c->keyword != GMARK_CSS_COLOR_KW_DEPRECATED)) {
     return false;
   }
   const bool dark = used_scheme_is_dark(context, instance);
@@ -413,11 +413,11 @@ static bool system_rgba(GVEC_Svg_Style_Context * context, const GVEC_Svg_Instanc
   return false;
 }
 
-static bool subst_color(subst * s, const GTEXT_CSS_Color * c, unsigned depth, const GTEXT_CSS_Color ** out) {
+static bool subst_color(subst * s, const GMARK_CSS_Color * c, unsigned depth, const GMARK_CSS_Color ** out) {
   if (depth > 6) {
     return false;
   }
-  if (c->kind == GTEXT_CSS_COLOR_KEYWORD && c->keyword == GTEXT_CSS_COLOR_KW_CURRENTCOLOR) {
+  if (c->kind == GMARK_CSS_COLOR_KEYWORD && c->keyword == GMARK_CSS_COLOR_KW_CURRENTCOLOR) {
     *out = s->current;
     return s->current != NULL;
   }
@@ -427,20 +427,20 @@ static bool subst_color(subst * s, const GTEXT_CSS_Color * c, unsigned depth, co
     if (s->used >= sizeof s->pool / sizeof s->pool[0] || s->hex_used >= sizeof s->hex / sizeof s->hex[0]) {
       return false;
     }
-    GTEXT_CSS_Color * hex = &s->pool[s->used++];
-    GTEXT_CSS_Color_Component * comps = s->hex[s->hex_used++];
+    GMARK_CSS_Color * hex = &s->pool[s->used++];
+    GMARK_CSS_Color_Component * comps = s->hex[s->hex_used++];
     memset(hex, 0, sizeof *hex);
     memset(comps, 0, 4 * sizeof *comps);
-    hex->kind = GTEXT_CSS_COLOR_FUNCTION;
-    hex->function = GTEXT_CSS_COLOR_FN_RGB;
+    hex->kind = GMARK_CSS_COLOR_FUNCTION;
+    hex->function = GMARK_CSS_COLOR_FN_RGB;
     for (int k = 0; k < 3; k++) {
-      comps[k].kind = GTEXT_CSS_COMP_NUMBER;
+      comps[k].kind = GMARK_CSS_COMP_NUMBER;
       comps[k].value = system[k] * 255.0;
     }
     hex->components = comps;
     hex->component_count = 3;
     if (system[3] < 1.0) {
-      comps[3].kind = GTEXT_CSS_COMP_NUMBER;
+      comps[3].kind = GMARK_CSS_COMP_NUMBER;
       comps[3].value = system[3];
       hex->alpha = comps[3];
       hex->alpha_written = true;
@@ -455,7 +455,7 @@ static bool subst_color(subst * s, const GTEXT_CSS_Color * c, unsigned depth, co
   if (s->used >= sizeof s->pool / sizeof s->pool[0]) {
     return false;
   }
-  GTEXT_CSS_Color * copy = &s->pool[s->used++];
+  GMARK_CSS_Color * copy = &s->pool[s->used++];
   *copy = *c;
   if (c->origin && !subst_color(s, c->origin, depth + 1, &copy->origin)) {
     return false;
@@ -464,14 +464,14 @@ static bool subst_color(subst * s, const GTEXT_CSS_Color * c, unsigned depth, co
     if (s->pused + c->item_count > sizeof s->ptrs / sizeof s->ptrs[0]) {
       return false;
     }
-    const GTEXT_CSS_Color ** items = &s->ptrs[s->pused];
+    const GMARK_CSS_Color ** items = &s->ptrs[s->pused];
     s->pused += c->item_count;
     for (size_t i = 0; i < c->item_count; i++) {
       if (!subst_color(s, c->items[i], depth + 1, &items[i])) {
         return false;
       }
     }
-    copy->items = (const GTEXT_CSS_Color * const *) items;
+    copy->items = (const GMARK_CSS_Color * const *) items;
   }
   *out = copy;
   return true;
@@ -530,18 +530,18 @@ static bool read_number(const char ** text, double * out) {
 
 /* The color the engine wrote (`function(args)` or `color(space args)`, `none` for a missing channel, `/ alpha`) as a color of this library's
  * reading: the function, the space and three numbers. false for what is not one of these. */
-static bool read_computed(const char * text, GTEXT_CSS_Color * c, GTEXT_CSS_Color_Component comps[3]) {
+static bool read_computed(const char * text, GMARK_CSS_Color * c, GMARK_CSS_Color_Component comps[3]) {
   static const struct {
     const char * name;
-    GTEXT_CSS_Color_Function fn;
-  } functions[] = {{"rgb", GTEXT_CSS_COLOR_FN_RGB}, {"hsl", GTEXT_CSS_COLOR_FN_HSL}, {"hwb", GTEXT_CSS_COLOR_FN_HWB}, {"lab", GTEXT_CSS_COLOR_FN_LAB},
-      {"lch", GTEXT_CSS_COLOR_FN_LCH}, {"oklab", GTEXT_CSS_COLOR_FN_OKLAB}, {"oklch", GTEXT_CSS_COLOR_FN_OKLCH}, {"color", GTEXT_CSS_COLOR_FN_COLOR}};
+    GMARK_CSS_Color_Function fn;
+  } functions[] = {{"rgb", GMARK_CSS_COLOR_FN_RGB}, {"hsl", GMARK_CSS_COLOR_FN_HSL}, {"hwb", GMARK_CSS_COLOR_FN_HWB}, {"lab", GMARK_CSS_COLOR_FN_LAB},
+      {"lch", GMARK_CSS_COLOR_FN_LCH}, {"oklab", GMARK_CSS_COLOR_FN_OKLAB}, {"oklch", GMARK_CSS_COLOR_FN_OKLCH}, {"color", GMARK_CSS_COLOR_FN_COLOR}};
   const char * open = strchr(text, '(');
   if (!open) {
     return false;
   }
   memset(c, 0, sizeof *c);
-  c->kind = GTEXT_CSS_COLOR_FUNCTION;
+  c->kind = GMARK_CSS_COLOR_FUNCTION;
   bool found = false;
   for (size_t i = 0; i < sizeof functions / sizeof functions[0]; i++) {
     if ((size_t)(open - text) == strlen(functions[i].name) && memcmp(text, functions[i].name, open - text) == 0) {
@@ -556,16 +556,16 @@ static bool read_computed(const char * text, GTEXT_CSS_Color * c, GTEXT_CSS_Colo
   while (*p == ' ') {
     p++;
   }
-  if (c->function == GTEXT_CSS_COLOR_FN_COLOR) {
+  if (c->function == GMARK_CSS_COLOR_FN_COLOR) {
     const char * end = p;
     while (*end && *end != ' ') {
       end++;
     }
     bool space_found = false;
-    for (int sp = 0; sp < (int) GTEXT_CSS_SPACE_CUSTOM; sp++) {
-      const char * name = gtext_css_color_space_name((GTEXT_CSS_Color_Space) sp);
+    for (int sp = 0; sp < (int) GMARK_CSS_SPACE_CUSTOM; sp++) {
+      const char * name = gmark_css_color_space_name((GMARK_CSS_Color_Space) sp);
       if (name && strlen(name) == (size_t)(end - p) && memcmp(name, p, end - p) == 0) {
-        c->space = (GTEXT_CSS_Color_Space) sp;
+        c->space = (GMARK_CSS_Color_Space) sp;
         space_found = true;
         break;
       }
@@ -593,10 +593,10 @@ static bool read_computed(const char * text, GTEXT_CSS_Color * c, GTEXT_CSS_Colo
         break;
       }
     }
-    GTEXT_CSS_Color_Component * k = i == 3 ? &c->alpha : &comps[i];
+    GMARK_CSS_Color_Component * k = i == 3 ? &c->alpha : &comps[i];
     memset(k, 0, sizeof *k);
     if (strncmp(p, "none", 4) == 0) {
-      k->kind = GTEXT_CSS_COMP_NONE;
+      k->kind = GMARK_CSS_COMP_NONE;
       p += 4;
       continue;
     }
@@ -604,14 +604,14 @@ static bool read_computed(const char * text, GTEXT_CSS_Color * c, GTEXT_CSS_Colo
     if (!read_number(&p, &v)) {
       return false;
     }
-    k->kind = GTEXT_CSS_COMP_NUMBER;
+    k->kind = GMARK_CSS_COMP_NUMBER;
     k->value = v;
     if (*p == '%') {
-      k->kind = GTEXT_CSS_COMP_PERCENT;
+      k->kind = GMARK_CSS_COMP_PERCENT;
       p++;
     }
     else if (strncmp(p, "deg", 3) == 0) {
-      k->kind = GTEXT_CSS_COMP_ANGLE;
+      k->kind = GMARK_CSS_COMP_ANGLE;
       p += 3;
     }
   }
@@ -620,33 +620,33 @@ static bool read_computed(const char * text, GTEXT_CSS_Color * c, GTEXT_CSS_Colo
 
 /* A computed colour of `inst`, one level deep: `currentColor` is the element's `color`, which is never itself `currentColor` (computed
  * `color: currentcolor` is `inherit`). */
-static GVEC_Result color_of(GVEC_Svg_Style_Context * context, const GVEC_Svg_Instance * instance, const GTEXT_CSS_Color * c,
+static GVEC_Result color_of(GVEC_Svg_Style_Context * context, const GVEC_Svg_Instance * instance, const GMARK_CSS_Color * c,
     const GVEC_Svg_Element * where, bool allow_current, GVEC_Svg_Color * out);
 
 /* The color of `c` through the text the engine computes it to, with the element's own color where `currentcolor` is written. */
-static GVEC_Result computed_color(GVEC_Svg_Style_Context * context, const GVEC_Svg_Instance * instance, const GTEXT_CSS_Color * c,
+static GVEC_Result computed_color(GVEC_Svg_Style_Context * context, const GVEC_Svg_Instance * instance, const GMARK_CSS_Color * c,
     const GVEC_Svg_Element * where, GVEC_Svg_Color * out) {
   subst s;
   memset(&s, 0, sizeof s);
   s.context = context;
   s.instance = instance;
-  const GTEXT_CSS_Value * v = NULL;
+  const GMARK_CSS_Value * v = NULL;
   GVEC_Result r = gvec_svg_computed(context, instance, GVEC_SVG_PROP_COLOR, NULL, &v);
   if (r != GVEC_OK) {
     return r;
   }
-  s.current = v && v->kind == GTEXT_CSS_VAL_COLOR ? v->color : NULL;
-  const GTEXT_CSS_Color * replaced;
+  s.current = v && v->kind == GMARK_CSS_VAL_COLOR ? v->color : NULL;
+  const GMARK_CSS_Color * replaced;
   if (!subst_color(&s, c, 0, &replaced)) {
     return refuse(context, where, 0, "a color holds a currentcolor, a system color or too much nesting for it to be computed");
   }
-  char text[GTEXT_CSS_COLOR_COMPUTED_TEXT_MAX + 1];
+  char text[GMARK_CSS_COLOR_COMPUTED_TEXT_MAX + 1];
   size_t length = 0;
-  if (gtext_css_color_compute_text(replaced, used_scheme_is_dark(context, instance), NULL, text, &length) != GTEXT_CSS_OK || length == 0) {
+  if (gmark_css_color_compute_text(replaced, used_scheme_is_dark(context, instance), NULL, text, &length) != GMARK_CSS_OK || length == 0) {
     return refuse(context, where, 0, "a color cannot be computed from itself (a system color, a custom space, a unit that needs an element)");
   }
-  GTEXT_CSS_Color synthetic;
-  GTEXT_CSS_Color_Component comps[3];
+  GMARK_CSS_Color synthetic;
+  GMARK_CSS_Color_Component comps[3];
   if (!read_computed(text, &synthetic, comps)) {
     return refuse(context, where, 0, "the color the engine computes is of a form this library does not read");
   }
@@ -654,7 +654,7 @@ static GVEC_Result computed_color(GVEC_Svg_Style_Context * context, const GVEC_S
 }
 
 /* A color in the space of a `@color-profile`: its channels are converted through the profile (svg_profile.c) to linear Rec. 2020. */
-static GVEC_Result profile_color(GVEC_Svg_Style_Context * context, const char * name, size_t length, const GTEXT_CSS_Color * c, double alpha,
+static GVEC_Result profile_color(GVEC_Svg_Style_Context * context, const char * name, size_t length, const GMARK_CSS_Color * c, double alpha,
     const GVEC_Svg_Element * where, GVEC_Svg_Color * out) {
   double channels[4], rgb[3], rgba[4];
   if (c->component_count == 0 || c->component_count > 4) {
@@ -679,40 +679,40 @@ static GVEC_Result profile_color(GVEC_Svg_Style_Context * context, const char * 
   return GVEC_OK;
 }
 
-static GVEC_Result color_of(GVEC_Svg_Style_Context * context, const GVEC_Svg_Instance * instance, const GTEXT_CSS_Color * c,
+static GVEC_Result color_of(GVEC_Svg_Style_Context * context, const GVEC_Svg_Instance * instance, const GMARK_CSS_Color * c,
     const GVEC_Svg_Element * where, bool allow_current, GVEC_Svg_Color * out) {
   double alpha;
   double rgba[4];
   switch (c->kind) {
-  case GTEXT_CSS_COLOR_KEYWORD:
+  case GMARK_CSS_COLOR_KEYWORD:
     switch (c->keyword) {
-    case GTEXT_CSS_COLOR_KW_NAMED:
+    case GMARK_CSS_COLOR_KW_NAMED:
       for (int i = 0; i < 3; i++) {
         rgba[i] = c->components[i].value / 255.0;
       }
       rgba[3] = 1;
       solid(out, rgba, GCOL_PRIMARIES_SRGB, GCOL_TRANSFER_SRGB, 0);
       return GVEC_OK;
-    case GTEXT_CSS_COLOR_KW_TRANSPARENT:
+    case GMARK_CSS_COLOR_KW_TRANSPARENT:
       memset(rgba, 0, sizeof rgba);
       solid(out, rgba, GCOL_PRIMARIES_SRGB, GCOL_TRANSFER_SRGB, 0);
       return GVEC_OK;
-    case GTEXT_CSS_COLOR_KW_CURRENTCOLOR: {
+    case GMARK_CSS_COLOR_KW_CURRENTCOLOR: {
       if (!allow_current) {
         return refuse(context, where, 0, "currentColor has no color to be the value of");
       }
-      const GTEXT_CSS_Value * v = NULL;
+      const GMARK_CSS_Value * v = NULL;
       GVEC_Result r = gvec_svg_computed(context, instance, GVEC_SVG_PROP_COLOR, NULL, &v);
       if (r != GVEC_OK) {
         return r;
       }
-      if (!v || v->kind != GTEXT_CSS_VAL_COLOR || !v->color) {
+      if (!v || v->kind != GMARK_CSS_VAL_COLOR || !v->color) {
         return refuse(context, where, 0, "the color property has no color value");
       }
       return color_of(context, instance, v->color, where, false, out);
     }
-    case GTEXT_CSS_COLOR_KW_SYSTEM:
-    case GTEXT_CSS_COLOR_KW_DEPRECATED:
+    case GMARK_CSS_COLOR_KW_SYSTEM:
+    case GMARK_CSS_COLOR_KW_DEPRECATED:
       if (is_name(c, "canvastext") || one_of(c, canvas_text_names, sizeof canvas_text_names / sizeof *canvas_text_names)) {
         foreground(out, 1.0);
         return GVEC_OK;
@@ -724,11 +724,11 @@ static GVEC_Result color_of(GVEC_Svg_Style_Context * context, const GVEC_Svg_Ins
         return GVEC_OK;
       }
       return refuse(context, where, 0, "a color keyword this library does not know");
-    case GTEXT_CSS_COLOR_KW_NONE:
+    case GMARK_CSS_COLOR_KW_NONE:
       break;
     }
     return refuse(context, where, 0, "a color keyword this library does not know");
-  case GTEXT_CSS_COLOR_HEX:
+  case GMARK_CSS_COLOR_HEX:
     for (int i = 0; i < 3; i++) {
       rgba[i] = c->components[i].value / 255.0;
     }
@@ -738,7 +738,7 @@ static GVEC_Result color_of(GVEC_Svg_Style_Context * context, const GVEC_Svg_Ins
     rgba[3] = alpha;
     solid(out, rgba, GCOL_PRIMARIES_SRGB, GCOL_TRANSFER_SRGB, 0);
     return GVEC_OK;
-  case GTEXT_CSS_COLOR_FUNCTION: {
+  case GMARK_CSS_COLOR_FUNCTION: {
     if (c->has_unresolved && c->origin) {
       return computed_color(context, instance, c, where, out);
     }
@@ -747,7 +747,7 @@ static GVEC_Result color_of(GVEC_Svg_Style_Context * context, const GVEC_Svg_Ins
     }
     double ch[3];
     switch (c->function) {
-    case GTEXT_CSS_COLOR_FN_RGB:
+    case GMARK_CSS_COLOR_FN_RGB:
       for (int i = 0; i < 3; i++) {
         if (!channel(&c->components[i], 255.0, &ch[i])) {
           return refuse(context, where, 0, "a color channel needs an environment and could not be computed");
@@ -757,15 +757,15 @@ static GVEC_Result color_of(GVEC_Svg_Style_Context * context, const GVEC_Svg_Ins
       rgba[3] = alpha;
       solid(out, rgba, GCOL_PRIMARIES_SRGB, GCOL_TRANSFER_SRGB, 0);
       return GVEC_OK;
-    case GTEXT_CSS_COLOR_FN_HSL:
-    case GTEXT_CSS_COLOR_FN_HWB: {
+    case GMARK_CSS_COLOR_FN_HSL:
+    case GMARK_CSS_COLOR_FN_HWB: {
       double h, a, b;
       if (!channel(&c->components[0], 360.0, &h) || !channel(&c->components[1], 100.0, &a) || !channel(&c->components[2], 100.0, &b)) {
         return refuse(context, where, 0, "a color channel needs an environment and could not be computed");
       }
       a = clamp01(a / 100.0);
       b = clamp01(b / 100.0);
-      if (c->function == GTEXT_CSS_COLOR_FN_HSL) {
+      if (c->function == GMARK_CSS_COLOR_FN_HSL) {
         hsl_to_rgb(h, a, b, ch);
       }
       else {
@@ -778,8 +778,8 @@ static GVEC_Result color_of(GVEC_Svg_Style_Context * context, const GVEC_Svg_Ins
       solid(out, rgba, GCOL_PRIMARIES_SRGB, GCOL_TRANSFER_SRGB, 0);
       return GVEC_OK;
     }
-    case GTEXT_CSS_COLOR_FN_COLOR: {
-      if (c->space == GTEXT_CSS_SPACE_CUSTOM) {
+    case GMARK_CSS_COLOR_FN_COLOR: {
+      if (c->space == GMARK_CSS_SPACE_CUSTOM) {
         return profile_color(context, c->name.data, c->name.length, c, alpha, where, out);
       }
       if (c->component_count != 3) {
@@ -792,34 +792,34 @@ static GVEC_Result color_of(GVEC_Svg_Style_Context * context, const GVEC_Svg_Ins
       }
       rgba[3] = alpha;
       switch (c->space) {
-      case GTEXT_CSS_SPACE_SRGB:
+      case GMARK_CSS_SPACE_SRGB:
         memcpy(rgba, ch, sizeof ch);
         solid(out, rgba, GCOL_PRIMARIES_SRGB, GCOL_TRANSFER_SRGB, 0);
         return GVEC_OK;
-      case GTEXT_CSS_SPACE_SRGB_LINEAR:
+      case GMARK_CSS_SPACE_SRGB_LINEAR:
         memcpy(rgba, ch, sizeof ch);
         solid(out, rgba, GCOL_PRIMARIES_SRGB, GCOL_TRANSFER_LINEAR, 0);
         return GVEC_OK;
-      case GTEXT_CSS_SPACE_DISPLAY_P3:
+      case GMARK_CSS_SPACE_DISPLAY_P3:
         memcpy(rgba, ch, sizeof ch);
         solid(out, rgba, GCOL_PRIMARIES_DISPLAY_P3, GCOL_TRANSFER_SRGB, 0);
         return GVEC_OK;
-      case GTEXT_CSS_SPACE_DISPLAY_P3_LINEAR:
+      case GMARK_CSS_SPACE_DISPLAY_P3_LINEAR:
         memcpy(rgba, ch, sizeof ch);
         solid(out, rgba, GCOL_PRIMARIES_DISPLAY_P3, GCOL_TRANSFER_LINEAR, 0);
         return GVEC_OK;
-      case GTEXT_CSS_SPACE_A98_RGB:
+      case GMARK_CSS_SPACE_A98_RGB:
         /* Adobe RGB (1998) is a pure power law of 563/256 (CSS Color 4, 10.3). */
         memcpy(rgba, ch, sizeof ch);
         solid(out, rgba, GCOL_PRIMARIES_ADOBE_RGB, GCOL_TRANSFER_GAMMA, 563.0 / 256.0);
         return GVEC_OK;
-      case GTEXT_CSS_SPACE_REC2020:
+      case GMARK_CSS_SPACE_REC2020:
         for (int i = 0; i < 3; i++) {
           rgba[i] = rec2020_decode(ch[i]);
         }
         solid(out, rgba, GCOL_PRIMARIES_BT2020, GCOL_TRANSFER_LINEAR, 0);
         return GVEC_OK;
-      case GTEXT_CSS_SPACE_PROPHOTO_RGB: {
+      case GMARK_CSS_SPACE_PROPHOTO_RGB: {
         double lin[3], conv[3];
         for (int i = 0; i < 3; i++) {
           lin[i] = prophoto_decode(ch[i]);
@@ -831,10 +831,10 @@ static GVEC_Result color_of(GVEC_Svg_Style_Context * context, const GVEC_Svg_Ins
         solid(out, rgba, GCOL_PRIMARIES_BT2020, GCOL_TRANSFER_LINEAR, 0);
         return GVEC_OK;
       }
-      case GTEXT_CSS_SPACE_XYZ_D50:
-      case GTEXT_CSS_SPACE_XYZ_D65: {
+      case GMARK_CSS_SPACE_XYZ_D50:
+      case GMARK_CSS_SPACE_XYZ_D65: {
         double conv[3];
-        if (!xyz_to_rec2020(ch, c->space == GTEXT_CSS_SPACE_XYZ_D50 ? GCOL_PRIMARIES_PROPHOTO : GCOL_PRIMARIES_SRGB, conv)) {
+        if (!xyz_to_rec2020(ch, c->space == GMARK_CSS_SPACE_XYZ_D50 ? GCOL_PRIMARIES_PROPHOTO : GCOL_PRIMARIES_SRGB, conv)) {
           return refuse(context, where, (uint32_t) c->space, "the conversion from CIE XYZ is not available");
         }
         memcpy(rgba, conv, sizeof conv);
@@ -845,10 +845,10 @@ static GVEC_Result color_of(GVEC_Svg_Style_Context * context, const GVEC_Svg_Ins
         return refuse(context, where, (uint32_t) c->space, "a color() space the shape waist cannot carry (a custom one, named by a `@color-profile`)");
       }
     }
-    case GTEXT_CSS_COLOR_FN_LAB:
-    case GTEXT_CSS_COLOR_FN_LCH:
-    case GTEXT_CSS_COLOR_FN_OKLAB:
-    case GTEXT_CSS_COLOR_FN_OKLCH: {
+    case GMARK_CSS_COLOR_FN_LAB:
+    case GMARK_CSS_COLOR_FN_LCH:
+    case GMARK_CSS_COLOR_FN_OKLAB:
+    case GMARK_CSS_COLOR_FN_OKLCH: {
       double conv[3];
       if (!cie_color(c->function, c, conv)) {
         return refuse(context, where, (uint32_t) c->space, "a color channel needs an environment and could not be computed");
@@ -862,12 +862,12 @@ static GVEC_Result color_of(GVEC_Svg_Style_Context * context, const GVEC_Svg_Ins
       return refuse(context, where, (uint32_t) c->space, "a color function this library does not know");
     }
   }
-  case GTEXT_CSS_COLOR_MIX:
-  case GTEXT_CSS_COLOR_LIGHT_DARK:
-  case GTEXT_CSS_COLOR_CONTRAST:
-  case GTEXT_CSS_COLOR_ALPHA:
+  case GMARK_CSS_COLOR_MIX:
+  case GMARK_CSS_COLOR_LIGHT_DARK:
+  case GMARK_CSS_COLOR_CONTRAST:
+  case GMARK_CSS_COLOR_ALPHA:
     return computed_color(context, instance, c, where, out);
-  case GTEXT_CSS_COLOR_DEVICE_CMYK: {
+  case GMARK_CSS_COLOR_DEVICE_CMYK: {
     /* CSS Color 5, 5.1: no color management is assumed, so the conversion is the naive one: each of red, green and blue is one less the cyan,
      * magenta or yellow, which black darkens. */
     double cmyk[4];
@@ -897,51 +897,51 @@ static GVEC_Result color_of(GVEC_Svg_Style_Context * context, const GVEC_Svg_Ins
 GVEC_Result gvec_svg_style_color_of_text(GVEC_Svg_Style_Context * context, const GVEC_Svg_Instance * instance, const GVEC_Svg_Element * where,
     const char * text, size_t length, GVEC_Svg_Color * out, bool * valid) {
   *valid = false;
-  GTEXT_CSS_Parse_Options parse = context->style_options.parse;
-  GTEXT_CSS_Tree * tree = NULL;
-  GTEXT_CSS_Status status = gtext_css_parse_component_value(text, length, &parse, &tree, NULL);
-  if (status == GTEXT_CSS_E_OOM) {
+  GMARK_CSS_Parse_Options parse = context->style_options.parse;
+  GMARK_CSS_Tree * tree = NULL;
+  GMARK_CSS_Status status = gmark_css_parse_component_value(text, length, &parse, &tree, NULL);
+  if (status == GMARK_CSS_E_OOM) {
     return GVEC_ERR_OOM;
   }
-  if (status != GTEXT_CSS_OK || !tree) {
+  if (status != GMARK_CSS_OK || !tree) {
     return GVEC_OK;
   }
   GVEC_Result r = GVEC_OK;
-  if (tree->value_count == 1 && tree->syntax_error == GTEXT_CSS_SYNTAX_NONE) {
-    GTEXT_CSS_Color_Options options = gtext_css_color_options_default();
+  if (tree->value_count == 1 && tree->syntax_error == GMARK_CSS_SYNTAX_NONE) {
+    GMARK_CSS_Color_Options options = gmark_css_color_options_default();
     bool is_color = false;
-    GTEXT_CSS_Color * color = NULL;
-    status = gtext_css_color_parse(&tree->values[0], &options, &is_color, &color, NULL);
-    if (status == GTEXT_CSS_E_OOM) {
+    GMARK_CSS_Color * color = NULL;
+    status = gmark_css_color_parse(&tree->values[0], &options, &is_color, &color, NULL);
+    if (status == GMARK_CSS_E_OOM) {
       r = GVEC_ERR_OOM;
     }
-    else if (status == GTEXT_CSS_OK && is_color) {
+    else if (status == GMARK_CSS_OK && is_color) {
       r = computed_color(context, instance, color, where, out);
       *valid = r == GVEC_OK;
     }
-    gtext_css_color_free(color);
+    gmark_css_color_free(color);
   }
-  gtext_css_tree_free(tree);
+  gmark_css_tree_free(tree);
   return r;
 }
 
-GVEC_Result gvec_svg_used_color(GVEC_Svg_Style_Context * context, const GVEC_Svg_Instance * instance, const GTEXT_CSS_Value * value,
+GVEC_Result gvec_svg_used_color(GVEC_Svg_Style_Context * context, const GVEC_Svg_Instance * instance, const GMARK_CSS_Value * value,
     const GVEC_Svg_Element * where, GVEC_Svg_Color * out) {
   context = gvec_svg_owner(context, instance);
   /* A property whose value is `currentColor` computes to the keyword, not to the color: it is the element's `color`. */
-  if (value && value->kind == GTEXT_CSS_VAL_KEYWORD && value->text.length == strlen("currentcolor") &&
+  if (value && value->kind == GMARK_CSS_VAL_KEYWORD && value->text.length == strlen("currentcolor") &&
       strncasecmp(value->text.data, "currentcolor", value->text.length) == 0) {
-    const GTEXT_CSS_Value * current = NULL;
+    const GMARK_CSS_Value * current = NULL;
     GVEC_Result r = gvec_svg_computed(context, instance, GVEC_SVG_PROP_COLOR, NULL, &current);
     if (r != GVEC_OK) {
       return r;
     }
-    if (!current || current->kind != GTEXT_CSS_VAL_COLOR || !current->color) {
+    if (!current || current->kind != GMARK_CSS_VAL_COLOR || !current->color) {
       return refuse(context, where, 0, "the color property has no color value");
     }
     return color_of(context, instance, current->color, where, false, out);
   }
-  if (!value || value->kind != GTEXT_CSS_VAL_COLOR || !value->color) {
+  if (!value || value->kind != GMARK_CSS_VAL_COLOR || !value->color) {
     return refuse(context, where, 0, "the value is not a color");
   }
   return color_of(context, instance, value->color, where, true, out);

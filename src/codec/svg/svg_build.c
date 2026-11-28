@@ -30,7 +30,7 @@
 #include <string.h>
 
 #include <ghoti.io/cutil/safemath.h>
-#include <ghoti.io/text/markup.h>
+#include <ghoti.io/markup/tree.h>
 
 #include "../../core/core_internal.h"
 #include "svg_doc.h"
@@ -260,8 +260,8 @@ gvec_svg_parse_status gvec_svg_type_value(gvec_svg_parse_context * parse, GVEC_S
 }
 
 /** Fill `a` from the markup attribute; classify, parse, diagnose. */
-static void build_attribute(build_ctx * ctx, GVEC_Svg_Element * e, const GTEXT_Markup_Attribute * view,
-    const GTEXT_Markup_Location * where, GVEC_Svg_Attribute * a) {
+static void build_attribute(build_ctx * ctx, GVEC_Svg_Element * e, const GMARK_Tree_Attribute * view,
+    const GMARK_Tree_Location * where, GVEC_Svg_Attribute * a) {
   gvec_arena * arena = &ctx->doc->arena;
   const char * local = view->local;
   a->line = where ? (uint32_t) where->line : 0;
@@ -389,7 +389,7 @@ static void build_attribute(build_ctx * ctx, GVEC_Svg_Element * e, const GTEXT_M
 }
 
 /* Whether an override names the markup attribute: by the name the document gives it. */
-static bool override_names(const gvec_svg_override * o, const GTEXT_Markup_Attribute * view) {
+static bool override_names(const gvec_svg_override * o, const GMARK_Tree_Attribute * view) {
   const char * n = o->name;
   if (view->ns && strcmp(view->ns, GVEC_XLINK_NS) == 0) {
     return strncmp(n, "xlink:", 6) == 0 && strcmp(n + 6, view->local) == 0;
@@ -419,27 +419,27 @@ static bool all_wsp(const char * s, size_t n) {
   return true;
 }
 
-static GVEC_Svg_Element * build_element(build_ctx * ctx, const GTEXT_Markup_Node * mnode, GVEC_Svg_Element * parent,
+static GVEC_Svg_Element * build_element(build_ctx * ctx, const GMARK_Tree_Node * mnode, GVEC_Svg_Element * parent,
     uint32_t ordinal);
 
-static void build_children(build_ctx * ctx, const GTEXT_Markup_Node * mnode, GVEC_Svg_Element * e) {
+static void build_children(build_ctx * ctx, const GMARK_Tree_Node * mnode, GVEC_Svg_Element * e) {
   uint32_t ordinals[GVEC_SVG_KIND_COUNT];
   memset(ordinals, 0, sizeof ordinals);
-  for (const GTEXT_Markup_Node * child = gtext_markup_node_first_child(mnode); child && !ctx->error;
-       child = gtext_markup_node_next_sibling(child)) {
-    GTEXT_Markup_Kind k = gtext_markup_node_kind(child);
-    if (k == GTEXT_MARKUP_KIND_ELEMENT) {
+  for (const GMARK_Tree_Node * child = gmark_tree_node_first_child(mnode); child && !ctx->error;
+       child = gmark_tree_node_next_sibling(child)) {
+    GMARK_Tree_Kind k = gmark_tree_node_kind(child);
+    if (k == GMARK_TREE_KIND_ELEMENT) {
       /* The ordinal is among the siblings of the same kind, which needs the kind first. */
-      const char * ns = gtext_markup_element_namespace(child);
-      const char * local = gtext_markup_element_local_name(child);
+      const char * ns = gmark_tree_element_namespace(child);
+      const char * local = gmark_tree_element_local_name(child);
       GVEC_Svg_Kind kind = GVEC_SVG_KIND_FOREIGN;
       if (ns && strcmp(ns, GVEC_SVG_NS) == 0) {
         kind = gvec_svg_kind_find(local, strlen(local));
       }
       build_element(ctx, child, e, ordinals[kind]++);
-    } else if (k == GTEXT_MARKUP_KIND_TEXT || k == GTEXT_MARKUP_KIND_CDATA) {
+    } else if (k == GMARK_TREE_KIND_TEXT || k == GMARK_TREE_KIND_CDATA) {
       size_t length = 0;
-      const char * data = gtext_markup_node_data(child, &length);
+      const char * data = gmark_tree_node_data(child, &length);
       if (!data || length == 0) {
         continue;
       }
@@ -448,9 +448,9 @@ static void build_children(build_ctx * ctx, const GTEXT_Markup_Node * mnode, GVE
       }
       size_t total;
       if (!gcu_safe_add_size(ctx->doc->text_bytes, length, &total) || total > ctx->limits->max_text_bytes) {
-        GTEXT_Markup_Location where;
+        GMARK_Tree_Location where;
         memset(&where, 0, sizeof where);
-        gtext_markup_node_location(child, &where);
+        gmark_tree_node_location(child, &where);
         note(ctx, GVEC_DIAG_ERROR, GVEC_DIAG_LIMIT, GVEC_LIMIT_TEXT_BYTES, where.line, where.column, where.offset,
             e->name, "the document has more character data than max_text_bytes");
         ctx->error = GVEC_ERR_LIMIT;
@@ -463,9 +463,9 @@ static void build_children(build_ctx * ctx, const GTEXT_Markup_Node * mnode, GVE
         ctx->error = GVEC_ERR_OOM;
         return;
       }
-      GTEXT_Markup_Location where;
+      GMARK_Tree_Location where;
       memset(&where, 0, sizeof where);
-      gtext_markup_node_location(child, &where);
+      gmark_tree_node_location(child, &where);
       t->is_element = 0;
       t->text = copy;
       t->text_length = length;
@@ -477,7 +477,7 @@ static void build_children(build_ctx * ctx, const GTEXT_Markup_Node * mnode, GVE
   }
 }
 
-static GVEC_Svg_Element * build_element(build_ctx * ctx, const GTEXT_Markup_Node * mnode, GVEC_Svg_Element * parent,
+static GVEC_Svg_Element * build_element(build_ctx * ctx, const GMARK_Tree_Node * mnode, GVEC_Svg_Element * parent,
     uint32_t ordinal) {
   gvec_arena * arena = &ctx->doc->arena;
   const gvec_svg_rebuild * rebuild = ctx->options->rebuild;
@@ -492,11 +492,11 @@ static GVEC_Svg_Element * build_element(build_ctx * ctx, const GTEXT_Markup_Node
     ctx->error = GVEC_ERR_OOM;
     return NULL;
   }
-  const char * ns = gtext_markup_element_namespace(mnode);
-  const char * local = gtext_markup_element_local_name(mnode);
-  GTEXT_Markup_Location where;
+  const char * ns = gmark_tree_element_namespace(mnode);
+  const char * local = gmark_tree_element_local_name(mnode);
+  GMARK_Tree_Location where;
   memset(&where, 0, sizeof where);
-  gtext_markup_node_location(mnode, &where);
+  gmark_tree_node_location(mnode, &where);
   e->node.is_element = 1;
   e->node.element = e;
   e->node.line = (uint32_t) where.line;
@@ -535,7 +535,7 @@ static GVEC_Svg_Element * build_element(build_ctx * ctx, const GTEXT_Markup_Node
         "script is kept and never evaluated");
   }
   /* Attributes. */
-  size_t total = gtext_markup_element_attribute_count(mnode);
+  size_t total = gmark_tree_element_attribute_count(mnode);
   size_t kept = 0;
   /* A build again: the overrides of this element (the ones the markup has replace its value; the others are added). */
   const gvec_svg_override * ov = NULL;
@@ -573,16 +573,16 @@ static GVEC_Svg_Element * build_element(build_ctx * ctx, const GTEXT_Markup_Node
     return NULL;
   }
   for (size_t i = 0; i < total && !ctx->error; i++) {
-    GTEXT_Markup_Attribute view;
-    if (gtext_markup_element_attribute_at(mnode, i, &view) != GTEXT_MARKUP_OK) {
+    GMARK_Tree_Attribute view;
+    if (gmark_tree_element_attribute_at(mnode, i, &view) != GMARK_TREE_OK) {
       continue;
     }
     if ((view.ns && strcmp(view.ns, GVEC_XMLNS_NS) == 0) || (!view.ns && strcmp(view.local, "xmlns") == 0)) {
       continue; /* A namespace declaration, not an attribute. */
     }
-    GTEXT_Markup_Location at;
+    GMARK_Tree_Location at;
     memset(&at, 0, sizeof at);
-    bool have = gtext_markup_element_attribute_location(mnode, i, &at);
+    bool have = gmark_tree_element_attribute_location(mnode, i, &at);
     for (size_t k = 0; k < ov_count; k++) {
       if (!ov_used[k] && override_names(&ov[k], &view)) {
         ov_used[k] = true;
@@ -608,7 +608,7 @@ static GVEC_Svg_Element * build_element(build_ctx * ctx, const GTEXT_Markup_Node
     if (ov_used[k]) {
       continue;
     }
-    GTEXT_Markup_Attribute view;
+    GMARK_Tree_Attribute view;
     memset(&view, 0, sizeof view);
     const char * name = ov[k].name;
     if (strncmp(name, "xlink:", 6) == 0) {
@@ -759,7 +759,7 @@ GVEC_Result gvec_svg_build(const void * markup_root, size_t element_count, const
     return GVEC_ERR_OOM;
   }
   doc->element_count = element_count;
-  doc->root = build_element(&ctx, (const GTEXT_Markup_Node *) markup_root, NULL, 0);
+  doc->root = build_element(&ctx, (const GMARK_Tree_Node *) markup_root, NULL, 0);
   GVEC_Result r = ctx.error;
   if (r == GVEC_OK && doc->root) {
     doc->element_count = ctx.next_order;
@@ -809,7 +809,7 @@ void gvec_svg_document_free(GVEC_Svg_Document * document) {
   }
   const GVEC_Allocator * allocator = document->allocator;
   if (document->markup) {
-    gtext_markup_document_free((GTEXT_Markup_Document *) document->markup);
+    gmark_tree_document_free((GMARK_Tree_Document *) document->markup);
   }
   gvec_anim_state_free(document->anim, allocator);
   gvec_arena_destroy(&document->arena);

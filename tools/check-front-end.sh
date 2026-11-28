@@ -17,7 +17,7 @@
 # a macro or an inline wrapper is seen, which a source grep would miss.
 #
 # The lowering reads the typed document and its styles and nothing else (D-B):
-# it makes no parsing decision, so none of its objects may reference the `text`
+# it makes no parsing decision, so none of its objects may reference the `markup`
 # library (the XML reader and the CSS engine are behind the document and the
 # style layer, which are other objects) or the loader's own functions.
 #
@@ -113,7 +113,7 @@ for dir in $lowering; do
   bad=0
   for o in $objects; do
     undefined=$(nm -u "$o" 2>/dev/null | awk 'NF >= 2 && $(NF-1) == "U" { print $NF } NF == 1 && $1 !~ /:$/ { print $1 }' | sed 's/@.*//' | sort -u)
-    if hits=$(printf '%s\n' "$undefined" | grep -E 'gtext_|(^|_)gvec_svg_(load|probe|parse_failed|xml_options|build|resolve|conditional)$'); then
+    if hits=$(printf '%s\n' "$undefined" | grep -E 'gmark_|(^|_)gvec_svg_(load|probe|parse_failed|xml_options|build|resolve|conditional)$'); then
       printf 'check-front-end: %s (a lowering object) references the parsing side:\n%s\n' "$o" "$hits" >&2
       bad=1
     fi
@@ -121,7 +121,7 @@ for dir in $lowering; do
   if [ "$bad" -ne 0 ]; then
     failed=1
   else
-    printf 'check-front-end: %d lowering objects reference no text or loader symbol\n' "$n"
+    printf 'check-front-end: %d lowering objects reference no markup or loader symbol\n' "$n"
   fi
 done
 

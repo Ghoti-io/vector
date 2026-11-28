@@ -410,14 +410,14 @@ static bool apply_variant_words(tstyle * st, const char * text) {
 
 /* The integers an `@font-feature-values` rule gives `name` of a feature type, for the first family of the span that defines it; NULL when none does
  * (a name no rule defines is ignored, CSS Fonts 4, 6.4). */
-static const GTEXT_CSS_Feature_Value * feature_value(gvec_lw_ctx * ctx, const tstyle * st, GTEXT_CSS_Feature_Type type, const char * name, size_t length) {
+static const GMARK_CSS_Feature_Value * feature_value(gvec_lw_ctx * ctx, const tstyle * st, GMARK_CSS_Feature_Type type, const char * name, size_t length) {
   for (size_t f = 0; f < st->family_count; f++) {
-    const GTEXT_CSS_Feature_Values * values = gvec_svg_style_feature_values(ctx->style, st->families[f], strlen(st->families[f]));
+    const GMARK_CSS_Feature_Values * values = gvec_svg_style_feature_values(ctx->style, st->families[f], strlen(st->families[f]));
     if (!values) {
       continue;
     }
     for (size_t i = values->value_count[type]; i > 0; i--) {
-      const GTEXT_CSS_Feature_Value * v = &values->values[type][i - 1];
+      const GMARK_CSS_Feature_Value * v = &values->values[type][i - 1];
       if (v->name.length == length && memcmp(v->name.data, name, length) == 0) {
         return v;
       }
@@ -454,25 +454,25 @@ static bool apply_alternates(gvec_lw_ctx * ctx, tstyle * st, const char * text) 
     if (!close) {
       break;
     }
-    GTEXT_CSS_Feature_Type type;
+    GMARK_CSS_Feature_Type type;
     const char * tag = NULL;
     if (word_length == 9 && strncmp(word, "stylistic", 9) == 0) {
-      type = GTEXT_CSS_FEATURE_STYLISTIC, tag = "salt";
+      type = GMARK_CSS_FEATURE_STYLISTIC, tag = "salt";
     }
     else if (word_length == 8 && strncmp(word, "styleset", 8) == 0) {
-      type = GTEXT_CSS_FEATURE_STYLESET;
+      type = GMARK_CSS_FEATURE_STYLESET;
     }
     else if (word_length == 17 && strncmp(word, "character-variant", 17) == 0) {
-      type = GTEXT_CSS_FEATURE_CHARACTER_VARIANT;
+      type = GMARK_CSS_FEATURE_CHARACTER_VARIANT;
     }
     else if (word_length == 5 && strncmp(word, "swash", 5) == 0) {
-      type = GTEXT_CSS_FEATURE_SWASH, tag = "swsh";
+      type = GMARK_CSS_FEATURE_SWASH, tag = "swsh";
     }
     else if (word_length == 9 && strncmp(word, "ornaments", 9) == 0) {
-      type = GTEXT_CSS_FEATURE_ORNAMENTS, tag = "ornm";
+      type = GMARK_CSS_FEATURE_ORNAMENTS, tag = "ornm";
     }
     else if (word_length == 10 && strncmp(word, "annotation", 10) == 0) {
-      type = GTEXT_CSS_FEATURE_ANNOTATION, tag = "nalt";
+      type = GMARK_CSS_FEATURE_ANNOTATION, tag = "nalt";
     }
     else {
       p = close + 1;
@@ -489,14 +489,14 @@ static bool apply_alternates(gvec_lw_ctx * ctx, tstyle * st, const char * text) 
         end++;
       }
       if (end > n) {
-        const GTEXT_CSS_Feature_Value * v = feature_value(ctx, st, type, n, (size_t) (end - n));
+        const GMARK_CSS_Feature_Value * v = feature_value(ctx, st, type, n, (size_t) (end - n));
         if (v && v->value_count > 0) {
           if (tag) {
             if (!set_feature(st, tag, v->values[0])) {
               return false;
             }
           }
-          else if (type == GTEXT_CSS_FEATURE_STYLESET) {
+          else if (type == GMARK_CSS_FEATURE_STYLESET) {
             for (size_t k = 0; k < v->value_count; k++) {
               if (v->values[k] >= 1 && v->values[k] <= 20) {
                 char name[5];

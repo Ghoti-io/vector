@@ -40,7 +40,7 @@ This is the first milestone's first step: the library, and loading.
 * **`.svgz`.** A gzip file is a transport, not a format: it is inflated, every member of it, within
   `GVEC_Limits.max_inflated_bytes`, and what is inside is recognised. Bytes after the last member are
   ignored with a warning; gzip inside gzip is refused.
-* **Loading.** XML through `text`, with the DTD processed so that files declaring their own entities
+* **Loading.** XML through `markup`, with the DTD processed so that files declaring their own entities
   load, and nothing outside the file ever read: the load has no resolver, so an external DTD or entity
   cannot be fetched. A reference to an external entity is kept in place and reported where it is
   used.
@@ -68,7 +68,7 @@ This is the first milestone's first step: the library, and loading.
   was written and in absolute form, references, `data:` URIs, conditional processing), its errors located, its
   references and cycles resolved, and a key for every element that is stable across loads (`svg.h`). CSS
   properties and presentation attributes are held as written for the cascade, which reads them.
-* **Style.** The cascade is the `text` library's. `style.h` gives each element its specified, computed and used
+* **Style.** The cascade is the `markup` library's. `style.h` gives each element its specified, computed and used
   values *as it is drawn*: an element drawn by a `use` inherits from the `use`, so the handle is an instance. A
   presentation attribute and the `style` attribute are cascaded with SVG 2's user agent style sheet and `var()`; a
   declaration that is not valid is dropped and reported; and `gvec_svg_get` reads a property as a typed value:
@@ -86,8 +86,8 @@ make test PREFIX=/your/prefix     # the tests and every gate
 make install PREFIX=/your/prefix
 ```
 
-Dependencies are found by pkg-config only: `cutil`, `compress`, `text`, `shape-scene`, `shape-geometry`,
-`color` and `math`, each
+Dependencies are found by pkg-config only: `cutil`, `compress`, `unicode`, `markup`, `shape-scene`,
+`shape-geometry`, `color`, `math`, `font` and `image`, each
 installed into a prefix (the suite repository's `install.sh` builds them all in order).
 `make help` lists every target.
 
@@ -97,8 +97,8 @@ installed into a prefix (the suite repository's `install.sh` builds them all in 
 
 * `check-fp-contract`, `check-libm`, `check-no-x87`: no fused multiply-add, no libm, no x87, so a
   result is the same bits on every target.
-* `check-edges`: this library includes and links only `cutil`, `compress`, `text`, `shape-scene`, `shape-geometry`,
-  `color` and `math`.
+* `check-edges`: this library includes and links only `cutil`, `compress`, `unicode`, `markup`, `shape-scene`,
+  `shape-geometry`, `color`, `math`, `font` and `image`.
   No renderer is reachable from it; its tests and examples may link one.
 * `check-front-end`: no include of `shape-scene/scene.h` (publishing a scene is the application's),
   and no reference to a function that reads the environment, the locale or the clock.

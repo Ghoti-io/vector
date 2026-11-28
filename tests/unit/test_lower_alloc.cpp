@@ -103,7 +103,7 @@ TEST(LowerAllocation, EveryFailureIsOutOfMemoryAndNothingLeaks) {
   ASSERT_EQ(base.result, GVEC_OK);
   EXPECT_EQ(baseline.outstanding, 0);
   // What building the engine costs: the context of a style, which each lowering makes. Its calls are the CSS engine's, which
-  // `text`'s own sweeps fail one by one; here a spread of them is failed, and every call of this library's own, unless
+  // `markup`'s own sweeps fail one by one; here a spread of them is failed, and every call of this library's own, unless
   // GVEC_SWEEP_EVERY says how many to skip (1, the thorough run, fails each).
   long engine = 0;
   {

@@ -2040,7 +2040,7 @@ static GVEC_Result lw_use(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, con
   const GVEC_Svg_Instance * clone = NULL;
   if (external) {
     /* The use's own style is made before the clone is: the clone inherits from it, and the other document's context only reads it. */
-    const GTEXT_CSS_Computed_Style * use_style;
+    const GMARK_CSS_Computed_Style * use_style;
     r = gvec_svg_instance_style(ctx->style, inst, &use_style);
     if (r == GVEC_OK) {
       r = gvec_svg_instance_use_in(external->style, ctx->style, inst, target, &clone);

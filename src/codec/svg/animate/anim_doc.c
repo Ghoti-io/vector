@@ -25,7 +25,7 @@
  * attribute and values; one in error is reported and applies nothing), the timing model is run to the time, and the animations
  * that apply are put in SMIL's sandwich order. Then:
  *
- *  - an animation of a property becomes a keyframe effect for the style layer, which hands it to text's sampler;
+ *  - an animation of a property becomes a keyframe effect for the style layer, which hands it to markup's sampler;
  *  - an animation of `d` is interpolated here (text interpolates `path()` as a string) and becomes one effect of its result;
  *  - an animation of any other attribute is computed here, on the attribute's typed values, and its result is written into the
  *    document built again from the markup, as if the file had said it;
@@ -41,7 +41,7 @@
 
 #include <ghoti.io/math/basic.h>
 #include <ghoti.io/math/elementary.h>
-#include <ghoti.io/text/markup.h>
+#include <ghoti.io/markup/tree.h>
 
 #include "../../../core/core_internal.h"
 #include "../svg_arena.h"
@@ -1313,7 +1313,7 @@ static void property_effects(actx * c, struct gvec_anim_state * s, effects * fx,
     push_effect(c, fx, a->target->order, &ef);
     return;
   }
-  /* to, by and from-by: the value beneath is the first value, at key time 0 (an implicit keyframe for text's sampler). */
+  /* to, by and from-by: the value beneath is the first value, at key time 0 (an implicit keyframe for markup's sampler). */
   size_t i;
   double l;
   locate(a, 2, p, &i, &l);
@@ -1957,7 +1957,7 @@ GVEC_Result gvec_svg_animate(const GVEC_Svg_Document * base, double time_ms, GVE
     build.viewport_height = base->viewport_height;
     build.color_scheme = base->color_scheme;
     build.rebuild = &rb;
-    const GTEXT_Markup_Node * root = gtext_markup_document_element((GTEXT_Markup_Document *) base->markup);
+    const GMARK_Tree_Node * root = gmark_tree_document_element((GMARK_Tree_Document *) base->markup);
     r = gvec_svg_build(root, base->markup_elements, &build, c.allocator, NULL, &animated);
     if (r == GVEC_OK && animated) {
       r = gvec_svg_resolve(animated, &base->limits, NULL);

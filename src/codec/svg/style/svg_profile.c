@@ -65,22 +65,22 @@ static unsigned sig(char a, char b, char c, char d) {
   return ((unsigned) (unsigned char) a << 24) | ((unsigned) (unsigned char) b << 16) | ((unsigned) (unsigned char) c << 8) | (unsigned char) d;
 }
 
-static GCOL_Rendering_Intent intent_of(GTEXT_CSS_Rendering_Intent intent) {
+static GCOL_Rendering_Intent intent_of(GMARK_CSS_Rendering_Intent intent) {
   switch (intent) {
-  case GTEXT_CSS_INTENT_ABSOLUTE_COLORIMETRIC:
+  case GMARK_CSS_INTENT_ABSOLUTE_COLORIMETRIC:
     return GCOL_INTENT_ABSOLUTE_COLORIMETRIC;
-  case GTEXT_CSS_INTENT_PERCEPTUAL:
+  case GMARK_CSS_INTENT_PERCEPTUAL:
     return GCOL_INTENT_PERCEPTUAL;
-  case GTEXT_CSS_INTENT_SATURATION:
+  case GMARK_CSS_INTENT_SATURATION:
     return GCOL_INTENT_SATURATION;
-  case GTEXT_CSS_INTENT_RELATIVE_COLORIMETRIC:
+  case GMARK_CSS_INTENT_RELATIVE_COLORIMETRIC:
   default:
     return GCOL_INTENT_RELATIVE_COLORIMETRIC;
   }
 }
 
 /* Make the transform of a profile whose bytes are in hand. */
-static void make_transform(gvec_svg_profile * p, const GTEXT_CSS_Color_Profile * rule, const unsigned char * bytes, size_t size) {
+static void make_transform(gvec_svg_profile * p, const GMARK_CSS_Color_Profile * rule, const unsigned char * bytes, size_t size) {
   if (gcol_icc_parse(NULL, NULL, bytes, size, &p->icc) != GCOL_OK) {
     p->why = "the profile of a @color-profile is not an ICC profile this library reads";
     return;
@@ -160,7 +160,7 @@ static GVEC_Result have_profile(GVEC_Svg_Style_Context * context, const char * n
   p->name_length = length;
   context->profile_count++;
   *out = p;
-  const GTEXT_CSS_Color_Profile * rule = gvec_svg_style_color_profile(context, name, length);
+  const GMARK_CSS_Color_Profile * rule = gvec_svg_style_color_profile(context, name, length);
   if (!rule || !rule->src.data || rule->src.length == 0) {
     p->why = "a color names a @color-profile that has no src";
     return GVEC_OK;

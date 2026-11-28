@@ -116,7 +116,7 @@ GVEC_INTERNAL_API GVEC_Result gvec_anim_time_run(const gvec_anim_timing * timing
 /** The active duration of an interval that begins at `begin` and is held to `end` (INFINITY for none): SMIL's calcActiveEnd() less `begin`. */
 GVEC_INTERNAL_API double gvec_anim_active_duration(const gvec_anim_timing * timing, double begin, double end);
 
-/** One keyframe of an animation of a property, as the sampler of `text` takes it (the style layer converts the text). */
+/** One keyframe of an animation of a property, as the sampler of `markup` takes it (the style layer converts the text). */
 typedef struct gvec_anim_frame {
   double offset;
   const char * text;   ///< The value in the attribute's syntax (or CSS, when the effect says so).

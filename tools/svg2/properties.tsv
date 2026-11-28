@@ -5,7 +5,7 @@
 # and documentation/properties.md.
 #
 # Columns (TAB separated):
-#   name      the property, as the registry of `text` spells it.
+#   name      the property, as the registry of `markup` spells it.
 #   type      how gvec_svg_get() reads it: KEYWORD (the computed value as text), NUMBER, LENGTH (user units), COLOR, PAINT,
 #             DASHARRAY, TRANSFORM, REFS (url() references, `none`, or other values kept as text), SHORTHAND (no value of
 #             its own; its longhands are read).

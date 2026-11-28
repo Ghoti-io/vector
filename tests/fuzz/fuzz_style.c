@@ -25,7 +25,7 @@
  *
  * The input is an options byte and then pieces separated by a line feed. The pieces are the values of the `style` attribute of the root
  * and of a group, of a `fill`, a `transform` and a `stroke-dasharray` attribute and of the `style` of a rect, a `use` and a symbol's
- * rect, in a fixed document, so that what the engine of `text` and the used values meet is what the corpus makes. The low nibble of
+ * rect, in a fixed document, so that what the engine of `markup` and the used values meet is what the corpus makes. The low nibble of
  * the options byte names one limit to shrink (the three of the style layer, and the reference expansion), the high nibble sets how far.
  *
  * Invariants checked on every input (an abort is a finding):

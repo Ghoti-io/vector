@@ -33,7 +33,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include <ghoti.io/text/css.h>
+#include <ghoti.io/markup/css.h>
 
 #include <ghoti.io/vector/style.h>
 
@@ -47,14 +47,14 @@
 extern "C" {
 #endif
 
-/** The registry of `text` with this library's registrations and overrides, and the property ids this layer reads. */
+/** The registry of `markup` with this library's registrations and overrides, and the property ids this layer reads. */
 typedef struct gvec_svg_registry {
-  GTEXT_CSS_Registry * registry;
-  GTEXT_CSS_Property_Id id[GVEC_SVG_PROP_COUNT];    ///< The registry's property for each SVG property, aliases followed.
-  GTEXT_CSS_Property_Id reads[GVEC_SVG_PROP_COUNT]; ///< The property whose computed value is read.
-  GTEXT_CSS_Property_Id color_scheme;               ///< `color-scheme`, which decides the used scheme of the system colors.
-  GTEXT_CSS_Presentation_Row * rows;                ///< The presentation attributes: SVG 2's table of `text` and this library's additions.
-  GTEXT_CSS_Presentation_Table table;
+  GMARK_CSS_Registry * registry;
+  GMARK_CSS_Property_Id id[GVEC_SVG_PROP_COUNT];    ///< The registry's property for each SVG property, aliases followed.
+  GMARK_CSS_Property_Id reads[GVEC_SVG_PROP_COUNT]; ///< The property whose computed value is read.
+  GMARK_CSS_Property_Id color_scheme;               ///< `color-scheme`, which decides the used scheme of the system colors.
+  GMARK_CSS_Presentation_Row * rows;                ///< The presentation attributes: SVG 2's table of `markup` and this library's additions.
+  GMARK_CSS_Presentation_Table table;
   size_t row_count;
   const GVEC_Allocator * allocator;
 } gvec_svg_registry;
@@ -78,16 +78,16 @@ typedef enum gvec_svg_once {
 } gvec_svg_once;
 
 /**
- * What a style context needs of `text` that depends on nothing in the document but the environment: the registry of properties, the
+ * What a style context needs of `markup` that depends on nothing in the document but the environment: the registry of properties, the
  * compute context made over it (the initial value of every property is computed once, here) and the element interface. Making it costs
  * milliseconds, so engines made with the default allocator are kept, by environment, and shared between documents and threads (they are
  * immutable once made); an engine made with another allocator belongs to its context.
  */
 typedef struct gvec_svg_engine {
   gvec_svg_registry reg;
-  GTEXT_CSS_Compute_Context * compute;
-  GTEXT_CSS_Element_Interface table;
-  GTEXT_CSS_Environment env;
+  GMARK_CSS_Compute_Context * compute;
+  GMARK_CSS_Element_Interface table;
+  GMARK_CSS_Environment env;
   /* What names the environment: the key of the cache. */
   double viewport_width, viewport_height;
   GVEC_Color_Scheme color_scheme;
@@ -101,8 +101,8 @@ typedef struct gvec_svg_engine {
 /** What answers the font-relative units a style needs a font for (`ex`, `ch`, `cap`, `ic`, a `normal` line height): the caller's fonts. */
 typedef struct gvec_svg_font_hooks {
   void * user;
-  bool (*metric)(void * user, const GTEXT_CSS_Font_Query * query, GTEXT_CSS_Font_Metric metric, double * px);
-  bool (*line_height)(void * user, const GTEXT_CSS_Font_Query * query, double * px);
+  bool (*metric)(void * user, const GMARK_CSS_Font_Query * query, GMARK_CSS_Font_Metric metric, double * px);
+  bool (*line_height)(void * user, const GMARK_CSS_Font_Query * query, double * px);
   struct gvec_svg_engine * reuse; ///< A private engine already made for these fonts (a nested lowering shares its parent's), or NULL.
 } gvec_svg_font_hooks;
 
@@ -119,7 +119,7 @@ GVEC_INTERNAL_API GVEC_Result gvec_svg_style_context_new_with_fonts(const GVEC_S
 GVEC_INTERNAL_API void gvec_svg_style_set_time(GVEC_Svg_Style_Context * context, double time_ms);
 
 /** The options' animation for a style computation of the context, or NULL when the context is static (svg_anim_style.c). */
-GVEC_INTERNAL_API const GTEXT_CSS_Style_Animation * gvec_svg_style_animation(GVEC_Svg_Style_Context * context);
+GVEC_INTERNAL_API const GMARK_CSS_Style_Animation * gvec_svg_style_animation(GVEC_Svg_Style_Context * context);
 
 /** Free what the animation of a context holds. */
 GVEC_INTERNAL_API void gvec_svg_style_animation_free(GVEC_Svg_Style_Context * context);
@@ -148,7 +148,7 @@ struct GVEC_Svg_Instance {
   double viewport_width, viewport_height; ///< The basis of percentages for this element's own properties.
   double override_width, override_height; ///< The `width` and `height` a `use` gives the `svg` or `symbol` it instantiates, where `has_override_*`.
   bool has_override_width, has_override_height;
-  GTEXT_CSS_Computed_Style * style;       ///< Memoised: owned by the context.
+  GMARK_CSS_Computed_Style * style;       ///< Memoised: owned by the context.
   size_t style_slot;                      ///< One more than the index of `style` in the context's list, while it has one.
   uint32_t depth;                         ///< Inheritance ancestors above this instance.
   bool style_failed;                      ///< A computation that failed is not repeated.
@@ -163,7 +163,7 @@ struct GVEC_Svg_Style_Context {
   GVEC_Limits limits;
   gvec_arena arena;                 ///< Instances, strings and the arrays the values point into.
   gvec_svg_engine * engine;
-  GTEXT_CSS_Style_Options style_options;
+  GMARK_CSS_Style_Options style_options;
   double viewport_width, viewport_height;
   GVEC_Color_Scheme color_scheme;
   size_t instances;                 ///< Made so far, for the bound.
@@ -173,10 +173,10 @@ struct GVEC_Svg_Style_Context {
   bool references_resolved;
   uint32_t * marker_cut;            ///< Pairs (marker, marker) of element orders: the second is cut from the content of the first (svg_refs.c); NULL when there are none.
   size_t marker_cut_count;          ///< Pairs.
-  GTEXT_CSS_Rule_Index * rules;     ///< The rules of the document's `style` elements, frozen; NULL when it has none or before gvec_svg_style_sheets().
-  GTEXT_CSS_Conditions * conditions; ///< What `@media`, `@supports` and `@container` of those rules are answered by: the engine's environment, a screen of the viewport's size.
-  GTEXT_CSS_Selector_Match_Context * match; ///< The match context of `rules` over the document's tree.
-  GTEXT_CSS_Atrule_Set * atrules;   ///< The at-rules of the same sheets (`@font-feature-values`), in cascade order; frozen at the first find. NULL when there are no sheets.
+  GMARK_CSS_Rule_Index * rules;     ///< The rules of the document's `style` elements, frozen; NULL when it has none or before gvec_svg_style_sheets().
+  GMARK_CSS_Conditions * conditions; ///< What `@media`, `@supports` and `@container` of those rules are answered by: the engine's environment, a screen of the viewport's size.
+  GMARK_CSS_Selector_Match_Context * match; ///< The match context of `rules` over the document's tree.
+  GMARK_CSS_Atrule_Set * atrules;   ///< The at-rules of the same sheets (`@font-feature-values`), in cascade order; frozen at the first find. NULL when there are no sheets.
   bool atrules_frozen;
   struct gvec_svg_profile * profiles; ///< The `@color-profile`s a color has named, each had once (svg_profile.c).
   size_t profile_count, profile_capacity;
@@ -189,14 +189,14 @@ struct GVEC_Svg_Style_Context {
   void * external_user;
   const char * base;                ///< What an `@import` of this document's `style` elements is resolved against; NULL for none.
   size_t res_depth;                 ///< The depth of the document (0 for the one being lowered): an import is one deeper.
-  GTEXT_CSS_Computed_Style ** styles; ///< Every style made, to free.
+  GMARK_CSS_Computed_Style ** styles; ///< Every style made, to free.
   size_t style_count, style_capacity;
   /* A lowering at a time (design A1, A4, A9): the time of the CSS Animations, and the effects of the SMIL animations of properties. */
   bool animated;
   double animation_time_ms;
-  GTEXT_CSS_Style_Animation animation;  ///< Handed to every style computation while `animated`.
+  GMARK_CSS_Style_Animation animation;  ///< Handed to every style computation while `animated`.
   gvec_arena animation_scratch;          ///< What one call of the effects callback hands back (valid until the next).
-  GTEXT_CSS_Script_Effect * animation_effects;
+  GMARK_CSS_Script_Effect * animation_effects;
   size_t animation_effect_capacity;
 };
 
@@ -207,10 +207,10 @@ static inline GVEC_Svg_Style_Context * gvec_svg_owner(GVEC_Svg_Style_Context * c
 }
 
 /** The element of an instance handle given back by the engine's callbacks. */
-GVEC_INTERNAL_API void gvec_svg_element_interface(GTEXT_CSS_Element_Interface * table, void * user);
+GVEC_INTERNAL_API void gvec_svg_element_interface(GMARK_CSS_Element_Interface * table, void * user);
 
 /** The environment of the engine for a context (viewport, color scheme, the font metrics of a document with no fonts). */
-GVEC_INTERNAL_API void gvec_svg_environment(GTEXT_CSS_Environment * env, double width, double height, GVEC_Color_Scheme scheme, void * user);
+GVEC_INTERNAL_API void gvec_svg_environment(GMARK_CSS_Environment * env, double width, double height, GVEC_Color_Scheme scheme, void * user);
 
 /**
  * An instance of every element of the document in its own context, in document order: made once, in memory the context owns.
@@ -223,10 +223,10 @@ GVEC_INTERNAL_API bool gvec_svg_once_first(GVEC_Svg_Style_Context * context, gve
 
 /** A diagnostic of the style layer, located at the attribute when there is one, else at the element. */
 /** The `@font-feature-values` of the family `family` (a name as written), merged in cascade order over the document's sheets; NULL when it has none. */
-GVEC_INTERNAL_API const GTEXT_CSS_Feature_Values * gvec_svg_style_feature_values(GVEC_Svg_Style_Context * context, const char * family, size_t length);
+GVEC_INTERNAL_API const GMARK_CSS_Feature_Values * gvec_svg_style_feature_values(GVEC_Svg_Style_Context * context, const char * family, size_t length);
 
 /** The `@color-profile` of this name in the document's sheets (the last wins), or NULL. */
-GVEC_INTERNAL_API const GTEXT_CSS_Color_Profile * gvec_svg_style_color_profile(GVEC_Svg_Style_Context * context, const char * name, size_t length);
+GVEC_INTERNAL_API const GMARK_CSS_Color_Profile * gvec_svg_style_color_profile(GVEC_Svg_Style_Context * context, const char * name, size_t length);
 
 typedef struct gvec_svg_profile gvec_svg_profile;
 
@@ -235,7 +235,7 @@ typedef struct gvec_svg_profile gvec_svg_profile;
  * `rgb`. The profile is asked of the resolver the first time. GVEC_ERR_UNSUPPORTED with `*why` when it cannot be had or used; GVEC_ERR_OOM.
  */
 /** The `@font-face` rules of the document that define a family (the name as written), in cascade order, at most `capacity` of them; the return is how many there are. */
-GVEC_INTERNAL_API size_t gvec_svg_style_font_faces(GVEC_Svg_Style_Context * context, const char * family, size_t length, const GTEXT_CSS_Font_Face ** out, size_t capacity);
+GVEC_INTERNAL_API size_t gvec_svg_style_font_faces(GVEC_Svg_Style_Context * context, const char * family, size_t length, const GMARK_CSS_Font_Face ** out, size_t capacity);
 
 GVEC_INTERNAL_API GVEC_Result gvec_svg_style_profile_color(GVEC_Svg_Style_Context * context, const char * name, size_t length, const double * channels,
     size_t count, double rgb[3], const char ** why);
@@ -280,7 +280,7 @@ GVEC_INTERNAL_API GVEC_Result gvec_svg_instance_use_in(GVEC_Svg_Style_Context * 
 
 /** The computed style of an instance, computing it and its inheritance ancestors' (iteratively) the first time. */
 GVEC_INTERNAL_API GVEC_Result gvec_svg_instance_style(GVEC_Svg_Style_Context * context, const GVEC_Svg_Instance * instance,
-    const GTEXT_CSS_Computed_Style ** out);
+    const GMARK_CSS_Computed_Style ** out);
 
 #ifdef __cplusplus
 }

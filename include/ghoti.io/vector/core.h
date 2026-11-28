@@ -194,7 +194,7 @@ typedef enum GVEC_Diag_Severity {
  * so a zeroed entry is recognisable.
  */
 typedef enum GVEC_Diag_Code {
-  GVEC_DIAG_XML = 1,        ///< The XML parser refused the document; `detail` is its status (GTEXT_XML_Status).
+  GVEC_DIAG_XML = 1,        ///< The XML parser refused the document; `detail` is its status (GMARK_XML_Status).
   GVEC_DIAG_NOT_SVG,        ///< The root element is not `svg` in the SVG namespace.
   GVEC_DIAG_ENTITY_SKIPPED, ///< A reference to an external entity was kept unresolved; nothing was fetched.
   GVEC_DIAG_DTD_INCOMPLETE, ///< An external DTD subset or parameter entity was not read; nothing was fetched.
@@ -211,7 +211,7 @@ typedef enum GVEC_Diag_Code {
   GVEC_DIAG_REFERENCE_CYCLE,   ///< An element is on a reference cycle; its referring edge was cut.
   GVEC_DIAG_EXPANSION_LIMIT,   ///< A `use` instantiates more elements than max_reference_expansion; it is not instantiated.
   GVEC_DIAG_STYLE_INVALID,     ///< A declaration of a `style` attribute or a presentation attribute is not a value of its property, or a style could not be computed; it was dropped. `detail` is the byte offset of the declaration in the attribute's value.
-  GVEC_DIAG_UNSUPPORTED_COLOR_SPACE, ///< A colour the shape waist cannot carry (a space `text` parses and the waist has no gamut for, or a colour that needs conversion); the element using it is refused.
+  GVEC_DIAG_UNSUPPORTED_COLOR_SPACE, ///< A colour the shape waist cannot carry (a space `markup` parses and the waist has no gamut for, or a colour that needs conversion); the element using it is refused.
   GVEC_DIAG_RENDERING_DISABLED, ///< An element's geometry disables its rendering (a viewport or viewBox of zero size, SVG 2 8.2): nothing is drawn for it, and that is the document's meaning, not a refusal.
   GVEC_DIAG_IMAGE_UNUSABLE, ///< An `image` or `feImage` names data that cannot be used (no data, a file that cannot be read, bytes no decoder reads, a reference that is not an image): nothing is drawn for it, as a browser draws nothing for a broken image, and that is not a refusal. `detail` is a GVEC_Image_Problem (lower.h).
   GVEC_DIAG_ANIMATION_INVALID, ///< An animation element is in error and is ignored (a lowering at a time): a list or value it needs is not in its grammar, or it targets nothing it can animate. The message says which.

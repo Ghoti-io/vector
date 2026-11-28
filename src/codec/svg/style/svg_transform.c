@@ -37,7 +37,7 @@
 
 #define PI 3.14159265358979323846
 
-static bool name_is(const GTEXT_CSS_Value * f, const char * name) {
+static bool name_is(const GMARK_CSS_Value * f, const char * name) {
   if (f->text.length != strlen(name)) {
     return false;
   }
@@ -54,16 +54,16 @@ static bool name_is(const GTEXT_CSS_Value * f, const char * name) {
 }
 
 /* A number argument. */
-static bool number_of(const GTEXT_CSS_Value * v, double * out) {
+static bool number_of(const GMARK_CSS_Value * v, double * out) {
   switch (v->kind) {
-  case GTEXT_CSS_VAL_NUMBER:
-  case GTEXT_CSS_VAL_INTEGER:
+  case GMARK_CSS_VAL_NUMBER:
+  case GMARK_CSS_VAL_INTEGER:
     *out = gvec_svg_clamp_number(v->number);
     return true;
-  case GTEXT_CSS_VAL_ZERO:
+  case GMARK_CSS_VAL_ZERO:
     *out = 0;
     return true;
-  case GTEXT_CSS_VAL_PERCENTAGE:
+  case GMARK_CSS_VAL_PERCENTAGE:
     *out = gvec_svg_clamp_number(v->number / 100.0); /* `scale(50%)` is 0.5 (Transforms 1, 12). */
     return true;
   default:
@@ -72,17 +72,17 @@ static bool number_of(const GTEXT_CSS_Value * v, double * out) {
 }
 
 /* An angle argument in degrees; the engine made it `deg` already. */
-static bool angle_of(const GTEXT_CSS_Value * v, double * out) {
-  if (v->kind == GTEXT_CSS_VAL_ZERO) {
+static bool angle_of(const GMARK_CSS_Value * v, double * out) {
+  if (v->kind == GMARK_CSS_VAL_ZERO) {
     *out = 0;
     return true;
   }
-  if (v->kind == GTEXT_CSS_VAL_DIMENSION && gtext_css_unit_type(v->unit) == GTEXT_CSS_UNIT_TYPE_ANGLE) {
-    if (v->unit == GTEXT_CSS_UNIT_DEG) {
+  if (v->kind == GMARK_CSS_VAL_DIMENSION && gmark_css_unit_type(v->unit) == GMARK_CSS_UNIT_TYPE_ANGLE) {
+    if (v->unit == GMARK_CSS_UNIT_DEG) {
       *out = gvec_svg_clamp_number(v->number);
       return true;
     }
-    if (!gtext_css_unit_to_canonical(v->unit, v->number, out)) {
+    if (!gmark_css_unit_to_canonical(v->unit, v->number, out)) {
       return false;
     }
     *out = gvec_svg_clamp_number(*out);
@@ -92,30 +92,30 @@ static bool angle_of(const GTEXT_CSS_Value * v, double * out) {
 }
 
 /* A length-percentage: a length in user units, or a fraction. */
-static bool length_or_fraction(const GTEXT_CSS_Value * v, double * out, bool * percent) {
+static bool length_or_fraction(const GMARK_CSS_Value * v, double * out, bool * percent) {
   *percent = false;
   switch (v->kind) {
-  case GTEXT_CSS_VAL_ZERO:
+  case GMARK_CSS_VAL_ZERO:
     *out = 0;
     return true;
-  case GTEXT_CSS_VAL_NUMBER:
-  case GTEXT_CSS_VAL_INTEGER:
+  case GMARK_CSS_VAL_NUMBER:
+  case GMARK_CSS_VAL_INTEGER:
     *out = gvec_svg_clamp_number(v->number);
     return true;
-  case GTEXT_CSS_VAL_PERCENTAGE:
+  case GMARK_CSS_VAL_PERCENTAGE:
     *out = gvec_svg_clamp_number(v->number / 100.0);
     *percent = true;
     return true;
-  case GTEXT_CSS_VAL_DIMENSION: {
+  case GMARK_CSS_VAL_DIMENSION: {
     bool is_auto;
     return gvec_svg_length_of_value(v, 0, out, &is_auto);
   }
-  case GTEXT_CSS_VAL_FUNCTION:
+  case GMARK_CSS_VAL_FUNCTION:
     if (v->math) {
       double value;
       bool pct = false;
-      GTEXT_CSS_Unit unit;
-      if (gtext_css_math_numeric(v->math, &value, &unit, &pct)) {
+      GMARK_CSS_Unit unit;
+      if (gmark_css_math_numeric(v->math, &value, &unit, &pct)) {
         *out = pct ? value / 100.0 : value;
         *percent = pct;
         return true;
@@ -127,8 +127,8 @@ static bool length_or_fraction(const GTEXT_CSS_Value * v, double * out, bool * p
   }
 }
 
-static bool keyword_lower(const GTEXT_CSS_Value * v, const char * word) {
-  if (v->kind != GTEXT_CSS_VAL_KEYWORD || v->text.length != strlen(word)) {
+static bool keyword_lower(const GMARK_CSS_Value * v, const char * word) {
+  if (v->kind != GMARK_CSS_VAL_KEYWORD || v->text.length != strlen(word)) {
     return false;
   }
   for (size_t i = 0; i < v->text.length; i++) {
@@ -147,17 +147,17 @@ static bool keyword_lower(const GTEXT_CSS_Value * v, const char * word) {
  * 10 and a list of the comma and 20), so the values that are not commas are collected in a walk of fixed depth. A function of a 2D
  * drawing has at most six. */
 #define MAX_ARGS 6
-static size_t flatten(const GTEXT_CSS_Value * v, const GTEXT_CSS_Value ** out, size_t n, unsigned depth) {
+static size_t flatten(const GMARK_CSS_Value * v, const GMARK_CSS_Value ** out, size_t n, unsigned depth) {
   if (depth > 8 || n > MAX_ARGS) {
     return MAX_ARGS + 1;
   }
-  if (v->kind == GTEXT_CSS_VAL_LIST) {
+  if (v->kind == GMARK_CSS_VAL_LIST) {
     for (size_t i = 0; i < v->child_count; i++) {
       n = flatten(&v->children[i], out, n, depth + 1);
     }
     return n;
   }
-  if (v->kind == GTEXT_CSS_VAL_TOKEN) {
+  if (v->kind == GMARK_CSS_VAL_TOKEN) {
     return n;
   }
   if (n >= MAX_ARGS) {
@@ -168,12 +168,12 @@ static size_t flatten(const GTEXT_CSS_Value * v, const GTEXT_CSS_Value ** out, s
 }
 
 /* One function of the list into an op; false for a function a 2D drawing does not take. */
-static bool read_function(const GTEXT_CSS_Value * f, GVEC_Svg_Transform_Op * op) {
+static bool read_function(const GMARK_CSS_Value * f, GVEC_Svg_Transform_Op * op) {
   memset(op, 0, sizeof *op);
-  if (f->kind != GTEXT_CSS_VAL_FUNCTION) {
+  if (f->kind != GMARK_CSS_VAL_FUNCTION) {
     return false;
   }
-  const GTEXT_CSS_Value * arguments[MAX_ARGS];
+  const GMARK_CSS_Value * arguments[MAX_ARGS];
   size_t n = 0;
   for (size_t i = 0; i < f->child_count; i++) {
     n = flatten(&f->children[i], arguments, n, 0);
@@ -181,7 +181,7 @@ static bool read_function(const GTEXT_CSS_Value * f, GVEC_Svg_Transform_Op * op)
   if (n > MAX_ARGS) {
     return false;
   }
-  const GTEXT_CSS_Value * a[MAX_ARGS];
+  const GMARK_CSS_Value * a[MAX_ARGS];
   for (size_t i = 0; i < n; i++) {
     a[i] = arguments[i];
   }
@@ -322,14 +322,14 @@ GVEC_Result gvec_svg_transform_resolve(const GVEC_Svg_Transform * transform, dou
 }
 
 /* The origin: one to three values, each a keyword, a length or a percentage (Transforms 1, `transform-origin`). */
-static bool read_origin(const GTEXT_CSS_Value * v, double origin[2], double fraction[2]) {
+static bool read_origin(const GMARK_CSS_Value * v, double origin[2], double fraction[2]) {
   origin[0] = origin[1] = fraction[0] = fraction[1] = 0;
   if (!v) {
     return true;
   }
-  const GTEXT_CSS_Value * items = v;
+  const GMARK_CSS_Value * items = v;
   size_t n = 1;
-  if (v->kind == GTEXT_CSS_VAL_LIST) {
+  if (v->kind == GMARK_CSS_VAL_LIST) {
     items = v->children;
     n = v->child_count;
   }
@@ -337,7 +337,7 @@ static bool read_origin(const GTEXT_CSS_Value * v, double origin[2], double frac
     return false;
   }
   for (size_t i = 0; i < 2 && i < n; i++) {
-    const GTEXT_CSS_Value * c = &items[i];
+    const GMARK_CSS_Value * c = &items[i];
     double value = 0;
     bool percent = false;
     if (keyword_lower(c, "left") || keyword_lower(c, "top")) {
@@ -373,8 +373,8 @@ static bool read_origin(const GTEXT_CSS_Value * v, double origin[2], double frac
 }
 
 /* The items of a property's value: the value itself, or the members of its list. */
-static size_t items_of(const GTEXT_CSS_Value * v, const GTEXT_CSS_Value ** first) {
-  if (v->kind == GTEXT_CSS_VAL_LIST) {
+static size_t items_of(const GMARK_CSS_Value * v, const GMARK_CSS_Value ** first) {
+  if (v->kind == GMARK_CSS_VAL_LIST) {
     *first = v->children;
     return v->child_count;
   }
@@ -384,9 +384,9 @@ static size_t items_of(const GTEXT_CSS_Value * v, const GTEXT_CSS_Value ** first
 
 /* The ops of the `translate`, `rotate` and `scale` properties (CSS Transforms 2), appended to `ops`. A value of `none` makes none. `rotate` about an axis
  * other than z, and a `translate` or `scale` with a third value that moves anything, are three-dimensional, which a drawing in the plane cannot carry. */
-static bool individual_ops(const GTEXT_CSS_Value * translate, const GTEXT_CSS_Value * rotate, const GTEXT_CSS_Value * scale, GVEC_Svg_Transform_Op * ops,
+static bool individual_ops(const GMARK_CSS_Value * translate, const GMARK_CSS_Value * rotate, const GMARK_CSS_Value * scale, GVEC_Svg_Transform_Op * ops,
     size_t * count) {
-  const GTEXT_CSS_Value * a;
+  const GMARK_CSS_Value * a;
   size_t n;
   if (translate && !keyword_lower(translate, "none")) {
     n = items_of(translate, &a);
@@ -412,7 +412,7 @@ static bool individual_ops(const GTEXT_CSS_Value * translate, const GTEXT_CSS_Va
         return false;
       }
     }
-    else if (n == 2 && a[0].kind == GTEXT_CSS_VAL_LIST && a[0].child_count == 3) {
+    else if (n == 2 && a[0].kind == GMARK_CSS_VAL_LIST && a[0].child_count == 3) {
       double axis[3];
       for (size_t k = 0; k < 3; k++) {
         if (!number_of(&a[0].children[k], &axis[k])) {
@@ -446,10 +446,10 @@ static bool individual_ops(const GTEXT_CSS_Value * translate, const GTEXT_CSS_Va
 GVEC_Result gvec_svg_used_transform(GVEC_Svg_Style_Context * context, const GVEC_Svg_Instance * instance, GVEC_Svg_Transform * out) {
   context = gvec_svg_owner(context, instance);
   memset(out, 0, sizeof *out);
-  const GTEXT_CSS_Computed_Style * style = NULL;
-  const GTEXT_CSS_Value *list = NULL, *origin = NULL, *box = NULL;
+  const GMARK_CSS_Computed_Style * style = NULL;
+  const GMARK_CSS_Value *list = NULL, *origin = NULL, *box = NULL;
   GVEC_Result r = gvec_svg_computed(context, instance, GVEC_SVG_PROP_TRANSFORM, &style, &list);
-  const GTEXT_CSS_Value *translate = NULL, *rotate = NULL, *scale = NULL;
+  const GMARK_CSS_Value *translate = NULL, *rotate = NULL, *scale = NULL;
   if (r == GVEC_OK) {
     r = gvec_svg_computed(context, instance, GVEC_SVG_PROP_TRANSLATE, NULL, &translate);
   }
@@ -476,11 +476,11 @@ GVEC_Result gvec_svg_used_transform(GVEC_Svg_Style_Context * context, const GVEC
   const bool has_individual = (translate && !keyword_lower(translate, "none")) || (rotate && !keyword_lower(rotate, "none")) ||
       (scale && !keyword_lower(scale, "none"));
   if (has_list || has_individual) {
-    const GTEXT_CSS_Value * items = list;
+    const GMARK_CSS_Value * items = list;
     size_t n = 0;
     if (has_list) {
       n = 1;
-      if (list->kind == GTEXT_CSS_VAL_LIST) {
+      if (list->kind == GMARK_CSS_VAL_LIST) {
         items = list->children;
         n = list->child_count;
       }
@@ -494,9 +494,9 @@ GVEC_Result gvec_svg_used_transform(GVEC_Svg_Style_Context * context, const GVEC
       goto invalid;
     }
     for (size_t i = 0; i < n; i++) {
-      const GTEXT_CSS_Value * f = &items[i];
-      if (f->kind == GTEXT_CSS_VAL_FUNCTION && name_is(f, "skew")) {
-        const GTEXT_CSS_Value * args[MAX_ARGS];
+      const GMARK_CSS_Value * f = &items[i];
+      if (f->kind == GMARK_CSS_VAL_FUNCTION && name_is(f, "skew")) {
+        const GMARK_CSS_Value * args[MAX_ARGS];
         size_t na = 0;
         for (size_t k = 0; k < f->child_count; k++) {
           na = flatten(&f->children[k], args, na, 0);

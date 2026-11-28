@@ -34,27 +34,27 @@
 #include "svg_internal.h"
 
 /* A status of the XML parser that is one of our limits, as that field. */
-static bool gvec_svg_limit_field(GTEXT_XML_Status status, GVEC_Transport transport, GVEC_Limit_Field * out) {
+static bool gvec_svg_limit_field(GMARK_XML_Status status, GVEC_Transport transport, GVEC_Limit_Field * out) {
   switch (status) {
-  case GTEXT_XML_E_LIMIT_INPUT:
+  case GMARK_XML_E_LIMIT_INPUT:
     *out = transport == GVEC_TRANSPORT_GZIP ? GVEC_LIMIT_INFLATED_BYTES : GVEC_LIMIT_INPUT_BYTES;
     return true;
-  case GTEXT_XML_E_LIMIT_DEPTH:
+  case GMARK_XML_E_LIMIT_DEPTH:
     *out = GVEC_LIMIT_DEPTH;
     return true;
-  case GTEXT_XML_E_LIMIT_ATTRIBUTES:
+  case GMARK_XML_E_LIMIT_ATTRIBUTES:
     *out = GVEC_LIMIT_ATTRIBUTES;
     return true;
-  case GTEXT_XML_E_LIMIT_EXPANSION:
+  case GMARK_XML_E_LIMIT_EXPANSION:
     *out = GVEC_LIMIT_ENTITY_EXPANDED_BYTES;
     return true;
-  case GTEXT_XML_E_LIMIT_ENTITY_DEPTH:
+  case GMARK_XML_E_LIMIT_ENTITY_DEPTH:
     *out = GVEC_LIMIT_ENTITY_DEPTH;
     return true;
-  case GTEXT_XML_E_LIMIT_REFERENCES:
+  case GMARK_XML_E_LIMIT_REFERENCES:
     *out = GVEC_LIMIT_ENTITY_REFERENCES;
     return true;
-  case GTEXT_XML_E_LIMIT_AMPLIFICATION:
+  case GMARK_XML_E_LIMIT_AMPLIFICATION:
     *out = GVEC_LIMIT_ENTITY_AMPLIFICATION;
     return true;
   default:
@@ -63,16 +63,16 @@ static bool gvec_svg_limit_field(GTEXT_XML_Status status, GVEC_Transport transpo
 }
 
 /* The parser's own fixed caps, which GVEC_Limits does not expose. */
-static bool gvec_svg_is_fixed_limit(GTEXT_XML_Status status) {
+static bool gvec_svg_is_fixed_limit(GMARK_XML_Status status) {
   switch (status) {
-  case GTEXT_XML_E_LIMIT_VALUE:
-  case GTEXT_XML_E_LIMIT_NAME:
-  case GTEXT_XML_E_LIMIT_NODES:
-  case GTEXT_XML_E_LIMIT_NAMESPACES:
-  case GTEXT_XML_E_LIMIT_EXTERNAL_SOURCE:
-  case GTEXT_XML_E_LIMIT_EXTERNAL_TOTAL:
-  case GTEXT_XML_E_LIMIT_DECLARATIONS:
-  case GTEXT_XML_E_LIMIT_WORK:
+  case GMARK_XML_E_LIMIT_VALUE:
+  case GMARK_XML_E_LIMIT_NAME:
+  case GMARK_XML_E_LIMIT_NODES:
+  case GMARK_XML_E_LIMIT_NAMESPACES:
+  case GMARK_XML_E_LIMIT_EXTERNAL_SOURCE:
+  case GMARK_XML_E_LIMIT_EXTERNAL_TOTAL:
+  case GMARK_XML_E_LIMIT_DECLARATIONS:
+  case GMARK_XML_E_LIMIT_WORK:
     return true;
   default:
     return false;
@@ -80,10 +80,10 @@ static bool gvec_svg_is_fixed_limit(GTEXT_XML_Status status) {
 }
 
 GVEC_Result gvec_svg_parse_failed(
-    const GTEXT_XML_Error * error, GVEC_Transport transport, GVEC_Diagnostics * diagnostics) {
+    const GMARK_XML_Error * error, GVEC_Transport transport, GVEC_Diagnostics * diagnostics) {
   GVEC_Limit_Field field;
   const char * message = error->message ? error->message : "the XML parser refused the document";
-  if (error->code == GTEXT_XML_E_OOM) {
+  if (error->code == GMARK_XML_E_OOM) {
     gvec_diag_add(diagnostics, GVEC_DIAG_ERROR, GVEC_DIAG_XML, (uint32_t) error->code, error->line, error->column,
         error->byte_offset, NULL, message);
     return GVEC_ERR_OOM;
@@ -98,7 +98,7 @@ GVEC_Result gvec_svg_parse_failed(
   if (gvec_svg_is_fixed_limit(error->code)) {
     return GVEC_ERR_LIMIT;
   }
-  if (error->code == GTEXT_XML_E_INVALID) {
+  if (error->code == GMARK_XML_E_INVALID) {
     /* The options are ours; the parser refusing them is our defect. */
     return GVEC_ERR_INTERNAL;
   }
@@ -106,10 +106,10 @@ GVEC_Result gvec_svg_parse_failed(
 }
 
 /* The local name of a node's nearest element ancestor, or NULL. */
-static const char * gvec_svg_parent_element(const GTEXT_Markup_Node * node) {
-  for (const GTEXT_Markup_Node * p = gtext_markup_node_parent(node); p; p = gtext_markup_node_parent(p)) {
-    if (gtext_markup_node_kind(p) == GTEXT_MARKUP_KIND_ELEMENT) {
-      return gtext_markup_element_local_name(p);
+static const char * gvec_svg_parent_element(const GMARK_Tree_Node * node) {
+  for (const GMARK_Tree_Node * p = gmark_tree_node_parent(node); p; p = gmark_tree_node_parent(p)) {
+    if (gmark_tree_node_kind(p) == GMARK_TREE_KIND_ELEMENT) {
+      return gmark_tree_element_local_name(p);
     }
   }
   return NULL;
@@ -117,12 +117,12 @@ static const char * gvec_svg_parent_element(const GTEXT_Markup_Node * node) {
 
 GVEC_Result gvec_svg_load(GVEC_Doc * doc, const unsigned char * data, size_t size, const GVEC_Limits * limits,
     const GVEC_Load_Options * load_options, GVEC_Diagnostics * diagnostics) {
-  GTEXT_XML_Parse_Options options;
-  GTEXT_XML_Error error;
-  GTEXT_Markup_Document * tree = NULL;
-  GTEXT_Markup_Node * root;
-  GTEXT_Markup_Location location;
-  GTEXT_XML_Status status;
+  GMARK_XML_Parse_Options options;
+  GMARK_XML_Error error;
+  GMARK_Tree_Document * tree = NULL;
+  GMARK_Tree_Node * root;
+  GMARK_Tree_Location location;
+  GMARK_XML_Status status;
   gvec_svg_doc * svg;
   size_t elements = 0;
   size_t input_cap =
@@ -130,50 +130,50 @@ GVEC_Result gvec_svg_load(GVEC_Doc * doc, const unsigned char * data, size_t siz
 
   memset(&error, 0, sizeof(error));
   gvec_svg_xml_options(limits, input_cap, doc->allocator, &options);
-  status = gtext_xml_parse(size ? (const void *) data : (const void *) "", size, &options, &tree, &error);
-  if (status != GTEXT_XML_OK) {
+  status = gmark_xml_parse(size ? (const void *) data : (const void *) "", size, &options, &tree, &error);
+  if (status != GMARK_XML_OK) {
     GVEC_Result r = gvec_svg_parse_failed(&error, doc->transport, diagnostics);
-    gtext_xml_error_free(&error);
+    gmark_xml_error_free(&error);
     return r;
   }
-  gtext_xml_error_free(&error);
+  gmark_xml_error_free(&error);
 
-  root = gtext_markup_document_element(tree);
+  root = gmark_tree_document_element(tree);
   memset(&location, 0, sizeof(location));
   if (root) {
-    gtext_markup_node_location(root, &location);
+    gmark_tree_node_location(root, &location);
   }
-  if (!root || !gtext_markup_element_is(root, GTEXT_MARKUP_NS_SVG, "svg")) {
+  if (!root || !gmark_tree_element_is(root, GMARK_TREE_NS_SVG, "svg")) {
     gvec_diag_add(diagnostics, GVEC_DIAG_ERROR, GVEC_DIAG_NOT_SVG, 0, location.line, location.column,
-        location.offset, root ? gtext_markup_element_local_name(root) : NULL,
+        location.offset, root ? gmark_tree_element_local_name(root) : NULL,
         "the root element is not svg in the SVG namespace");
-    gtext_markup_document_free(tree);
+    gmark_tree_document_free(tree);
     return GVEC_ERR_FORMAT;
   }
 
   /* The elements cap, which the parser does not count (its own cap is on
    * nodes of every kind); and the external references it kept unresolved. */
-  for (GTEXT_Markup_Node * node = root; node; node = gtext_markup_node_next_in_order(root, node, false)) {
-    GTEXT_Markup_Kind kind = gtext_markup_node_kind(node);
-    if (kind == GTEXT_MARKUP_KIND_ELEMENT) {
+  for (GMARK_Tree_Node * node = root; node; node = gmark_tree_node_next_in_order(root, node, false)) {
+    GMARK_Tree_Kind kind = gmark_tree_node_kind(node);
+    if (kind == GMARK_TREE_KIND_ELEMENT) {
       if (++elements > limits->max_elements) {
-        GTEXT_Markup_Location at;
+        GMARK_Tree_Location at;
         memset(&at, 0, sizeof(at));
-        gtext_markup_node_location(node, &at);
+        gmark_tree_node_location(node, &at);
         gvec_diag_add(diagnostics, GVEC_DIAG_ERROR, GVEC_DIAG_LIMIT, GVEC_LIMIT_ELEMENTS, at.line, at.column,
-            at.offset, gtext_markup_element_local_name(node), "the document has more than max_elements elements");
-        gtext_markup_document_free(tree);
+            at.offset, gmark_tree_element_local_name(node), "the document has more than max_elements elements");
+        gmark_tree_document_free(tree);
         return GVEC_ERR_LIMIT;
       }
     }
-    else if (kind == GTEXT_MARKUP_KIND_ENTITY_REFERENCE) {
-      GTEXT_Markup_Location at;
+    else if (kind == GMARK_TREE_KIND_ENTITY_REFERENCE) {
+      GMARK_Tree_Location at;
       memset(&at, 0, sizeof(at));
-      gtext_markup_node_location(node, &at);
+      gmark_tree_node_location(node, &at);
       if (gvec_diag_add(diagnostics, GVEC_DIAG_WARNING, GVEC_DIAG_ENTITY_SKIPPED, 0, at.line, at.column, at.offset,
               gvec_svg_parent_element(node), "an external entity was kept unresolved; nothing was fetched") ==
           GVEC_ERR_OOM) {
-        gtext_markup_document_free(tree);
+        gmark_tree_document_free(tree);
         return GVEC_ERR_OOM;
       }
     }
@@ -181,24 +181,24 @@ GVEC_Result gvec_svg_load(GVEC_Doc * doc, const unsigned char * data, size_t siz
   /* An unread external subset or parameter entity is DTD knowledge not had; a
    * skipped general entity is reported above, where it is referenced. */
   bool unread_dtd = false;
-  for (size_t i = 0; i < gtext_markup_document_dtd_unread_resource_count(tree); i++) {
-    GTEXT_Markup_DTD_Unread_Resource resource;
-    if (gtext_markup_document_dtd_unread_resource(tree, i, &resource) &&
-        resource.kind != GTEXT_MARKUP_DTD_RESOURCE_GENERAL_ENTITY) {
+  for (size_t i = 0; i < gmark_tree_document_dtd_unread_resource_count(tree); i++) {
+    GMARK_Tree_DTD_Unread_Resource resource;
+    if (gmark_tree_document_dtd_unread_resource(tree, i, &resource) &&
+        resource.kind != GMARK_TREE_DTD_RESOURCE_GENERAL_ENTITY) {
       unread_dtd = true;
     }
   }
   if (unread_dtd) {
     if (gvec_diag_add(diagnostics, GVEC_DIAG_NOTICE, GVEC_DIAG_DTD_INCOMPLETE, 0, 0, 0, 0, NULL,
             "an external DTD subset or parameter entity was not read; nothing was fetched") == GVEC_ERR_OOM) {
-      gtext_markup_document_free(tree);
+      gmark_tree_document_free(tree);
       return GVEC_ERR_OOM;
     }
   }
 
   svg = gvec_alloc(doc->allocator, sizeof(*svg));
   if (!svg) {
-    gtext_markup_document_free(tree);
+    gmark_tree_document_free(tree);
     return GVEC_ERR_OOM;
   }
   memset(svg, 0, sizeof(*svg));
@@ -226,7 +226,7 @@ GVEC_Result gvec_svg_load(GVEC_Doc * doc, const unsigned char * data, size_t siz
     }
   }
   if (tree) {
-    gtext_markup_document_free(tree);
+    gmark_tree_document_free(tree);
   }
   if (built == GVEC_OK) {
     built = gvec_svg_resolve(svg->document, limits, diagnostics);

@@ -4,7 +4,7 @@
 #
 # Two engines that share no code. Each is the stock browser; where they disagree with each other the served specification decides.
 #
-# Built here from the recipe of the CSS oracle of the `text` library, which drives the same two browsers. What is pinned, and what is only
+# Built here from the recipe of the CSS oracle of the `markup` library, which drives the same two browsers. What is pinned, and what is only
 # recorded:
 #
 #   pinned     the base image, by digest;

@@ -22,7 +22,7 @@
  * @file svg_fonthooks.c
  *
  * The font-relative units of a style (`ex`, `ch`, `cap`, `ic`, a `normal` line height), answered from the fonts of a lowering.  They are of the
- * style side: they read a computed `font-family` through the text library's CSS values, which the lowering objects do not reference.
+ * style side: they read a computed `font-family` through the markup library's CSS values, which the lowering objects do not reference.
  */
 
 #include <ghoti.io/vector/macros.h>
@@ -31,7 +31,7 @@
 
 #include <ghoti.io/font/cmap.h>
 #include <ghoti.io/font/metrics.h>
-#include <ghoti.io/text/css/css_value.h>
+#include <ghoti.io/markup/css/css_value.h>
 
 #include "svg_style.h"
 #include "../lower/lower_internal.h"
@@ -78,13 +78,13 @@ static size_t split_families(char * text, const char ** names, size_t capacity) 
 }
 
 /* The face the query asks about, for the character `cp`; NULL when the fonts have none. */
-static const GFNT_Face * query_face(const GVEC_Fonts * fonts, const GTEXT_CSS_Font_Query * q, uint32_t cp) {
+static const GFNT_Face * query_face(const GVEC_Fonts * fonts, const GMARK_CSS_Font_Query * q, uint32_t cp) {
   const char * names[16];
   size_t count = 0;
   char * buffer = NULL;
   if (q->family) {
     size_t length = 0;
-    if (gtext_css_serialize_value_buffer(q->family, NULL, &buffer, &length) != GTEXT_CSS_OK) {
+    if (gmark_css_serialize_value_buffer(q->family, NULL, &buffer, &length) != GMARK_CSS_OK) {
       return NULL;
     }
     count = split_families(buffer, names, 16);
@@ -93,7 +93,7 @@ static const GFNT_Face * query_face(const GVEC_Fonts * fonts, const GTEXT_CSS_Fo
   bool found = false;
   GVEC_Result r = count ? gvec_fonts_face(fonts, names, count, q->weight, q->italic ? 1 : 0, q->width_percent, cp, 0, &face, &found) : GVEC_OK;
   if (buffer) {
-    gtext_css_serialize_buffer_free(NULL, buffer);
+    gmark_css_serialize_buffer_free(NULL, buffer);
   }
   return r == GVEC_OK && found ? face : NULL;
 }
@@ -113,33 +113,33 @@ static bool advance_em(const GFNT_Face * face, uint32_t cp, double * em) {
 
 /* The metrics a font gives (CSS Values 4, 6.1.1): the x-height and the advance of "0" are half the em when the font has none, the cap height
  * 0.7 em, the advance of U+6C34 one em. */
-static bool fonts_metric(void * user, const GTEXT_CSS_Font_Query * q, GTEXT_CSS_Font_Metric metric, double * px) {
+static bool fonts_metric(void * user, const GMARK_CSS_Font_Query * q, GMARK_CSS_Font_Metric metric, double * px) {
   const GVEC_Fonts * fonts = user;
   double em = 0;
   switch (metric) {
-  case GTEXT_CSS_METRIC_EX:
-  case GTEXT_CSS_METRIC_CH:
-  case GTEXT_CSS_METRIC_CAP:
-  case GTEXT_CSS_METRIC_IC:
+  case GMARK_CSS_METRIC_EX:
+  case GMARK_CSS_METRIC_CH:
+  case GMARK_CSS_METRIC_CAP:
+  case GMARK_CSS_METRIC_IC:
     break;
   default:
     return false;
   }
-  const double fallback = metric == GTEXT_CSS_METRIC_CAP ? 0.7 : metric == GTEXT_CSS_METRIC_IC ? 1.0 : 0.5;
-  const uint32_t cp = metric == GTEXT_CSS_METRIC_EX ? 'x' : metric == GTEXT_CSS_METRIC_CH ? '0' : metric == GTEXT_CSS_METRIC_CAP ? 'H' : 0x6C34;
+  const double fallback = metric == GMARK_CSS_METRIC_CAP ? 0.7 : metric == GMARK_CSS_METRIC_IC ? 1.0 : 0.5;
+  const uint32_t cp = metric == GMARK_CSS_METRIC_EX ? 'x' : metric == GMARK_CSS_METRIC_CH ? '0' : metric == GMARK_CSS_METRIC_CAP ? 'H' : 0x6C34;
   const GFNT_Face * face = query_face(fonts, q, cp);
   em = fallback;
   if (face) {
     uint16_t upem = 0;
     const GFNT_Os2 * os2 = NULL;
-    if (metric == GTEXT_CSS_METRIC_CH || metric == GTEXT_CSS_METRIC_IC) {
+    if (metric == GMARK_CSS_METRIC_CH || metric == GMARK_CSS_METRIC_IC) {
       double a;
       if (advance_em(face, cp, &a)) {
         em = a;
       }
     }
     else if (gfnt_face_units_per_em(face, &upem, NULL) == GFNT_OK && upem && gfnt_face_os2(face, &os2, NULL) == GFNT_OK && os2) {
-      const int16_t v = metric == GTEXT_CSS_METRIC_EX ? os2->x_height : os2->cap_height;
+      const int16_t v = metric == GMARK_CSS_METRIC_EX ? os2->x_height : os2->cap_height;
       if (v > 0) {
         em = (double) v / (double) upem;
       }
@@ -150,7 +150,7 @@ static bool fonts_metric(void * user, const GTEXT_CSS_Font_Query * q, GTEXT_CSS_
 }
 
 /* The used line height of `normal`: the face's ascent, descent and line gap (CSS Inline 3). */
-static bool fonts_line_height(void * user, const GTEXT_CSS_Font_Query * q, double * px) {
+static bool fonts_line_height(void * user, const GMARK_CSS_Font_Query * q, double * px) {
   const GVEC_Fonts * fonts = user;
   const GFNT_Face * face = query_face(fonts, q, 'x');
   uint16_t upem = 0;

@@ -51,8 +51,8 @@ const GVEC_Codec gvec_svg_codec = {
 };
 
 void gvec_svg_xml_options(const GVEC_Limits * limits, size_t input_bytes, const GVEC_Allocator * allocator,
-    GTEXT_XML_Parse_Options * out) {
-  *out = gtext_xml_parse_options_default();
+    GMARK_XML_Parse_Options * out) {
+  *out = gmark_xml_parse_options_default();
   out->allocator = allocator;
   out->max_input_bytes = input_bytes;
   out->max_depth = limits->max_depth;
@@ -65,9 +65,9 @@ void gvec_svg_xml_options(const GVEC_Limits * limits, size_t input_bytes, const 
    * load; nothing outside the file is ever read. With no resolver and access
    * denied the parser has no way to fetch, and SKIP keeps a reference to an
    * external entity in the tree instead of failing the load. */
-  out->dtd_mode = GTEXT_XML_DTD_PROCESS;
-  out->dtd_external_policy = GTEXT_XML_DTD_EXTERNAL_SKIP;
-  out->external_access = GTEXT_XML_EXTERNAL_ACCESS_DENY;
+  out->dtd_mode = GMARK_XML_DTD_PROCESS;
+  out->dtd_external_policy = GMARK_XML_DTD_EXTERNAL_SKIP;
+  out->external_access = GMARK_XML_EXTERNAL_ACCESS_DENY;
   out->resolver = NULL;
   out->resolver_user_data = NULL;
   out->base_uri = NULL;
@@ -78,31 +78,31 @@ void gvec_svg_xml_options(const GVEC_Limits * limits, size_t input_bytes, const 
  * grammar that will parse the file. */
 int gvec_svg_probe(const unsigned char * data, size_t size, const GVEC_Limits * limits,
     const GVEC_Allocator * allocator, GVEC_Diagnostics * why_not) {
-  GTEXT_XML_Parse_Options options;
-  GTEXT_XML_Reader * reader;
-  GTEXT_XML_Event event;
-  GTEXT_XML_Error error;
-  GTEXT_XML_Status status;
+  GMARK_XML_Parse_Options options;
+  GMARK_XML_Reader * reader;
+  GMARK_XML_Event event;
+  GMARK_XML_Error error;
+  GMARK_XML_Status status;
   int confidence = 0;
 
   gvec_svg_xml_options(limits, size, allocator, &options);
-  reader = gtext_xml_reader_new(&options);
+  reader = gmark_xml_reader_new(&options);
   if (!reader) {
     return -(int) GVEC_ERR_OOM;
   }
   memset(&error, 0, sizeof(error));
-  status = gtext_xml_reader_feed(reader, size ? (const void *) data : (const void *) "", size, &error);
-  if (status == GTEXT_XML_OK) {
-    status = gtext_xml_reader_feed(reader, NULL, 0, &error);
+  status = gmark_xml_reader_feed(reader, size ? (const void *) data : (const void *) "", size, &error);
+  if (status == GMARK_XML_OK) {
+    status = gmark_xml_reader_feed(reader, NULL, 0, &error);
   }
   for (;;) {
-    GTEXT_XML_Status next = gtext_xml_reader_next(reader, &event);
-    if (next != GTEXT_XML_OK) {
+    GMARK_XML_Status next = gmark_xml_reader_next(reader, &event);
+    if (next != GMARK_XML_OK) {
       /* No start tag: the reader stopped at an error (reported where the
        * failing feed said), or the input ended with no element. Out of
        * memory and a limit are not a verdict on the format, so they are
        * passed on; any other error says the bytes are not this format. */
-      if (next != GTEXT_XML_E_STATE && next != GTEXT_XML_E_INCOMPLETE) {
+      if (next != GMARK_XML_E_STATE && next != GMARK_XML_E_INCOMPLETE) {
         GVEC_Result r;
         error.code = next;
         if (!error.message) {
@@ -115,8 +115,8 @@ int gvec_svg_probe(const unsigned char * data, size_t size, const GVEC_Limits * 
       }
       break;
     }
-    if (event.type == GTEXT_XML_EVENT_ELEMENT_START) {
-      if (event.namespace_uri && strcmp(event.namespace_uri, GTEXT_MARKUP_NS_SVG) == 0 && event.local_name &&
+    if (event.type == GMARK_XML_EVENT_ELEMENT_START) {
+      if (event.namespace_uri && strcmp(event.namespace_uri, GMARK_TREE_NS_SVG) == 0 && event.local_name &&
           strcmp(event.local_name, "svg") == 0) {
         confidence = 100;
       }
@@ -127,7 +127,7 @@ int gvec_svg_probe(const unsigned char * data, size_t size, const GVEC_Limits * 
       break;
     }
   }
-  gtext_xml_error_free(&error);
-  gtext_xml_reader_free(reader);
+  gmark_xml_error_free(&error);
+  gmark_xml_reader_free(reader);
   return confidence;
 }

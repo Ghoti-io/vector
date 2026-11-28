@@ -17,7 +17,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 // The browser driver of the style oracle (tools/doc-oracle/style_oracle.py): what `getComputedStyle()` says of the elements of a document.
-// It is the driver of the computed-style differential of the `text` library, with its paths and names changed and one addition: the viewport is the
+// It is the driver of the computed-style differential of the `markup` library, with its paths and names changed and one addition: the viewport is the
 // one the environment names (BROWSER_VIEWPORT=WxH, default 1280x800), so that the documents are read in the viewport the library under test assumes.
 //
 //   browser-driver chromium|firefox [light|dark]     read documents on standard input, write one answer a line

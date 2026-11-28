@@ -40,7 +40,7 @@ GVEC_INTERNAL_API const char * gvec_svg_pool_string(GVEC_Svg_Style_Context * con
 
 /** The computed value of property `property` of `instance` (the registry property it reads); NULL where the style has none. */
 GVEC_INTERNAL_API GVEC_Result gvec_svg_computed(GVEC_Svg_Style_Context * context, const GVEC_Svg_Instance * instance,
-    GVEC_Svg_Property property, const GTEXT_CSS_Computed_Style ** out_style, const GTEXT_CSS_Value ** out_value);
+    GVEC_Svg_Property property, const GMARK_CSS_Computed_Style ** out_style, const GMARK_CSS_Value ** out_value);
 
 /** The basis a percentage of a property is of, in user units, for an instance (C6). */
 /* A number read from a declaration, kept inside the range of a single-precision float as Chromium does: "2e999" is the largest
@@ -69,7 +69,7 @@ GVEC_INTERNAL_API GVEC_Result gvec_svg_used_length(GVEC_Svg_Style_Context * cont
     GVEC_Svg_Property property, double * out, bool * out_auto);
 
 /** A length value (a dimension, a percentage, a number, a calculation) in user units against `basis`; false if it is none of these. */
-GVEC_INTERNAL_API bool gvec_svg_length_of_value(const GTEXT_CSS_Value * value, double basis, double * out, bool * out_auto);
+GVEC_INTERNAL_API bool gvec_svg_length_of_value(const GMARK_CSS_Value * value, double basis, double * out, bool * out_auto);
 
 /** A colour value: the used colour of `color`, `stop-color` and the other colour properties, and the colour in a paint (C7, C8). */
 /** The color a text spells (`oklch(0.6 0.2 30)`, `color(display-p3 1 0 0)`, `orange`, a system color, `currentcolor`) as the instance reads colors: for a
@@ -78,14 +78,14 @@ GVEC_INTERNAL_API GVEC_Result gvec_svg_style_color_of_text(GVEC_Svg_Style_Contex
     const char * text, size_t length, GVEC_Svg_Color * out, bool * valid);
 
 GVEC_INTERNAL_API GVEC_Result gvec_svg_used_color(GVEC_Svg_Style_Context * context, const GVEC_Svg_Instance * instance,
-    const GTEXT_CSS_Value * value, const GVEC_Svg_Element * where, GVEC_Svg_Color * out);
+    const GMARK_CSS_Value * value, const GVEC_Svg_Element * where, GVEC_Svg_Color * out);
 
 /**
  * The element a `url()` names: a fragment, `#id`, with its percent-escapes decoded. Anything else names nothing here.
  *
  * @param out_id Receives the decoded id, in the context's memory, when the url is a fragment (even if no element has that id).
  */
-GVEC_INTERNAL_API GVEC_Result gvec_svg_resolve_url(GVEC_Svg_Style_Context * context, const GTEXT_CSS_String * url, bool * out_local,
+GVEC_INTERNAL_API GVEC_Result gvec_svg_resolve_url(GVEC_Svg_Style_Context * context, const GMARK_CSS_String * url, bool * out_local,
     const char ** out_id, const GVEC_Svg_Element ** out_target);
 
 /** Whether a reference of a property to `target` is cut because both are on one cycle through references (gvec_svg_style_resolve_references). */
@@ -101,11 +101,11 @@ GVEC_INTERNAL_API bool gvec_svg_reference_cut(const GVEC_Svg_Style_Context * con
 
 /** A paint (`fill`, `stroke`). */
 GVEC_INTERNAL_API GVEC_Result gvec_svg_used_paint(GVEC_Svg_Style_Context * context, const GVEC_Svg_Instance * instance,
-    const GTEXT_CSS_Value * value, GVEC_Svg_Paint * out);
+    const GMARK_CSS_Value * value, GVEC_Svg_Paint * out);
 
 /** `stroke-dasharray`: entries in user units; negative values and arrays summing to zero are `none` (SVG 2, 13.5.2). */
 GVEC_INTERNAL_API GVEC_Result gvec_svg_used_dasharray(GVEC_Svg_Style_Context * context, const GVEC_Svg_Instance * instance,
-    const GTEXT_CSS_Value * value, GVEC_Svg_Style_Value * out);
+    const GMARK_CSS_Value * value, GVEC_Svg_Style_Value * out);
 
 /** `transform`, `transform-origin` and `transform-box`. */
 GVEC_INTERNAL_API GVEC_Result gvec_svg_used_transform(GVEC_Svg_Style_Context * context, const GVEC_Svg_Instance * instance,
@@ -113,7 +113,7 @@ GVEC_INTERNAL_API GVEC_Result gvec_svg_used_transform(GVEC_Svg_Style_Context * c
 
 /** `clip-path`, `mask`, `filter` and the markers. */
 GVEC_INTERNAL_API GVEC_Result gvec_svg_used_references(GVEC_Svg_Style_Context * context, const GVEC_Svg_Instance * instance,
-    const GTEXT_CSS_Value * value, GVEC_Svg_Style_Value * out);
+    const GMARK_CSS_Value * value, GVEC_Svg_Style_Value * out);
 
 #ifdef __cplusplus
 }

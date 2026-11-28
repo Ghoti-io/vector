@@ -26,7 +26,7 @@
  *
  * SVG 2 makes most of what a drawing means a CSS property, so nothing can be
  * drawn until each element has specified, computed and used values. The
- * engine is the `text` library's: the property registry, the cascade, `var()`
+ * engine is the `markup` library's: the property registry, the cascade, `var()`
  * and the computed value of every type. This file is the SVG view of it.
  *
  * **Instances.** One element can be drawn many times, each time inheriting
@@ -128,7 +128,7 @@ GVEC_API void gvec_svg_style_cache_clear(void);
 
 /** Where the registry's definition of a property comes from (properties.md). */
 typedef enum GVEC_Svg_Property_Source {
-  GVEC_SVG_PROPERTY_GENERATED = 0, ///< The pin of `text` defines it and the definition stands.
+  GVEC_SVG_PROPERTY_GENERATED = 0, ///< The pin of `markup` defines it and the definition stands.
   GVEC_SVG_PROPERTY_REGISTERED,    ///< The pin lacks it; this library registers it.
   GVEC_SVG_PROPERTY_OVERRIDDEN     ///< The pin defines it differently from the CR; this library overrides it, and says so.
 } GVEC_Svg_Property_Source;

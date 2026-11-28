@@ -9,8 +9,8 @@
 #include <set>
 #include <string>
 
-#include <ghoti.io/text/css.h>
-#include <ghoti.io/text/xml.h>
+#include <ghoti.io/markup/css.h>
+#include <ghoti.io/markup/xml.h>
 
 #include "../../src/core/core_internal.h"
 
@@ -61,7 +61,7 @@ TEST(Limits, TheDefaultsAreTheXmlParsersOwnLimits) {
   GVEC_Limits l;
   gvec_limits_default(&l);
   // L3: the default of each field fed to the XML parser is that parser's own.
-  GTEXT_XML_Parse_Options x = gtext_xml_parse_options_default();
+  GMARK_XML_Parse_Options x = gmark_xml_parse_options_default();
   EXPECT_EQ(l.max_input_bytes, x.max_input_bytes);
   EXPECT_EQ(l.max_inflated_bytes, x.max_input_bytes);
   EXPECT_EQ(l.max_elements, x.max_nodes);
@@ -81,9 +81,9 @@ TEST(Limits, TheDefaultsAreTheXmlParsersOwnLimits) {
   EXPECT_EQ(l.max_image_pixels, (size_t) 33554432);
   EXPECT_EQ(l.max_image_decoded_bytes, (size_t) 512 * 1024 * 1024);
   EXPECT_EQ(l.max_animation_intervals, (size_t) 1000000);
-  // The style layer's: the bounds of the engine of `text` they feed.
-  GTEXT_CSS_Parse_Options css_parse = gtext_css_parse_options_default();
-  GTEXT_CSS_Substitute_Options css_substitute = gtext_css_substitute_options_default();
+  // The style layer's: the bounds of the engine of `markup` they feed.
+  GMARK_CSS_Parse_Options css_parse = gmark_css_parse_options_default();
+  GMARK_CSS_Substitute_Options css_substitute = gmark_css_substitute_options_default();
   EXPECT_EQ(l.max_style_bytes, css_parse.max_input_bytes);
   EXPECT_EQ(l.max_declarations, css_parse.max_declarations);
   EXPECT_EQ(l.max_custom_expansion, (size_t) css_substitute.max_substituted_tokens);

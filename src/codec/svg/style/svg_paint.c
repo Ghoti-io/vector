@@ -51,7 +51,7 @@ static int hex_value(char c) {
  *
  * @param out_id Receives the decoded id, in the context's memory, when the url is a fragment (even if no element has that id).
  */
-GVEC_Result gvec_svg_resolve_url(GVEC_Svg_Style_Context * context, const GTEXT_CSS_String * url, bool * out_local, const char ** out_id,
+GVEC_Result gvec_svg_resolve_url(GVEC_Svg_Style_Context * context, const GMARK_CSS_String * url, bool * out_local, const char ** out_id,
     const GVEC_Svg_Element ** out_target) {
   *out_local = false;
   *out_id = NULL;
@@ -114,8 +114,8 @@ static bool is_paint_server(const GVEC_Svg_Element * e) {
   }
 }
 
-static bool keyword_is(const GTEXT_CSS_Value * v, const char * word) {
-  if (v->kind != GTEXT_CSS_VAL_KEYWORD || v->text.length != strlen(word)) {
+static bool keyword_is(const GMARK_CSS_Value * v, const char * word) {
+  if (v->kind != GMARK_CSS_VAL_KEYWORD || v->text.length != strlen(word)) {
     return false;
   }
   for (size_t i = 0; i < v->text.length; i++) {
@@ -130,7 +130,7 @@ static bool keyword_is(const GTEXT_CSS_Value * v, const char * word) {
   return true;
 }
 
-GVEC_Result gvec_svg_used_paint(GVEC_Svg_Style_Context * context, const GVEC_Svg_Instance * instance, const GTEXT_CSS_Value * v,
+GVEC_Result gvec_svg_used_paint(GVEC_Svg_Style_Context * context, const GVEC_Svg_Instance * instance, const GMARK_CSS_Value * v,
     GVEC_Svg_Paint * out) {
   context = gvec_svg_owner(context, instance);
   memset(out, 0, sizeof *out);
@@ -147,20 +147,20 @@ GVEC_Result gvec_svg_used_paint(GVEC_Svg_Style_Context * context, const GVEC_Svg
     out->kind = GVEC_SVG_PAINT_CONTEXT_STROKE;
     return GVEC_OK;
   }
-  if (v->kind == GTEXT_CSS_VAL_COLOR) {
+  if (v->kind == GMARK_CSS_VAL_COLOR) {
     out->kind = GVEC_SVG_PAINT_COLOR;
     return gvec_svg_used_color(context, instance, v, where, &out->color);
   }
   /* `url(#id)`, or `url(#id) <fallback>`: a list of the url and its fallback. */
-  const GTEXT_CSS_Value * url = v;
-  const GTEXT_CSS_Value * fallback = NULL;
-  if (v->kind == GTEXT_CSS_VAL_LIST && v->child_count >= 1) {
+  const GMARK_CSS_Value * url = v;
+  const GMARK_CSS_Value * fallback = NULL;
+  if (v->kind == GMARK_CSS_VAL_LIST && v->child_count >= 1) {
     url = &v->children[0];
     if (v->child_count == 2) {
       fallback = &v->children[1];
     }
   }
-  if (url->kind != GTEXT_CSS_VAL_URL) {
+  if (url->kind != GMARK_CSS_VAL_URL) {
     return GVEC_ERR_UNSUPPORTED;
   }
   bool local;
@@ -227,21 +227,21 @@ GVEC_Result gvec_svg_used_paint(GVEC_Svg_Style_Context * context, const GVEC_Svg
 }
 
 /* One item of a reference list. */
-static GVEC_Result reference_item(GVEC_Svg_Style_Context * context, const GVEC_Svg_Instance * instance, const GTEXT_CSS_Value * v,
+static GVEC_Result reference_item(GVEC_Svg_Style_Context * context, const GVEC_Svg_Instance * instance, const GMARK_CSS_Value * v,
     GVEC_Svg_Style_Reference * out) {
   memset(out, 0, sizeof *out);
   char * text = NULL;
   size_t length = 0;
-  GTEXT_CSS_Status status = gtext_css_serialize_value_buffer(v, NULL, &text, &length);
-  if (status != GTEXT_CSS_OK) {
-    return status == GTEXT_CSS_E_OOM ? GVEC_ERR_OOM : GVEC_ERR_INTERNAL;
+  GMARK_CSS_Status status = gmark_css_serialize_value_buffer(v, NULL, &text, &length);
+  if (status != GMARK_CSS_OK) {
+    return status == GMARK_CSS_E_OOM ? GVEC_ERR_OOM : GVEC_ERR_INTERNAL;
   }
   out->text = gvec_svg_pool_string(context, text, length);
-  gtext_css_serialize_buffer_free(NULL, text);
+  gmark_css_serialize_buffer_free(NULL, text);
   if (!out->text) {
     return GVEC_ERR_OOM;
   }
-  if (v->kind == GTEXT_CSS_VAL_URL) {
+  if (v->kind == GMARK_CSS_VAL_URL) {
     out->is_url = true;
     GVEC_Result r = gvec_svg_resolve_url(context, &v->text, &out->local, &out->id, &out->target);
     const bool marker = out->target && out->target->kind == GVEC_SVG_KIND_MARKER;
@@ -255,7 +255,7 @@ static GVEC_Result reference_item(GVEC_Svg_Style_Context * context, const GVEC_S
   return GVEC_OK;
 }
 
-GVEC_Result gvec_svg_used_references(GVEC_Svg_Style_Context * context, const GVEC_Svg_Instance * instance, const GTEXT_CSS_Value * v,
+GVEC_Result gvec_svg_used_references(GVEC_Svg_Style_Context * context, const GVEC_Svg_Instance * instance, const GMARK_CSS_Value * v,
     GVEC_Svg_Style_Value * out) {
   context = gvec_svg_owner(context, instance);
   out->kind = GVEC_SVG_STYLE_REFERENCES;
@@ -264,9 +264,9 @@ GVEC_Result gvec_svg_used_references(GVEC_Svg_Style_Context * context, const GVE
   }
   /* A value is one item or a list of them (`filter: url(#a) blur(2px)`, a `mask-image` list). A function that holds a url
    * (`clip-path: url(...)`, never) is one item written as it is. */
-  const GTEXT_CSS_Value * items = v;
+  const GMARK_CSS_Value * items = v;
   size_t count = 1;
-  if (v->kind == GTEXT_CSS_VAL_LIST) {
+  if (v->kind == GMARK_CSS_VAL_LIST) {
     items = v->children;
     count = v->child_count;
   }

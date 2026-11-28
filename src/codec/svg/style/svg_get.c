@@ -39,9 +39,9 @@ const char * gvec_svg_pool_string(GVEC_Svg_Style_Context * context, const char *
 }
 
 GVEC_Result gvec_svg_computed(GVEC_Svg_Style_Context * context, const GVEC_Svg_Instance * instance, GVEC_Svg_Property property,
-    const GTEXT_CSS_Computed_Style ** out_style, const GTEXT_CSS_Value ** out_value) {
+    const GMARK_CSS_Computed_Style ** out_style, const GMARK_CSS_Value ** out_value) {
   context = gvec_svg_owner(context, instance);
-  const GTEXT_CSS_Computed_Style * style = NULL;
+  const GMARK_CSS_Computed_Style * style = NULL;
   GVEC_Result r = gvec_svg_instance_style(context, instance, &style);
   if (r != GVEC_OK) {
     return r;
@@ -50,7 +50,7 @@ GVEC_Result gvec_svg_computed(GVEC_Svg_Style_Context * context, const GVEC_Svg_I
     *out_style = style;
   }
   if (out_value) {
-    *out_value = gtext_css_computed_root(style, context->engine->reg.reads[property]);
+    *out_value = gmark_css_computed_root(style, context->engine->reg.reads[property]);
   }
   return GVEC_OK;
 }
@@ -71,8 +71,8 @@ double gvec_svg_basis(const GVEC_Svg_Instance * instance, gvec_svg_prop_basis ba
 }
 
 /* Keywords are ASCII case-insensitive; `word` is lower case. */
-static bool is_keyword(const GTEXT_CSS_Value * v, const char * word) {
-  if (v->kind != GTEXT_CSS_VAL_KEYWORD || strlen(word) != v->text.length) {
+static bool is_keyword(const GMARK_CSS_Value * v, const char * word) {
+  if (v->kind != GMARK_CSS_VAL_KEYWORD || strlen(word) != v->text.length) {
     return false;
   }
   for (size_t i = 0; i < v->text.length; i++) {
@@ -87,52 +87,52 @@ static bool is_keyword(const GTEXT_CSS_Value * v, const char * word) {
   return true;
 }
 
-bool gvec_svg_length_of_value(const GTEXT_CSS_Value * v, double basis, double * out, bool * out_auto) {
+bool gvec_svg_length_of_value(const GMARK_CSS_Value * v, double basis, double * out, bool * out_auto) {
   *out_auto = false;
   switch (v->kind) {
-  case GTEXT_CSS_VAL_ZERO:
+  case GMARK_CSS_VAL_ZERO:
     *out = 0;
     return true;
-  case GTEXT_CSS_VAL_NUMBER:
-  case GTEXT_CSS_VAL_INTEGER:
+  case GMARK_CSS_VAL_NUMBER:
+  case GMARK_CSS_VAL_INTEGER:
     *out = gvec_svg_clamp_number(v->number);
     return true;
-  case GTEXT_CSS_VAL_PERCENTAGE:
+  case GMARK_CSS_VAL_PERCENTAGE:
     *out = gvec_svg_clamp_number(v->number * basis / 100.0);
     return true;
-  case GTEXT_CSS_VAL_DIMENSION:
-    if (gtext_css_unit_type(v->unit) != GTEXT_CSS_UNIT_TYPE_LENGTH) {
+  case GMARK_CSS_VAL_DIMENSION:
+    if (gmark_css_unit_type(v->unit) != GMARK_CSS_UNIT_TYPE_LENGTH) {
       return false;
     }
-    if (v->unit == GTEXT_CSS_UNIT_PX) {
+    if (v->unit == GMARK_CSS_UNIT_PX) {
       *out = gvec_svg_clamp_number(v->number);
       return true;
     }
     /* Anything else that survives to a computed value is an absolute length not yet in px. */
-    if (!gtext_css_unit_to_canonical(v->unit, v->number, out)) {
+    if (!gmark_css_unit_to_canonical(v->unit, v->number, out)) {
       return false;
     }
     *out = gvec_svg_clamp_number(*out);
     return true;
-  case GTEXT_CSS_VAL_KEYWORD:
+  case GMARK_CSS_VAL_KEYWORD:
     if (is_keyword(v, "auto")) {
       *out = 0;
       *out_auto = true;
       return true;
     }
     return false;
-  case GTEXT_CSS_VAL_LIST:
+  case GMARK_CSS_VAL_LIST:
     return v->child_count == 1 && gvec_svg_length_of_value(&v->children[0], basis, out, out_auto);
-  case GTEXT_CSS_VAL_FUNCTION:
+  case GMARK_CSS_VAL_FUNCTION:
     if (v->math) {
-      GTEXT_CSS_Math_Env env;
+      GMARK_CSS_Math_Env env;
       memset(&env, 0, sizeof env);
       env.has_percent_basis = true;
       env.percent_basis = basis;
       bool resolved = false;
       double value = 0;
-      if (gtext_css_math_resolve(v->math, &env, NULL, &value, &resolved) == GTEXT_CSS_OK && resolved) {
-        *out = gtext_css_math_clamp(value, v->range_lo, v->range_hi);
+      if (gmark_css_math_resolve(v->math, &env, NULL, &value, &resolved) == GMARK_CSS_OK && resolved) {
+        *out = gmark_css_math_clamp(value, v->range_lo, v->range_hi);
         return true;
       }
     }
@@ -145,7 +145,7 @@ bool gvec_svg_length_of_value(const GTEXT_CSS_Value * v, double basis, double * 
 GVEC_Result gvec_svg_used_length(GVEC_Svg_Style_Context * context, const GVEC_Svg_Instance * instance, GVEC_Svg_Property property,
     double * out, bool * out_auto) {
   context = gvec_svg_owner(context, instance);
-  const GTEXT_CSS_Value * v = NULL;
+  const GMARK_CSS_Value * v = NULL;
   GVEC_Result r = gvec_svg_computed(context, instance, property, NULL, &v);
   if (r != GVEC_OK) {
     return r;
@@ -161,15 +161,15 @@ GVEC_Result gvec_svg_used_length(GVEC_Svg_Style_Context * context, const GVEC_Sv
 }
 
 /* The computed value as the engine writes it, in the context's memory. */
-static GVEC_Result serialize_value(GVEC_Svg_Style_Context * context, const GTEXT_CSS_Value * v, const char ** out) {
+static GVEC_Result serialize_value(GVEC_Svg_Style_Context * context, const GMARK_CSS_Value * v, const char ** out) {
   char * text = NULL;
   size_t length = 0;
-  GTEXT_CSS_Status status = gtext_css_serialize_value_buffer(v, NULL, &text, &length);
-  if (status != GTEXT_CSS_OK) {
-    return status == GTEXT_CSS_E_OOM ? GVEC_ERR_OOM : GVEC_ERR_INTERNAL;
+  GMARK_CSS_Status status = gmark_css_serialize_value_buffer(v, NULL, &text, &length);
+  if (status != GMARK_CSS_OK) {
+    return status == GMARK_CSS_E_OOM ? GVEC_ERR_OOM : GVEC_ERR_INTERNAL;
   }
   const char * kept = gvec_svg_pool_string(context, text, length);
-  gtext_css_serialize_buffer_free(NULL, text);
+  gmark_css_serialize_buffer_free(NULL, text);
   if (!kept) {
     return GVEC_ERR_OOM;
   }
@@ -187,7 +187,7 @@ GVEC_Result gvec_svg_get(GVEC_Svg_Style_Context * context, const GVEC_Svg_Instan
   const gvec_svg_prop_row * row = &gvec_svg_prop_rows[property];
   if (row->type == GVEC_SVG_PT_SHORTHAND) {
     /* No value of its own, but the style that has none must be there to say so: an element that has no style says it of every property. */
-    const GTEXT_CSS_Computed_Style * style = NULL;
+    const GMARK_CSS_Computed_Style * style = NULL;
     GVEC_Result shorthand = gvec_svg_instance_style(context, instance, &style);
     out_value->kind = GVEC_SVG_STYLE_NONE;
     return shorthand;
@@ -196,7 +196,7 @@ GVEC_Result gvec_svg_get(GVEC_Svg_Style_Context * context, const GVEC_Svg_Instan
     out_value->kind = GVEC_SVG_STYLE_TRANSFORM;
     return gvec_svg_used_transform(context, instance, &out_value->transform);
   }
-  const GTEXT_CSS_Value * v = NULL;
+  const GMARK_CSS_Value * v = NULL;
   GVEC_Result r = gvec_svg_computed(context, instance, property, NULL, &v);
   if (r != GVEC_OK) {
     return r;
@@ -210,12 +210,12 @@ GVEC_Result gvec_svg_get(GVEC_Svg_Style_Context * context, const GVEC_Svg_Instan
     out_value->kind = GVEC_SVG_STYLE_KEYWORD;
     return serialize_value(context, v, &out_value->keyword);
   case GVEC_SVG_PT_NUMBER:
-    if (v->kind != GTEXT_CSS_VAL_NUMBER && v->kind != GTEXT_CSS_VAL_INTEGER && v->kind != GTEXT_CSS_VAL_ZERO) {
+    if (v->kind != GMARK_CSS_VAL_NUMBER && v->kind != GMARK_CSS_VAL_INTEGER && v->kind != GMARK_CSS_VAL_ZERO) {
       out_value->kind = GVEC_SVG_STYLE_NONE;
       return GVEC_OK;
     }
     out_value->kind = GVEC_SVG_STYLE_NUMBER;
-    out_value->number = v->kind == GTEXT_CSS_VAL_ZERO ? 0 : gvec_svg_clamp_number(v->number);
+    out_value->number = v->kind == GMARK_CSS_VAL_ZERO ? 0 : gvec_svg_clamp_number(v->number);
     return GVEC_OK;
   case GVEC_SVG_PT_LENGTH: {
     double value;
@@ -254,20 +254,20 @@ GVEC_Result gvec_svg_get_specified(GVEC_Svg_Style_Context * context, const GVEC_
     return GVEC_ERR_INVALID;
   }
   memset(out_specified, 0, sizeof *out_specified);
-  const GTEXT_CSS_Computed_Style * style = NULL;
+  const GMARK_CSS_Computed_Style * style = NULL;
   GVEC_Result r = gvec_svg_instance_style(context, instance, &style);
   if (r != GVEC_OK) {
     return r;
   }
-  GTEXT_CSS_Cascade_Entry entry;
+  GMARK_CSS_Cascade_Entry entry;
   memset(&entry, 0, sizeof entry);
-  if (gtext_css_computed_specified(style, context->engine->reg.reads[property], &entry)) {
-    out_specified->source = entry.origin == GTEXT_CSS_ORIGIN_USER_AGENT ? GVEC_SVG_STYLE_FROM_USER_AGENT
+  if (gmark_css_computed_specified(style, context->engine->reg.reads[property], &entry)) {
+    out_specified->source = entry.origin == GMARK_CSS_ORIGIN_USER_AGENT ? GVEC_SVG_STYLE_FROM_USER_AGENT
                             : entry.element_attached                    ? GVEC_SVG_STYLE_FROM_STYLE_ATTRIBUTE
                                                                         : GVEC_SVG_STYLE_FROM_PRESENTATION;
     out_specified->important = entry.important;
   }
-  const GTEXT_CSS_Value * v = gtext_css_computed_root(style, context->engine->reg.reads[property]);
+  const GMARK_CSS_Value * v = gmark_css_computed_root(style, context->engine->reg.reads[property]);
   if (v) {
     return serialize_value(context, v, &out_specified->computed);
   }

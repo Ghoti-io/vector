@@ -63,7 +63,7 @@ typedef enum gvec_svg_prop_basis {
 
 /** Where the registry's definition of a property comes from. */
 typedef enum gvec_svg_prop_source {
-  GVEC_SVG_SOURCE_GENERATED = 0, ///< The pin of `text` defines it and the definition stands.
+  GVEC_SVG_SOURCE_GENERATED = 0, ///< The pin of `markup` defines it and the definition stands.
   GVEC_SVG_SOURCE_REGISTERED,    ///< The pin lacks it; this library registers it.
   GVEC_SVG_SOURCE_OVERRIDDEN     ///< The pin defines it differently from the CR (or cannot decide a value); this library overrides it.
 } gvec_svg_prop_source;

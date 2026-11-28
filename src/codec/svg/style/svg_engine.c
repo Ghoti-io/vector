@@ -80,23 +80,23 @@ static GVEC_Result build(const GVEC_Allocator * allocator, double w, double h, G
     engine->env.font_metric = hooks->metric;
     engine->env.normal_line_height = hooks->line_height;
   }
-  GTEXT_CSS_Compute_Options options = gtext_css_compute_options_default();
+  GMARK_CSS_Compute_Options options = gmark_css_compute_options_default();
   options.allocator = allocator;
   options.elements = &engine->table;
   options.substitute.max_substituted_tokens = expansion;
-  GTEXT_CSS_Compute_Result result;
-  GTEXT_CSS_Status status = gtext_css_compute_context_new(engine->reg.registry, &engine->env, &options, &engine->compute, &result);
-  if (status != GTEXT_CSS_OK) {
+  GMARK_CSS_Compute_Result result;
+  GMARK_CSS_Status status = gmark_css_compute_context_new(engine->reg.registry, &engine->env, &options, &engine->compute, &result);
+  if (status != GMARK_CSS_OK) {
     gvec_svg_registry_free(&engine->reg);
     gvec_free(allocator, engine);
-    return status == GTEXT_CSS_E_OOM ? GVEC_ERR_OOM : GVEC_ERR_INTERNAL;
+    return status == GMARK_CSS_E_OOM ? GVEC_ERR_OOM : GVEC_ERR_INTERNAL;
   }
   *out = engine;
   return GVEC_OK;
 }
 
 static void destroy(gvec_svg_engine * engine) {
-  gtext_css_compute_context_free(engine->compute);
+  gmark_css_compute_context_free(engine->compute);
   gvec_svg_registry_free(&engine->reg);
   gvec_free(engine->allocator, engine);
 }

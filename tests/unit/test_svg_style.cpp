@@ -761,7 +761,7 @@ TEST(SvgStyleDump, ACanonicalTextAndAHash) {
   gvec_stream_output_buffer(out, &data, &size);
   std::string text((const char *) data, size);
   gvec_stream_destroy(out);
-  EXPECT_EQ(text.rfind("css-computed ", 0), 0u);  /* the version after it is the text library's */
+  EXPECT_EQ(text.rfind("css-computed ", 0), 0u);  /* the version after it is the markup library's */
   EXPECT_NE(text.find("\nfill: rgb(255, 0, 0)\n"), std::string::npos) << "a named color is computed to the sRGB color it names";
   EXPECT_NE(text.find("\nstroke-width: 2px\n"), std::string::npos);
   uint64_t a = 0, b = 0;
@@ -908,7 +908,7 @@ TEST(SvgStyleAllocation, EveryFailureIsOutOfMemoryAndNothingLeaks) {
   Sweep base = RunSequence(text, baseline);
   ASSERT_EQ(base.result, GVEC_OK);
   EXPECT_EQ(baseline.outstanding, 0);
-  /* A context made with another allocator builds its own engine through it: forty thousand calls of the CSS engine, which `text`'s own
+  /* A context made with another allocator builds its own engine through it: forty thousand calls of the CSS engine, which `markup`'s own
    * sweeps fail one by one, and every one of them costs the sweep the making of an engine. So every call of this library's is failed
    * when GVEC_SWEEP_EVERY=1 (the thorough run, once, at the end of the work) and a spread of them otherwise: one in eight of the reads
    * and a hundred of the engine's. */

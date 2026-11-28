@@ -66,10 +66,10 @@ static bool is_server(GVEC_Svg_Kind kind) {
 }
 
 /* The element a url names, if it is one of `kind`; paint servers when `kind` is UNKNOWN. */
-static GVEC_Result url_target(GVEC_Svg_Style_Context * context, const GTEXT_CSS_Value * v, GVEC_Svg_Kind kind,
+static GVEC_Result url_target(GVEC_Svg_Style_Context * context, const GMARK_CSS_Value * v, GVEC_Svg_Kind kind,
     const GVEC_Svg_Element ** out) {
   *out = NULL;
-  if (v->kind != GTEXT_CSS_VAL_URL) {
+  if (v->kind != GMARK_CSS_VAL_URL) {
     return GVEC_OK;
   }
   bool local;
@@ -91,7 +91,7 @@ static GVEC_Result url_target(GVEC_Svg_Style_Context * context, const GTEXT_CSS_
 /* The edges one property of one element has: every url of its value. */
 static GVEC_Result property_edges(GVEC_Svg_Style_Context * context, const GVEC_Svg_Instance * instance, GVEC_Svg_Property property,
     GVEC_Svg_Kind kind, edge_list * list) {
-  const GTEXT_CSS_Value * v = NULL;
+  const GMARK_CSS_Value * v = NULL;
   GVEC_Result r = gvec_svg_computed(context, instance, property, NULL, &v);
   if (r != GVEC_OK) {
     return r == GVEC_ERR_OOM ? r : GVEC_OK; /* A style that cannot be computed has no references to follow. */
@@ -99,9 +99,9 @@ static GVEC_Result property_edges(GVEC_Svg_Style_Context * context, const GVEC_S
   if (!v) {
     return GVEC_OK;
   }
-  const GTEXT_CSS_Value * items = v;
+  const GMARK_CSS_Value * items = v;
   size_t n = 1;
-  if (v->kind == GTEXT_CSS_VAL_LIST) {
+  if (v->kind == GMARK_CSS_VAL_LIST) {
     items = v->children;
     n = v->child_count;
   }

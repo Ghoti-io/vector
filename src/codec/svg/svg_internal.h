@@ -32,7 +32,7 @@
 
 #include <stddef.h>
 
-#include <ghoti.io/text/xml.h>
+#include <ghoti.io/markup/xml.h>
 
 #include <ghoti.io/vector/codec.h>
 #include <ghoti.io/vector/core.h>
@@ -64,7 +64,7 @@ typedef struct gvec_svg_doc {
  *   max_inflated_bytes for a gzip transport.
  */
 GVEC_INTERNAL_API void gvec_svg_xml_options(const GVEC_Limits * limits, size_t input_bytes,
-    const GVEC_Allocator * allocator, GTEXT_XML_Parse_Options * out);
+    const GVEC_Allocator * allocator, GMARK_XML_Parse_Options * out);
 
 /**
  * L7: 100 when the first element is `svg` in the SVG namespace, 0 when it is
@@ -82,7 +82,7 @@ GVEC_INTERNAL_API int gvec_svg_probe(const unsigned char * data, size_t size, co
  * error, each located.
  */
 GVEC_INTERNAL_API GVEC_Result gvec_svg_parse_failed(
-    const GTEXT_XML_Error * error, GVEC_Transport transport, GVEC_Diagnostics * diagnostics);
+    const GMARK_XML_Error * error, GVEC_Transport transport, GVEC_Diagnostics * diagnostics);
 
 /** L8. */
 GVEC_INTERNAL_API GVEC_Result gvec_svg_load(GVEC_Doc * doc, const unsigned char * data, size_t size,

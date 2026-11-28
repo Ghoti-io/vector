@@ -11,7 +11,7 @@
 #include <string>
 
 #include <ghoti.io/cutil/string.h>
-#include <ghoti.io/text/xml.h>
+#include <ghoti.io/markup/xml.h>
 
 #include "../../src/codec/svg/svg_internal.h"
 #include "../../src/core/core_internal.h"
@@ -178,10 +178,10 @@ TEST(Load, AMalformedDocumentIsAFormatErrorAtTheParsersPosition) {
     const char * name;
     size_t line;
     size_t column;
-    GTEXT_XML_Status status;
+    GMARK_XML_Status status;
   };
-  for (const Case & c : {Case{"mismatched.svg", 7, 3, GTEXT_XML_E_MISMATCHED_TAG},
-           Case{"truncated.svg", 1, 0, GTEXT_XML_E_UNEXPECTED_EOF}, Case{"bad-utf8.svg", 1, 0, GTEXT_XML_E_UTF8}}) {
+  for (const Case & c : {Case{"mismatched.svg", 7, 3, GMARK_XML_E_MISMATCHED_TAG},
+           Case{"truncated.svg", 1, 0, GMARK_XML_E_UNEXPECTED_EOF}, Case{"bad-utf8.svg", 1, 0, GMARK_XML_E_UTF8}}) {
     Loaded out;
     LoadFixture(c.name, nullptr, out);
     EXPECT_EQ(out.result, GVEC_ERR_FORMAT) << c.name;
@@ -248,12 +248,12 @@ TEST(Load, TheXmlOptionsProcessTheDtdAndCanFetchNothing) {
   l.max_entity_expanded_bytes = 19;
   l.max_entity_depth = 20;
   l.max_entity_references = 21;
-  GTEXT_XML_Parse_Options o;
+  GMARK_XML_Parse_Options o;
   std::memset(&o, 0xa5, sizeof(o));
   gvec_svg_xml_options(&l, 1234, nullptr, &o);
-  EXPECT_EQ(o.dtd_mode, GTEXT_XML_DTD_PROCESS);
-  EXPECT_EQ(o.external_access, GTEXT_XML_EXTERNAL_ACCESS_DENY);
-  EXPECT_EQ(o.dtd_external_policy, GTEXT_XML_DTD_EXTERNAL_SKIP);
+  EXPECT_EQ(o.dtd_mode, GMARK_XML_DTD_PROCESS);
+  EXPECT_EQ(o.external_access, GMARK_XML_EXTERNAL_ACCESS_DENY);
+  EXPECT_EQ(o.dtd_external_policy, GMARK_XML_DTD_EXTERNAL_SKIP);
   EXPECT_EQ(o.resolver, nullptr);
   EXPECT_EQ(o.resolver_user_data, nullptr);
   EXPECT_EQ(o.base_uri, nullptr);
@@ -265,7 +265,7 @@ TEST(Load, TheXmlOptionsProcessTheDtdAndCanFetchNothing) {
   EXPECT_EQ(o.max_entity_depth, (size_t) 20);
   EXPECT_EQ(o.max_references, (size_t) 21);
   // Every other field is the parser's default.
-  GTEXT_XML_Parse_Options d = gtext_xml_parse_options_default();
+  GMARK_XML_Parse_Options d = gmark_xml_parse_options_default();
   EXPECT_EQ(o.max_nodes, d.max_nodes);
   EXPECT_EQ(o.max_name_bytes, d.max_name_bytes);
   EXPECT_EQ(o.max_attribute_bytes, d.max_attribute_bytes);

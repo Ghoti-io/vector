@@ -40,7 +40,7 @@
 #include <ghoti.io/font/metrics.h>
 #include <ghoti.io/font/scene.h>
 
-#include <ghoti.io/text/css/css_value.h>
+#include <ghoti.io/markup/css/css_value.h>
 
 #include "../style/svg_style.h"
 #include "lower_internal.h"
@@ -300,11 +300,11 @@ typedef struct face_memo {
 } face_memo;
 
 /* The bytes of one `src` entry of a rule, or none: a `data:` URI is decoded, any other reference is the resolver's. `*bytes` is freed by the caller when `*owned`. */
-static GVEC_Result src_bytes(gvec_lw_ctx * ctx, const GTEXT_CSS_Font_Src * src, unsigned char ** bytes, size_t * size, bool * owned) {
+static GVEC_Result src_bytes(gvec_lw_ctx * ctx, const GMARK_CSS_Font_Src * src, unsigned char ** bytes, size_t * size, bool * owned) {
   *bytes = NULL;
   *size = 0;
   *owned = false;
-  if (src->kind != GTEXT_CSS_FONT_SRC_URL || !src->url.data || src->url.length == 0) {
+  if (src->kind != GMARK_CSS_FONT_SRC_URL || !src->url.data || src->url.length == 0) {
     return GVEC_OK;
   }
   const GVEC_Limits * limits = &ctx->document->limits;
@@ -361,7 +361,7 @@ static GVEC_Result src_bytes(gvec_lw_ctx * ctx, const GTEXT_CSS_Font_Src * src, 
 }
 
 /* The face a rule gives: the first of its `src` entries that is a font this reads. Asked of once for each rule of a lowering. */
-static GVEC_Result rule_face(gvec_lw_ctx * ctx, const GTEXT_CSS_Font_Face * rule, const GFNT_Face ** out) {
+static GVEC_Result rule_face(gvec_lw_ctx * ctx, const GMARK_CSS_Font_Face * rule, const GFNT_Face ** out) {
   face_memo * memos = ctx->font_faces;
   for (size_t i = 0; i < ctx->font_face_count; i++) {
     if (memos[i].rule == rule->rule) {
@@ -407,7 +407,7 @@ static GVEC_Result rule_face(gvec_lw_ctx * ctx, const GTEXT_CSS_Font_Face * rule
   return GVEC_OK;
 }
 
-static bool range_has(const GTEXT_CSS_Font_Face * rule, uint32_t cp) {
+static bool range_has(const GMARK_CSS_Font_Face * rule, uint32_t cp) {
   for (size_t i = 0; i < rule->range_count; i++) {
     if (cp >= rule->ranges[i].first && cp <= rule->ranges[i].last) {
       return true;
@@ -417,9 +417,9 @@ static bool range_has(const GTEXT_CSS_Font_Face * rule, uint32_t cp) {
 }
 
 /* How far a rule is from the style asked for (CSS Fonts 4, 5.2: the style, then the width, then the weight; each is a distance, a range that holds the value is 0). */
-static double rule_distance(const GTEXT_CSS_Font_Face * rule, double weight, int italic, double width) {
+static double rule_distance(const GMARK_CSS_Font_Face * rule, double weight, int italic, double width) {
   double distance = 0;
-  const int has_style = rule->style == GTEXT_CSS_FACE_STYLE_ITALIC ? 1 : rule->style == GTEXT_CSS_FACE_STYLE_OBLIQUE ? 2 : 0;
+  const int has_style = rule->style == GMARK_CSS_FACE_STYLE_ITALIC ? 1 : rule->style == GMARK_CSS_FACE_STYLE_OBLIQUE ? 2 : 0;
   if (has_style != italic) {
     distance += (has_style && italic) ? 1e6 : 1e9;
   }
@@ -438,13 +438,13 @@ static GVEC_Result document_face(gvec_lw_ctx * ctx, const char * name, double we
   if (!style || gvec_svg_style_sheets(style) != GVEC_OK || !style->atrules) {
     return GVEC_OK;
   }
-  const GTEXT_CSS_Font_Face * rules[32];
+  const GMARK_CSS_Font_Face * rules[32];
   size_t n = gvec_svg_style_font_faces(style, name, strlen(name), rules, 32);
   if (n > 32) {
     n = 32;
   }
   /* The rules are in cascade order; the later of two at the same distance wins. */
-  const GTEXT_CSS_Font_Face * best = NULL;
+  const GMARK_CSS_Font_Face * best = NULL;
   double best_distance = 0;
   for (size_t i = 0; i < n; i++) {
     if (!range_has(rules[i], cp)) {

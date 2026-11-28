@@ -33,8 +33,8 @@
 #include "svg_used.h"
 
 /* Add the lengths of a value to `out`, flattening the lists the engine nests (a comma list of space lists). */
-static GVEC_Result collect(const GTEXT_CSS_Value * v, double basis, double * out, size_t * count, size_t capacity, bool * ok) {
-  if (v->kind == GTEXT_CSS_VAL_LIST) {
+static GVEC_Result collect(const GMARK_CSS_Value * v, double basis, double * out, size_t * count, size_t capacity, bool * ok) {
+  if (v->kind == GMARK_CSS_VAL_LIST) {
     for (size_t i = 0; i < v->child_count; i++) {
       GVEC_Result r = collect(&v->children[i], basis, out, count, capacity, ok);
       if (r != GVEC_OK) {
@@ -56,8 +56,8 @@ static GVEC_Result collect(const GTEXT_CSS_Value * v, double basis, double * out
   return GVEC_OK;
 }
 
-static size_t count_leaves(const GTEXT_CSS_Value * v) {
-  if (v->kind != GTEXT_CSS_VAL_LIST) {
+static size_t count_leaves(const GMARK_CSS_Value * v) {
+  if (v->kind != GMARK_CSS_VAL_LIST) {
     return 1;
   }
   size_t n = 0;
@@ -67,11 +67,11 @@ static size_t count_leaves(const GTEXT_CSS_Value * v) {
   return n;
 }
 
-GVEC_Result gvec_svg_used_dasharray(GVEC_Svg_Style_Context * context, const GVEC_Svg_Instance * instance, const GTEXT_CSS_Value * v,
+GVEC_Result gvec_svg_used_dasharray(GVEC_Svg_Style_Context * context, const GVEC_Svg_Instance * instance, const GMARK_CSS_Value * v,
     GVEC_Svg_Style_Value * out) {
   context = gvec_svg_owner(context, instance);
   out->kind = GVEC_SVG_STYLE_NUMBER_LIST;
-  if (v->kind == GTEXT_CSS_VAL_KEYWORD) {
+  if (v->kind == GMARK_CSS_VAL_KEYWORD) {
     return GVEC_OK; /* `none` */
   }
   size_t leaves = count_leaves(v);

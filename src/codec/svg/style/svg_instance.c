@@ -38,11 +38,11 @@
 // The element interface
 //-----------------------------------------------------------------------------
 
-static const GVEC_Svg_Element * element_of(GTEXT_CSS_Element_Handle handle) {
+static const GVEC_Svg_Element * element_of(GMARK_CSS_Element_Handle handle) {
   return ((const gvec_svg_handle *) handle)->element;
 }
 
-static bool cb_local_name(void * user, GTEXT_CSS_Element_Handle handle, GTEXT_CSS_String * out) {
+static bool cb_local_name(void * user, GMARK_CSS_Element_Handle handle, GMARK_CSS_String * out) {
   (void) user;
   const GVEC_Svg_Element * e = element_of(handle);
   out->data = e->name;
@@ -50,7 +50,7 @@ static bool cb_local_name(void * user, GTEXT_CSS_Element_Handle handle, GTEXT_CS
   return true;
 }
 
-static bool cb_namespace_uri(void * user, GTEXT_CSS_Element_Handle handle, GTEXT_CSS_String * out) {
+static bool cb_namespace_uri(void * user, GMARK_CSS_Element_Handle handle, GMARK_CSS_String * out) {
   (void) user;
   const GVEC_Svg_Element * e = element_of(handle);
   if (!e->ns) {
@@ -61,8 +61,8 @@ static bool cb_namespace_uri(void * user, GTEXT_CSS_Element_Handle handle, GTEXT
   return true;
 }
 
-static bool cb_attribute(void * user, GTEXT_CSS_Element_Handle handle, const GTEXT_CSS_String * ns,
-    const GTEXT_CSS_String * name, GTEXT_CSS_String * out) {
+static bool cb_attribute(void * user, GMARK_CSS_Element_Handle handle, const GMARK_CSS_String * ns,
+    const GMARK_CSS_String * name, GMARK_CSS_String * out) {
   (void) user;
   const GVEC_Svg_Element * e = element_of(handle);
   for (size_t i = 0; i < e->attribute_count; i++) {
@@ -88,16 +88,16 @@ static bool cb_attribute(void * user, GTEXT_CSS_Element_Handle handle, const GTE
 
 /* The tree callbacks below walk the document's tree, not the instance's: a selector sees an element where the document has it, and a clone
  * made by `use` is matched as the element it clones. */
-static GTEXT_CSS_Element_Handle element_handle(const GVEC_Svg_Element * e) {
-  return e ? (GTEXT_CSS_Element_Handle) &e->handle : NULL;
+static GMARK_CSS_Element_Handle element_handle(const GVEC_Svg_Element * e) {
+  return e ? (GMARK_CSS_Element_Handle) &e->handle : NULL;
 }
 
-static GTEXT_CSS_Element_Handle cb_parent(void * user, GTEXT_CSS_Element_Handle handle) {
+static GMARK_CSS_Element_Handle cb_parent(void * user, GMARK_CSS_Element_Handle handle) {
   (void) user;
   return element_handle(element_of(handle)->node.parent);
 }
 
-static bool cb_id(void * user, GTEXT_CSS_Element_Handle handle, GTEXT_CSS_String * out) {
+static bool cb_id(void * user, GMARK_CSS_Element_Handle handle, GMARK_CSS_String * out) {
   (void) user;
   const GVEC_Svg_Element * e = element_of(handle);
   if (!e->id) {
@@ -126,7 +126,7 @@ static bool class_value(const GVEC_Svg_Element * e, const char ** text, size_t *
 }
 
 /* The `index`th class, and the number there are when `index` is past them. */
-static size_t class_scan(const GVEC_Svg_Element * e, size_t index, GTEXT_CSS_String * out) {
+static size_t class_scan(const GVEC_Svg_Element * e, size_t index, GMARK_CSS_String * out) {
   const char * t;
   size_t n;
   if (!class_value(e, &t, &n)) {
@@ -153,14 +153,14 @@ static size_t class_scan(const GVEC_Svg_Element * e, size_t index, GTEXT_CSS_Str
   return count;
 }
 
-static size_t cb_class_count(void * user, GTEXT_CSS_Element_Handle handle) {
+static size_t cb_class_count(void * user, GMARK_CSS_Element_Handle handle) {
   (void) user;
   return class_scan(element_of(handle), (size_t) -1, NULL);
 }
 
-static bool cb_class_at(void * user, GTEXT_CSS_Element_Handle handle, size_t index, GTEXT_CSS_String * out) {
+static bool cb_class_at(void * user, GMARK_CSS_Element_Handle handle, size_t index, GMARK_CSS_String * out) {
   (void) user;
-  GTEXT_CSS_String s = {NULL, 0};
+  GMARK_CSS_String s = {NULL, 0};
   size_t count = class_scan(element_of(handle), index, &s);
   if (index >= count) {
     return false;
@@ -178,17 +178,17 @@ static const GVEC_Svg_Element * next_element_node(const GVEC_Svg_Node * n) {
   return NULL;
 }
 
-static GTEXT_CSS_Element_Handle cb_next_sibling(void * user, GTEXT_CSS_Element_Handle handle) {
+static GMARK_CSS_Element_Handle cb_next_sibling(void * user, GMARK_CSS_Element_Handle handle) {
   (void) user;
   return element_handle(next_element_node(element_of(handle)->node.next));
 }
 
-static GTEXT_CSS_Element_Handle cb_first_child(void * user, GTEXT_CSS_Element_Handle handle) {
+static GMARK_CSS_Element_Handle cb_first_child(void * user, GMARK_CSS_Element_Handle handle) {
   (void) user;
   return element_handle(next_element_node(element_of(handle)->first_node));
 }
 
-static GTEXT_CSS_Element_Handle cb_last_child(void * user, GTEXT_CSS_Element_Handle handle) {
+static GMARK_CSS_Element_Handle cb_last_child(void * user, GMARK_CSS_Element_Handle handle) {
   (void) user;
   const GVEC_Svg_Element * last = NULL;
   for (const GVEC_Svg_Element * c = next_element_node(element_of(handle)->first_node); c; c = next_element_node(c->node.next)) {
@@ -197,7 +197,7 @@ static GTEXT_CSS_Element_Handle cb_last_child(void * user, GTEXT_CSS_Element_Han
   return element_handle(last);
 }
 
-static GTEXT_CSS_Element_Handle cb_previous_sibling(void * user, GTEXT_CSS_Element_Handle handle) {
+static GMARK_CSS_Element_Handle cb_previous_sibling(void * user, GMARK_CSS_Element_Handle handle) {
   (void) user;
   const GVEC_Svg_Element * e = element_of(handle);
   if (!e->node.parent) {
@@ -210,7 +210,7 @@ static GTEXT_CSS_Element_Handle cb_previous_sibling(void * user, GTEXT_CSS_Eleme
   return element_handle(previous);
 }
 
-static size_t cb_sibling_index(void * user, GTEXT_CSS_Element_Handle handle) {
+static size_t cb_sibling_index(void * user, GMARK_CSS_Element_Handle handle) {
   (void) user;
   const GVEC_Svg_Element * e = element_of(handle);
   if (!e->node.parent) {
@@ -223,7 +223,7 @@ static size_t cb_sibling_index(void * user, GTEXT_CSS_Element_Handle handle) {
   return index;
 }
 
-static size_t cb_sibling_count(void * user, GTEXT_CSS_Element_Handle handle) {
+static size_t cb_sibling_count(void * user, GMARK_CSS_Element_Handle handle) {
   (void) user;
   const GVEC_Svg_Element * e = element_of(handle);
   if (!e->node.parent) {
@@ -236,24 +236,24 @@ static size_t cb_sibling_count(void * user, GTEXT_CSS_Element_Handle handle) {
   return count;
 }
 
-static int cb_compare_order(void * user, GTEXT_CSS_Element_Handle a, GTEXT_CSS_Element_Handle b) {
+static int cb_compare_order(void * user, GMARK_CSS_Element_Handle a, GMARK_CSS_Element_Handle b) {
   (void) user;
   uint32_t x = element_of(a)->order, y = element_of(b)->order;
   return x < y ? -1 : x > y ? 1 : 0;
 }
 
-static uint32_t cb_child_content(void * user, GTEXT_CSS_Element_Handle handle) {
+static uint32_t cb_child_content(void * user, GMARK_CSS_Element_Handle handle) {
   (void) user;
   uint32_t content = 0;
   for (const GVEC_Svg_Node * n = element_of(handle)->first_node; n; n = n->next) {
     if (n->is_element) {
-      content |= GTEXT_CSS_CHILD_ELEMENT;
+      content |= GMARK_CSS_CHILD_ELEMENT;
     }
     else if (n->text_length) {
-      content |= GTEXT_CSS_CHILD_TEXT;
+      content |= GMARK_CSS_CHILD_TEXT;
       for (size_t i = 0; i < n->text_length; i++) {
         if (!is_space(n->text[i])) {
-          content |= GTEXT_CSS_CHILD_TEXT_NONSPACE;
+          content |= GMARK_CSS_CHILD_TEXT_NONSPACE;
           break;
         }
       }
@@ -262,7 +262,7 @@ static uint32_t cb_child_content(void * user, GTEXT_CSS_Element_Handle handle) {
   return content;
 }
 
-void gvec_svg_element_interface(GTEXT_CSS_Element_Interface * table, void * user) {
+void gvec_svg_element_interface(GMARK_CSS_Element_Interface * table, void * user) {
   memset(table, 0, sizeof *table);
   table->size = sizeof *table;
   table->user = user;
@@ -291,34 +291,34 @@ void gvec_svg_element_interface(GTEXT_CSS_Element_Interface * table, void * user
  * and the advance of "0" are half the font size when the font has none (Values 4, 6.1.1), the cap height is 0.7 em, the advance
  * of U+6C34 is 1 em, and the `normal` line height is 1.2 em. A lowering that is given fonts has its own engine whose font units are
  * the faces' (gvec_svg_style_context_new_with_fonts()); these are what every other style reads, a function of the document alone. */
-static bool env_font_metric(void * user, const GTEXT_CSS_Font_Query * query, GTEXT_CSS_Font_Metric metric, double * px) {
+static bool env_font_metric(void * user, const GMARK_CSS_Font_Query * query, GMARK_CSS_Font_Metric metric, double * px) {
   (void) user;
   switch (metric) {
-  case GTEXT_CSS_METRIC_EX:
-  case GTEXT_CSS_METRIC_CH:
+  case GMARK_CSS_METRIC_EX:
+  case GMARK_CSS_METRIC_CH:
     *px = query->size_px * 0.5;
     return true;
-  case GTEXT_CSS_METRIC_CAP:
+  case GMARK_CSS_METRIC_CAP:
     *px = query->size_px * 0.7;
     return true;
-  case GTEXT_CSS_METRIC_IC:
+  case GMARK_CSS_METRIC_IC:
     *px = query->size_px;
     return true;
   }
   return false;
 }
 
-static bool env_normal_line_height(void * user, const GTEXT_CSS_Font_Query * query, double * px) {
+static bool env_normal_line_height(void * user, const GMARK_CSS_Font_Query * query, double * px) {
   (void) user;
   *px = query->size_px * 1.2;
   return true;
 }
 
-void gvec_svg_environment(GTEXT_CSS_Environment * env, double width, double height, GVEC_Color_Scheme scheme, void * user) {
-  *env = gtext_css_environment_default();
+void gvec_svg_environment(GMARK_CSS_Environment * env, double width, double height, GVEC_Color_Scheme scheme, void * user) {
+  *env = gmark_css_environment_default();
   env->small_viewport.width = env->large_viewport.width = env->dynamic_viewport.width = width;
   env->small_viewport.height = env->large_viewport.height = env->dynamic_viewport.height = height;
-  env->color_scheme = scheme == GVEC_COLOR_SCHEME_DARK ? GTEXT_CSS_SCHEME_DARK : GTEXT_CSS_SCHEME_LIGHT;
+  env->color_scheme = scheme == GVEC_COLOR_SCHEME_DARK ? GMARK_CSS_SCHEME_DARK : GMARK_CSS_SCHEME_LIGHT;
   env->user = user;
   env->font_metric = env_font_metric;
   env->normal_line_height = env_normal_line_height;
@@ -368,7 +368,7 @@ GVEC_Result gvec_svg_style_context_new_with_fonts(const GVEC_Svg_Document * docu
       return GVEC_ERR_OOM;
     }
   }
-  context->style_options = gtext_css_style_options_default();
+  context->style_options = gmark_css_style_options_default();
   context->style_options.presentation.table = &context->engine->reg.table;
   context->style_options.parse.allocator = allocator;
   context->style_options.candidates.allocator = allocator;
@@ -390,15 +390,15 @@ void gvec_svg_style_context_free(GVEC_Svg_Style_Context * context) {
   }
   for (size_t i = 0; i < context->style_count; i++) {
     if (context->styles[i]) {
-      gtext_css_computed_free(context->styles[i]);
+      gmark_css_computed_free(context->styles[i]);
     }
   }
   gvec_svg_style_animation_free(context);
-  gtext_css_selector_match_context_free(context->match);
-  gtext_css_rule_index_free(context->rules);
-  gtext_css_atrule_set_free(context->atrules);
+  gmark_css_selector_match_context_free(context->match);
+  gmark_css_rule_index_free(context->rules);
+  gmark_css_atrule_set_free(context->atrules);
   gvec_svg_style_profiles_free(context);
-  gtext_css_conditions_free(context->conditions);
+  gmark_css_conditions_free(context->conditions);
   gvec_free(context->allocator, context->styles);
   gvec_svg_engine_release(context->engine);
   gvec_arena_destroy(&context->arena);
@@ -685,10 +685,10 @@ void gvec_svg_instance_viewport(const GVEC_Svg_Instance * instance, double * out
 // Styles
 //-----------------------------------------------------------------------------
 
-static GVEC_Result keep_style(GVEC_Svg_Style_Context * context, GTEXT_CSS_Computed_Style * style) {
+static GVEC_Result keep_style(GVEC_Svg_Style_Context * context, GMARK_CSS_Computed_Style * style) {
   if (context->style_count == context->style_capacity) {
     size_t capacity = context->style_capacity ? context->style_capacity * 2 : 64;
-    GTEXT_CSS_Computed_Style ** grown = gvec_realloc(context->allocator, context->styles, capacity * sizeof *grown);
+    GMARK_CSS_Computed_Style ** grown = gvec_realloc(context->allocator, context->styles, capacity * sizeof *grown);
     if (!grown) {
       return GVEC_ERR_OOM;
     }
@@ -706,15 +706,15 @@ GVEC_Result gvec_svg_style_diag(GVEC_Svg_Style_Context * context, GVEC_Diag_Seve
 }
 
 /* What was dropped, once for the element (it is the same whichever instance is drawn). */
-static GVEC_Result report_dropped(GVEC_Svg_Style_Context * context, const GVEC_Svg_Element * e, const GTEXT_CSS_Computed_Style * style) {
-  size_t total = gtext_css_computed_diagnostic_total(style);
+static GVEC_Result report_dropped(GVEC_Svg_Style_Context * context, const GVEC_Svg_Element * e, const GMARK_CSS_Computed_Style * style) {
+  size_t total = gmark_css_computed_diagnostic_total(style);
   for (size_t i = 0; i < total; i++) {
-    GTEXT_CSS_Style_Diagnostic d;
-    if (!gtext_css_computed_diagnostic(style, i, &d)) {
+    GMARK_CSS_Style_Diagnostic d;
+    if (!gmark_css_computed_diagnostic(style, i, &d)) {
       break;
     }
     const GVEC_Svg_Attribute * a = NULL;
-    const char * name = d.source == GTEXT_CSS_STYLE_SOURCE_STYLE_ATTRIBUTE ? "style" : NULL;
+    const char * name = d.source == GMARK_CSS_STYLE_SOURCE_STYLE_ATTRIBUTE ? "style" : NULL;
     char buffer[96];
     if (!name && d.name.length < sizeof buffer) {
       memcpy(buffer, d.name.data, d.name.length);
@@ -725,10 +725,10 @@ static GVEC_Result report_dropped(GVEC_Svg_Style_Context * context, const GVEC_S
       a = gvec_svg_element_find_attribute(e, name);
     }
     uint32_t detail = d.offset > UINT32_MAX ? UINT32_MAX : (uint32_t) d.offset;
-    GVEC_Result r = gvec_svg_style_diag(context, GVEC_DIAG_WARNING, GVEC_DIAG_STYLE_INVALID, d.source == GTEXT_CSS_STYLE_SOURCE_STYLE_ATTRIBUTE ? detail : 0,
+    GVEC_Result r = gvec_svg_style_diag(context, GVEC_DIAG_WARNING, GVEC_DIAG_STYLE_INVALID, d.source == GMARK_CSS_STYLE_SOURCE_STYLE_ATTRIBUTE ? detail : 0,
         e, a,
-        d.kind == GTEXT_CSS_STYLE_DIAG_UNKNOWN_PROPERTY ? "a declaration names no property of the registry and was dropped"
-        : d.kind == GTEXT_CSS_STYLE_DIAG_UNJUDGEABLE   ? "a declaration's value cannot be judged by the engine and was dropped"
+        d.kind == GMARK_CSS_STYLE_DIAG_UNKNOWN_PROPERTY ? "a declaration names no property of the registry and was dropped"
+        : d.kind == GMARK_CSS_STYLE_DIAG_UNJUDGEABLE   ? "a declaration's value cannot be judged by the engine and was dropped"
                                                        : "a declaration or presentation attribute is not a value of its property and was dropped");
     if (r == GVEC_ERR_OOM) {
       return r;
@@ -747,34 +747,34 @@ bool gvec_svg_once_first(GVEC_Svg_Style_Context * context, gvec_svg_once kind, c
 
 /* One element's style from its parent's. A limit of the `style` attribute drops the attribute and reports it; the element is styled
  * from its presentation attributes. */
-static GVEC_Result compute_one(GVEC_Svg_Style_Context * context, GVEC_Svg_Instance * instance, const GTEXT_CSS_Computed_Style * parent) {
+static GVEC_Result compute_one(GVEC_Svg_Style_Context * context, GVEC_Svg_Instance * instance, const GMARK_CSS_Computed_Style * parent) {
   const GVEC_Svg_Element * e = instance->element;
   GVEC_Result sheets = gvec_svg_style_sheets(context);
   if (sheets != GVEC_OK) {
     return sheets;
   }
-  GTEXT_CSS_Style_Options options = context->style_options;
+  GMARK_CSS_Style_Options options = context->style_options;
   options.animation = gvec_svg_style_animation(context);
-  GTEXT_CSS_Computed_Style * style = NULL;
-  GTEXT_CSS_Compute_Result result;
+  GMARK_CSS_Computed_Style * style = NULL;
+  GMARK_CSS_Compute_Result result;
   memset(&result, 0, sizeof result);
   /* The user agent's style sheet, as the declarations of the rules that match this element. */
   const char * rules[GVEC_SVG_UA_MAX];
-  GTEXT_CSS_Style_Entry entries[GVEC_SVG_UA_MAX];
+  GMARK_CSS_Style_Entry entries[GVEC_SVG_UA_MAX];
   size_t count = gvec_svg_ua_declarations(instance, rules);
   for (size_t i = 0; i < count; i++) {
     memset(&entries[i], 0, sizeof entries[i]);
-    entries[i].keys.origin = GTEXT_CSS_ORIGIN_USER_AGENT;
+    entries[i].keys.origin = GMARK_CSS_ORIGIN_USER_AGENT;
     entries[i].keys.rule = (uint32_t) i;
     entries[i].text.data = rules[i];
     entries[i].text.length = strlen(rules[i]);
   }
   /* What is wrong with an element's style is the same whichever instance of it is drawn: said once. */
   bool first = gvec_svg_once_first(context, GVEC_ONCE_STYLE, e);
-  GTEXT_CSS_Status status = gtext_css_style_compute(
+  GMARK_CSS_Status status = gmark_css_style_compute(
       context->engine->compute, &instance->handle, parent, count ? entries : NULL, count, &options, &style, &result);
-  if (status == GTEXT_CSS_E_LIMIT_INPUT || status == GTEXT_CSS_E_LIMIT_DECLARATIONS || status == GTEXT_CSS_E_LIMIT_CANDIDATES) {
-    bool bytes = status == GTEXT_CSS_E_LIMIT_INPUT;
+  if (status == GMARK_CSS_E_LIMIT_INPUT || status == GMARK_CSS_E_LIMIT_DECLARATIONS || status == GMARK_CSS_E_LIMIT_CANDIDATES) {
+    bool bytes = status == GMARK_CSS_E_LIMIT_INPUT;
     if (first) {
       gvec_svg_style_diag(context, GVEC_DIAG_WARNING, GVEC_DIAG_LIMIT, bytes ? GVEC_LIMIT_STYLE_BYTES : GVEC_LIMIT_DECLARATIONS, e,
           gvec_svg_element_find_attribute(e, "style"),
@@ -782,12 +782,12 @@ static GVEC_Result compute_one(GVEC_Svg_Style_Context * context, GVEC_Svg_Instan
                 : "a style attribute has more declarations than max_declarations and was dropped");
     }
     /* The element is styled without its style attribute. */
-    options.sources = GTEXT_CSS_STYLE_PRESENTATION_ATTRIBUTES;
+    options.sources = GMARK_CSS_STYLE_PRESENTATION_ATTRIBUTES;
     memset(&result, 0, sizeof result);
-    status = gtext_css_style_compute(
+    status = gmark_css_style_compute(
         context->engine->compute, &instance->handle, parent, count ? entries : NULL, count, &options, &style, &result);
   }
-  if (status == GTEXT_CSS_OK) {
+  if (status == GMARK_CSS_OK) {
     if (first) {
       GVEC_Result r = report_dropped(context, e, style);
       if (r == GVEC_OK && result.substitution_limited > 0) {
@@ -795,17 +795,17 @@ static GVEC_Result compute_one(GVEC_Svg_Style_Context * context, GVEC_Svg_Instan
             "a value expands past max_custom_expansion and is invalid at computed-value time");
       }
       if (r == GVEC_ERR_OOM) {
-        gtext_css_computed_free(style);
+        gmark_css_computed_free(style);
         return r;
       }
     }
   }
   else {
-    if (status == GTEXT_CSS_E_OOM) {
+    if (status == GMARK_CSS_E_OOM) {
       return GVEC_ERR_OOM;
     }
-    if (status == GTEXT_CSS_E_LIMIT_CUSTOM_PROPERTIES || status == GTEXT_CSS_E_LIMIT_CUSTOM_VALUE || status == GTEXT_CSS_E_LIMIT_LIST ||
-        status == GTEXT_CSS_E_LIMIT_DEPTH) {
+    if (status == GMARK_CSS_E_LIMIT_CUSTOM_PROPERTIES || status == GMARK_CSS_E_LIMIT_CUSTOM_VALUE || status == GMARK_CSS_E_LIMIT_LIST ||
+        status == GMARK_CSS_E_LIMIT_DEPTH) {
       if (first) {
         gvec_svg_style_diag(context, GVEC_DIAG_ERROR, GVEC_DIAG_LIMIT, GVEC_LIMIT_CUSTOM_EXPANSION, e, NULL,
             "custom properties or values are larger than the engine's bounds allow; the element has no style");
@@ -814,14 +814,14 @@ static GVEC_Result compute_one(GVEC_Svg_Style_Context * context, GVEC_Svg_Instan
     }
     if (first) {
       gvec_svg_style_diag(context, GVEC_DIAG_ERROR, GVEC_DIAG_STYLE_INVALID, 0, e, NULL,
-          status == GTEXT_CSS_E_UNSUPPORTED ? "the engine cannot compute a property declared here; the element has no style"
+          status == GMARK_CSS_E_UNSUPPORTED ? "the engine cannot compute a property declared here; the element has no style"
                                             : "the style of the element could not be computed");
     }
     return GVEC_ERR_UNSUPPORTED;
   }
   GVEC_Result r = keep_style(context, style);
   if (r != GVEC_OK) {
-    gtext_css_computed_free(style);
+    gmark_css_computed_free(style);
     return r;
   }
   instance->style = style;
@@ -835,14 +835,14 @@ void gvec_svg_instance_release(GVEC_Svg_Style_Context * context, const GVEC_Svg_
   if (!context || !i || !i->style) {
     return;
   }
-  gtext_css_computed_free(i->style);
+  gmark_css_computed_free(i->style);
   context->styles[i->style_slot - 1] = NULL;
   i->style = NULL;
   i->style_slot = 0;
 }
 
 GVEC_Result gvec_svg_instance_style(
-    GVEC_Svg_Style_Context * context, const GVEC_Svg_Instance * instance, const GTEXT_CSS_Computed_Style ** out) {
+    GVEC_Svg_Style_Context * context, const GVEC_Svg_Instance * instance, const GMARK_CSS_Computed_Style ** out) {
   GVEC_Svg_Instance * top = (GVEC_Svg_Instance *) instance;
   context = gvec_svg_owner(context, instance);
   if (top->style) {
@@ -874,7 +874,7 @@ GVEC_Result gvec_svg_instance_style(
   GVEC_Result r = GVEC_OK;
   while (n > 0 && r == GVEC_OK) {
     GVEC_Svg_Instance * i = chain[--n];
-    const GTEXT_CSS_Computed_Style * parent = i->parent ? i->parent->style : NULL;
+    const GMARK_CSS_Computed_Style * parent = i->parent ? i->parent->style : NULL;
     r = compute_one(gvec_svg_owner(context, i), i, parent);
     if (r != GVEC_OK && r != GVEC_ERR_OOM) {
       i->style_failed = true;
