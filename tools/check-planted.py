@@ -1150,7 +1150,7 @@ PLANTS += [
     ('NL4', 'src/codec/svg/lower/lower_text.c', '        i = j; /* and the spaces after it */', '        (void) j; /* and the spaces after it */', 'the spaces after a removed break are kept'),
     # text-combine-upright (design.md H30f)
     ('TC1', 'src/codec/svg/lower/lower_text.c', '    shape->combine_upright = true;', '    shape->combine_upright = false;', 'a composition is not fitted into an em'),
-    ('TC2', 'src/codec/svg/lower/lower_text.c', '        out->y = comb_middle + comb_width / 2 - comb_pen - (double) sg->x_offset * s;', '        out->y = comb_middle - comb_pen - (double) sg->x_offset * s;', 'a composition starts at the middle of the column instead of being centered on it'),
+    ('TC2', 'src/codec/svg/lower/lower_text.c', '        out->y = comb_middle + comb_width / 2 - comb_pen - (double) sg->x_offset * s;', '        out->y = comb_middle + 0 * comb_width - comb_pen - (double) sg->x_offset * s;', 'a composition starts at the middle of the column instead of being centered on it'),
     ('TC3', 'src/codec/svg/lower/lower_text.c', '    *pen_x = comb_start + size0 + cs->letter_spacing;', '    *pen_x = comb_start + comb_width + cs->letter_spacing;', 'a composition takes its width, not an em, of the column'),
     ('TC4', 'src/codec/svg/lower/lower_text.c', '    if (!cut && j - i <= (size_t) st->combine) {', '    if (!cut) {', 'a run of digits longer than the count combines'),
     ('TC5', 'src/codec/svg/lower/lower_text.c', ' || !ONE_BOX(i, j);', ' || !ONE_BOX(i, i);', 'digits across a box boundary combine'),
