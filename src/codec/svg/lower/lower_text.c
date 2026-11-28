@@ -41,10 +41,12 @@
 #include <strings.h>
 
 #include <ghoti.io/font/bitmap.h>
+#include <ghoti.io/unicode/break.h>
 #include <ghoti.io/unicode/case.h>
 #include <ghoti.io/unicode/char.h>
 #include <ghoti.io/unicode/utf.h>
 #include <ghoti.io/font/glyph.h>
+#include <ghoti.io/font/layout.h>
 #include <ghoti.io/font/metrics.h>
 #include <ghoti.io/image/image.h>
 #include <ghoti.io/shape-scene/image.h>
@@ -720,6 +722,109 @@ static void read_language(const GVEC_Svg_Instance * inst, tstyle * st) {
   }
 }
 
+/*
+ * `text-emphasis-style`, `-position` and `-color` (CSS Text Decoration 4, "Additional Controls for Emphasis Marks"), inherited. The cascade gives the
+ * style with its shape resolved (`filled` alone is `filled circle` in horizontal text and `filled sesame` in vertical, as the module says), or a quoted
+ * string, of which the first grapheme cluster is kept. `currentcolor` is the waist's foreground, as `color`'s is.
+ */
+static GVEC_Result read_emphasis(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, tstyle * st) {
+  GVEC_Svg_Style_Value v;
+  bool ok;
+  st->emphasis = 0;
+  st->emphasis_open = false;
+  st->emphasis_length = 0;
+  st->emphasis_under = false;
+  st->emphasis_left = false;
+  memset(&st->emphasis_color, 0, sizeof st->emphasis_color);
+  st->emphasis_color.kind = GVEC_SVG_COLOR_FOREGROUND;
+  st->emphasis_color.color.rgba[3] = 1;
+  GVEC_Result r = read_style(ctx, inst, GVEC_SVG_PROP_TEXT_EMPHASIS_STYLE, &v, &ok);
+  if (r != GVEC_OK) {
+    return r;
+  }
+  if (!ok || v.kind != GVEC_SVG_STYLE_KEYWORD || !v.keyword || strcmp(v.keyword, "none") == 0) {
+    return GVEC_OK;
+  }
+  const char * k = v.keyword;
+  if (k[0] == '"' || k[0] == '\'') {
+    /* A string, as CSS serializes it: quoted, a quote or a backslash escaped by a backslash. */
+    const char quote = k[0];
+    const size_t n = strlen(k);
+    uint32_t cps[sizeof st->emphasis_text / sizeof st->emphasis_text[0]];
+    size_t count = 0;
+    for (size_t i = 1; i < n && k[i] != quote && count < sizeof cps / sizeof cps[0];) {
+      if (k[i] == '\\' && i + 1 < n) {
+        i++;
+      }
+      uint32_t cp = 0;
+      size_t used = guni_utf8_decode(k + i, n - i, &cp, NULL);
+      if (used == 0) {
+        break;
+      }
+      cps[count++] = cp;
+      i += used;
+    }
+    if (count == 0) {
+      return GVEC_OK;
+    }
+    /* The first grapheme cluster (UAX #29). */
+    GUNI_BreakIter it;
+    guni_break_iter_init_codepoints(&it, NULL, cps, count);
+    size_t at = 0;
+    while (guni_break_iter_next(&it, &at) && at == 0) {
+    }
+    count = at > 0 && at < count ? at : count;
+    memcpy(st->emphasis_text, cps, count * sizeof cps[0]);
+    st->emphasis_length = count;
+    st->emphasis = EMPH_STRING;
+  }
+  else {
+    static const struct {
+      const char * word;
+      int shape;
+    } shapes[] = {{"dot", EMPH_DOT}, {"circle", EMPH_CIRCLE}, {"double-circle", EMPH_DOUBLE_CIRCLE}, {"triangle", EMPH_TRIANGLE}, {"sesame", EMPH_SESAME}};
+    const char * p = k;
+    while (*p) {
+      while (*p == ' ') {
+        p++;
+      }
+      const char * end = p;
+      while (*end && *end != ' ') {
+        end++;
+      }
+      const size_t n = (size_t) (end - p);
+      if (n == 4 && strncmp(p, "open", 4) == 0) {
+        st->emphasis_open = true;
+      }
+      for (size_t i = 0; i < sizeof shapes / sizeof shapes[0]; i++) {
+        if (strlen(shapes[i].word) == n && strncmp(shapes[i].word, p, n) == 0) {
+          st->emphasis = shapes[i].shape;
+        }
+      }
+      p = end;
+    }
+    if (!st->emphasis) {
+      st->emphasis = EMPH_CIRCLE; /* `filled` or `open` alone, where the cascade left the shape to the writing mode */
+    }
+  }
+  r = read_style(ctx, inst, GVEC_SVG_PROP_TEXT_EMPHASIS_POSITION, &v, &ok);
+  if (r != GVEC_OK) {
+    return r;
+  }
+  if (ok && v.kind == GVEC_SVG_STYLE_KEYWORD && v.keyword) {
+    st->emphasis_under = strstr(v.keyword, "under") != NULL;
+    st->emphasis_left = strstr(v.keyword, "left") != NULL;
+  }
+  r = read_style(ctx, inst, GVEC_SVG_PROP_TEXT_EMPHASIS_COLOR, &v, &ok);
+  if (r != GVEC_OK) {
+    return r;
+  }
+  if (ok && v.kind == GVEC_SVG_STYLE_COLOR) {
+    st->emphasis_color = v.color;
+  }
+  return GVEC_OK;
+}
+
 static GVEC_Result span_style(tctx * t, const GVEC_Svg_Instance * inst, const tstyle * parent, uint32_t * index) {
   gvec_lw_ctx * ctx = t->lw;
   const GVEC_Svg_Element * e = gvec_svg_instance_element(inst);
@@ -792,6 +897,10 @@ static GVEC_Result span_style(tctx * t, const GVEC_Svg_Instance * inst, const ts
   }
   if (ok && gvec_lw_keyword_is(&v, "none")) {
     st->forbid_synthesis |= GFNT_SYNTHESIS_NO_POSITION;
+  }
+  r = read_emphasis(ctx, inst, st);
+  if (r != GVEC_OK) {
+    return r;
   }
   r = read_style(ctx, inst, GVEC_SVG_PROP_TEXT_ORIENTATION, &v, &ok);
   if (r != GVEC_OK || !ok) {
@@ -2506,11 +2615,280 @@ static GSHGEOM_Result map_path(const GSHGEOM_Path * in, const GSHGEOM_Map * map,
 
 /* The union of the cells of the glyphs a..b (a hidden glyph has none).  A glyph's cell holds the spacing after it; the box stops where the
  * glyph does, so a letter-spacing never adds space after the last one. */
+/* A contour of `n` points on an ellipse about (cx, cy), radii rx and ry, turned by `turn` radians; clockwise in the element's space (y down) unless
+ * `hole`, which winds the other way. */
+static void mark_ellipse(double * out, size_t n, double cx, double cy, double rx, double ry, double turn, bool hole) {
+  const double ct = gmath_cos(turn), st = gmath_sin(turn);
+  for (size_t i = 0; i < n; i++) {
+    const double a = 6.283185307179586 * (double) (hole ? n - i : i) / (double) n;
+    const double ex = rx * gmath_cos(a), ey = ry * gmath_sin(a);
+    out[2 * i] = cx + ex * ct - ey * st;
+    out[2 * i + 1] = cy + ex * st + ey * ct;
+  }
+}
+
+/*
+ * A mark no face of the span has, drawn as the shape `text-emphasis-style` names (the module: "the marks may instead be synthesized by the UA"), in
+ * the em box of the mark's size `m` whose origin is the mark glyph's (x, y): `m` wide, 0.8 m above the baseline and 0.2 m below, the shape centered
+ * in it. A dot is a disc of radius 0.15 m and a circle one of 0.3 m; a double circle is a ring of 0.3 m about a disc of 0.15 m (open: about a ring);
+ * a triangle points up, its corners 0.3 m from the center; a sesame is an ellipse 0.1 m by 0.2 m leaned a sixth of a turn. An open shape is its
+ * outline 0.06 m thick (a triangle's and a sesame's, the shape less the shape at 0.6 of its size). A string no face has draws nothing here.
+ */
+static GVEC_Result synthetic_mark(gvec_lw_ctx * ctx, const GVEC_Svg_Element * e, const tglyph * mk, const GSHSCENE_Resource ** out) {
+  *out = NULL;
+  enum { N = 48 };
+  double pts[4 * N * 2];
+  size_t counts[4];
+  size_t contours = 0, used = 0;
+  const double m = mk->size, cx = mk->x + m / 2, cy = mk->y - 0.3 * m;
+  const double thick = 0.06 * m;
+#define RING(r, hole_too) do { mark_ellipse(pts + 2 * used, N, cx, cy, (r), (r), 0, false); counts[contours++] = N; used += N; \
+    if (hole_too) { mark_ellipse(pts + 2 * used, N, cx, cy, (r) - thick, (r) - thick, 0, true); counts[contours++] = N; used += N; } } while (0)
+  switch (mk->mark_shape) {
+  case EMPH_DOT:
+    RING(0.15 * m, mk->mark_open);
+    break;
+  case EMPH_CIRCLE:
+    RING(0.3 * m, mk->mark_open);
+    break;
+  case EMPH_DOUBLE_CIRCLE:
+    RING(0.3 * m, true);
+    RING(0.15 * m, mk->mark_open);
+    break;
+  case EMPH_TRIANGLE:
+    for (int pass = 0; pass < (mk->mark_open ? 2 : 1); pass++) {
+      const double rr = pass == 0 ? 0.3 * m : 0.18 * m;
+      for (int k = 0; k < 3; k++) {
+        const int kk = pass == 0 ? k : 2 - k;
+        const double a = -1.5707963267948966 + 2.0943951023931957 * (double) kk;
+        pts[2 * (used + (size_t) k)] = cx + rr * gmath_cos(a);
+        pts[2 * (used + (size_t) k) + 1] = cy + rr * gmath_sin(a);
+      }
+      counts[contours++] = 3;
+      used += 3;
+    }
+    break;
+  case EMPH_SESAME:
+    mark_ellipse(pts, N, cx, cy, 0.1 * m, 0.2 * m, -0.5235987755982988, false);
+    counts[contours++] = N;
+    used += N;
+    if (mk->mark_open) {
+      mark_ellipse(pts + 2 * used, N, cx, cy, 0.06 * m, 0.12 * m, -0.5235987755982988, true);
+      counts[contours++] = N;
+      used += N;
+    }
+    break;
+  default:
+    return GVEC_OK;
+  }
+#undef RING
+  gvec_lw_geometry kind;
+  GVEC_Result r = gvec_lw_contours_path(ctx, pts, counts, contours, &kind, out);
+  if (r == GVEC_OK && kind == GVEC_LW_GEOMETRY_LIMIT) {
+    return gvec_lw_refuse(ctx, e, GVEC_LOWER_LIMIT, "an emphasis mark is past the range the waist can carry");
+  }
+  if (r == GVEC_OK && kind != GVEC_LW_GEOMETRY_PATH) {
+    *out = NULL;
+  }
+  return r;
+}
+
+/* The code point of a shape of `text-emphasis-style` (CSS Text Decoration 4 names each): filled, then open. */
+static uint32_t emphasis_code_point(int shape, bool open) {
+  static const uint32_t cps[][2] = {{0, 0}, {0x2022, 0x25E6}, {0x25CF, 0x25CB}, {0x25C9, 0x25CE}, {0x25B2, 0x25B3}, {0xFE45, 0xFE46}};
+  return shape >= EMPH_DOT && shape <= EMPH_SESAME ? cps[shape][open ? 1 : 0] : 0;
+}
+
+/*
+ * Emphasis marks (CSS Text Decoration 4, "Additional Controls for Emphasis Marks"), added to `glyphs` after the text's own glyphs, once its layout
+ * is done and before vertical text is put back: one for each typographic character unit (grapheme cluster) of a span with a `text-emphasis-style`
+ * that gfnt_emphasis_marks_unit() says takes one ("not drawn for" separators, most punctuation, controls). The mark is the style's character (or the
+ * string's first cluster) in the span's fonts at half its size with the `ruby` feature ("drawn using the element's font settings with the addition of
+ * the ruby feature and the size scaled down 50%"), centered on the unit's advance, outside the text's over (or under) edge, "as if each character was
+ * assigned the mark as its ruby annotation text". In a vertical typographic mode the marks stay upright ("they do not rotate to match the writing
+ * mode"), to the right of the column or, for `left`, to its left. A mark no face has is drawn here as the shape it names (the module lets the UA
+ * synthesize them). A cluster of several units (a ligature) shares its advance between them. A mark goes with its unit's turn, path and stretch.
+ */
+static GVEC_Result emphasis_marks(gvec_lw_ctx * ctx, tctx * t, const GVEC_Svg_Element * e, tglyph * glyphs, size_t * glyph_count, size_t capacity) {
+  const size_t base_count = *glyph_count;
+  if (t->count == 0) {
+    return GVEC_OK;
+  }
+  /* The characters that begin a grapheme cluster. */
+  bool * unit_start = gvec_arena_array(&ctx->arena, t->count + 1, sizeof *unit_start, sizeof(void *));
+  uint32_t * cps = gvec_arena_array(&ctx->arena, t->count, sizeof *cps, sizeof *cps);
+  if (!unit_start || !cps) {
+    return GVEC_ERR_OOM;
+  }
+  for (size_t i = 0; i < t->count; i++) {
+    cps[i] = t->chars[i].cp;
+  }
+  GUNI_BreakIter it;
+  guni_break_iter_init_codepoints(&it, NULL, cps, t->count);
+  size_t at = 0;
+  while (guni_break_iter_next(&it, &at)) {
+    unit_start[at] = true;
+  }
+  for (size_t g = 0; g < base_count; g++) {
+    const tglyph * gl = &glyphs[g];
+    const tstyle * st = &t->styles[gl->style];
+    if (!st->emphasis || gl->hidden || (g > 0 && glyphs[g - 1].ch == gl->ch)) {
+      continue;
+    }
+    /* The glyphs of this cluster, and the characters it is of: from its character to the next character any glyph begins at. */
+    size_t h = g + 1;
+    while (h < base_count && glyphs[h].ch == gl->ch) {
+      h++;
+    }
+    size_t ch_end = t->count;
+    for (size_t k = 0; k < base_count; k++) {
+      if (glyphs[k].ch > gl->ch && glyphs[k].ch < ch_end && !glyphs[k].mark) {
+        ch_end = glyphs[k].ch;
+      }
+    }
+    double x0 = gl->cell_x0, x1 = gl->cell_x1, y0 = gl->cell_y0, y1 = gl->cell_y1;
+    for (size_t k = g + 1; k < h; k++) {
+      x0 = glyphs[k].cell_x0 < x0 ? glyphs[k].cell_x0 : x0;
+      x1 = glyphs[k].cell_x1 > x1 ? glyphs[k].cell_x1 : x1;
+      y0 = glyphs[k].cell_y0 < y0 ? glyphs[k].cell_y0 : y0;
+      y1 = glyphs[k].cell_y1 > y1 ? glyphs[k].cell_y1 : y1;
+    }
+    x1 -= gl->trail; /* the spacing after the cluster is not the character's */
+    size_t units = 0;
+    for (size_t c = gl->ch; c < ch_end; c++) {
+      units += unit_start[c] || c == gl->ch;
+    }
+    const bool upright_marks = t->vertical && st->orientation != 2; /* a vertical typographic mode */
+    const double m = st->size / 2;
+    if (!(m > 0)) {
+      continue;
+    }
+    size_t index = 0;
+    for (size_t c = gl->ch; c < ch_end; index++) {
+      size_t c_end = c + 1;
+      while (c_end < ch_end && !unit_start[c_end]) {
+        c_end++;
+      }
+      const size_t u = st->rtl ? units - 1 - index : index;
+      const bool marked = gfnt_emphasis_marks_unit(cps + c, c_end - c);
+      c = c_end;
+      if (!marked) {
+        continue;
+      }
+      const double cx = x0 + (x1 - x0) * ((double) u + 0.5) / (double) units;
+      /* The mark's text, its face and its glyphs. */
+      uint32_t text[8];
+      size_t length = 0;
+      if (st->emphasis == EMPH_STRING) {
+        memcpy(text, st->emphasis_text, st->emphasis_length * sizeof text[0]);
+        length = st->emphasis_length;
+      }
+      else {
+        text[0] = emphasis_code_point(st->emphasis, st->emphasis_open);
+        length = 1;
+      }
+      const GFNT_Face * face = NULL;
+      bool found = false;
+      GVEC_Result r = gvec_lw_font_face(ctx, st->families, st->family_count, st->weight, st->italic, st->width, text[0], st->language, &face, &found, NULL);
+      if (r != GVEC_OK) {
+        return r;
+      }
+      GFNT_ShapedRun run;
+      memset(&run, 0, sizeof run);
+      uint16_t upem = 0;
+      bool shaped = false;
+      if (face && (found || st->emphasis == EMPH_STRING) && gfnt_face_units_per_em(face, &upem, NULL) == GFNT_OK && upem) {
+        GFNT_ShapeFeature ruby = {GFNT_TAG('r', 'u', 'b', 'y'), 1, 0, GFNT_SHAPE_END};
+        GFNT_ShapeOptions options;
+        memset(&options, 0, sizeof options);
+        options.language = st->language;
+        options.features = &ruby;
+        options.feature_count = 1;
+        GFNT_Result fr = gfnt_face_shape(face, text, length, &options, NULL, &run, NULL);
+        if (fr == GFNT_ERR_OOM) {
+          return GVEC_ERR_OOM;
+        }
+        shaped = fr == GFNT_OK && run.count > 0 && (found || st->emphasis == EMPH_STRING);
+      }
+      double advance = m, ascent = 0.8 * m, descent = 0.2 * m;
+      if (shaped) {
+        const double s = m / (double) upem;
+        advance = 0;
+        for (size_t k = 0; k < run.count; k++) {
+          advance += (double) run.glyphs[k].x_advance * s;
+        }
+        GFNT_LineMetrics line;
+        if (gfnt_face_line_metrics(face, GFNT_LINE_METRICS_FONT, NULL, &line, NULL) == GFNT_OK) {
+          ascent = (double) line.ascent * s;
+          descent = -(double) line.descent * s;
+        }
+      }
+      /* Where the mark's origin goes, in the frame the text is laid out in. */
+      double ox, oy;
+      if (upright_marks) {
+        /* Put back, the frame's (x, y) is (-y, x) in the element: the mark's box runs from the column's right edge (-y0) outward, or ends at its left
+         * edge (-y1), and its em box is centered on the unit along the column. */
+        oy = st->emphasis_left ? y1 + advance : y0;
+        ox = cx + (ascent - descent) / 2;
+      }
+      else {
+        ox = cx - advance / 2;
+        oy = st->emphasis_under ? y1 + ascent : y0 - descent;
+      }
+      if (gl->on_path) {
+        /* On a path the glyph's origin is where the path put it, and its turn is about that: the mark is placed from it. */
+        ox = gl->x + (ox - gl->cell_x0);
+        oy = gl->y + (oy - gl->base);
+      }
+      const size_t needed = shaped ? run.count : 1;
+      if (*glyph_count + needed > capacity) {
+        gfnt_shaped_run_free(&run);
+        return gvec_lw_refuse(ctx, e, GVEC_LOWER_LIMIT, "the text has more glyphs than the lowering keeps");
+      }
+      double pen = 0;
+      for (size_t k = 0; k < needed; k++) {
+        tglyph * mk = &glyphs[(*glyph_count)++];
+        *mk = *gl;
+        mk->mark = shaped ? 1 : 2;
+        mk->mark_shape = st->emphasis;
+        mk->mark_open = st->emphasis_open;
+        mk->mark_color = st->emphasis_color;
+        mk->face = shaped ? face : NULL;
+        mk->coords = NULL;
+        mk->coord_count = 0;
+        mk->id = shaped ? run.glyphs[k].glyph : 0;
+        mk->size = m;
+        const double s = shaped ? m / (double) upem : 0;
+        const double dx = shaped ? (double) run.glyphs[k].x_offset * s : 0, dy = shaped ? (double) run.glyphs[k].y_offset * s : 0;
+        if (upright_marks) {
+          /* along the mark's own line, which is across the column: frame -y */
+          mk->x = ox - dy;
+          mk->y = oy - pen - dx;
+          mk->sideways = false;
+          mk->rotate = gl->rotate - (gl->sideways ? 90.0 : 0.0);
+        }
+        else {
+          mk->x = ox + pen + dx;
+          mk->y = oy - dy;
+        }
+        pen += shaped ? (double) run.glyphs[k].x_advance * s : advance;
+        mk->advance = advance;
+        mk->trail = 0;
+        mk->cell_x0 = mk->cell_x1 = cx;
+        mk->cell_y0 = mk->cell_y1 = upright_marks ? oy : oy;
+        mk->placed = false;
+      }
+      gfnt_shaped_run_free(&run);
+    }
+  }
+  return GVEC_OK;
+}
+
 static void cells_box(const tglyph * glyphs, size_t a, size_t b, bool vertical, GSHGEOM_Bounds * box) {
   box->empty = 1;
   for (size_t g = a; g < b; g++) {
-    if (glyphs[g].hidden) {
-      continue;
+    if (glyphs[g].hidden || glyphs[g].mark) {
+      continue; /* an emphasis mark is not in the text's box, as a decoration is not */
     }
     if (glyphs[g].placed) {
       const double * pb = glyphs[g].placed_box;
@@ -2722,7 +3100,7 @@ static GVEC_Result text_layout(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst
     t.tpaths[k].measured = held[k];
   }
   tglyph * glyphs = gvec_arena_array(&ctx->arena, t.count * 4 + 4, sizeof *glyphs, sizeof(double));
-  size_t glyph_capacity = t.count * 4 + 4;
+  size_t glyph_capacity = t.count * 4 + 4 + t.count * (sizeof t.styles[0].emphasis_text / sizeof t.styles[0].emphasis_text[0]); /* and the emphasis marks */
   if (!glyphs) {
     return GVEC_ERR_OOM;
   }
@@ -3187,6 +3565,10 @@ static GVEC_Result text_layout(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst
   if (r != GVEC_OK) {
     return r;
   }
+  r = emphasis_marks(ctx, &t, e, glyphs, &glyph_count, glyph_capacity);
+  if (r != GVEC_OK) {
+    return r;
+  }
   if (t.vertical) {
     for (size_t g = 0; g < glyph_count; g++) {
       tglyph * gl = &glyphs[g];
@@ -3301,8 +3683,8 @@ static GVEC_Result text_layout(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst
         g = h;
         continue;
       }
-      const double slant = is_colour || t.vertical ? 0 : synthetic_slant(glyphs[g].face, &t.styles[glyphs[g].style]);
-      while (!is_colour && h < glyph_count && !(glyphs[g].on_path && glyphs[g].group) && (slant == 0 || glyphs[h].y == glyphs[g].y) && glyphs[h].style == glyphs[g].style && glyphs[h].face == glyphs[g].face && same_coords(&glyphs[h], &glyphs[g]) && glyphs[h].group == glyphs[g].group &&
+      const double slant = is_colour || t.vertical || glyphs[g].mark ? 0 : synthetic_slant(glyphs[g].face, &t.styles[glyphs[g].style]);
+      while (!is_colour && h < glyph_count && !glyphs[g].mark && !glyphs[h].mark && !(glyphs[g].on_path && glyphs[g].group) && (slant == 0 || glyphs[h].y == glyphs[g].y) && glyphs[h].style == glyphs[g].style && glyphs[h].face == glyphs[g].face && same_coords(&glyphs[h], &glyphs[g]) && glyphs[h].group == glyphs[g].group &&
           glyphs[h].size == glyphs[g].size && glyphs[h].hidden == glyphs[g].hidden && glyphs[h].rotate == glyphs[g].rotate && (glyphs[g].rotate == 0 || glyphs[h].pivot == glyphs[g].pivot)) {
         h++;
       }
@@ -3325,6 +3707,19 @@ static GVEC_Result text_layout(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst
         g = h;
         continue;
       }
+      const GSHSCENE_Resource * resource = NULL;
+      if (glyphs[g].mark == 2) {
+        /* A mark no face has: the shape it names, drawn here. */
+        r = synthetic_mark(ctx, e, &glyphs[g], &resource);
+        if (r != GVEC_OK) {
+          break;
+        }
+        if (!resource) {
+          g = h;
+          continue;
+        }
+      }
+      else {
       GSHSCENE_Glyph * list = gvec_arena_array(&ctx->arena, h - g, sizeof *list, sizeof(double));
       if (!list) {
         return GVEC_ERR_OOM;
@@ -3349,7 +3744,6 @@ static GVEC_Result text_layout(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst
       run.hint_mode = GSHSCENE_HINT_NONE;
       run.glyph_count = h - g;
       run.glyphs = list;
-      const GSHSCENE_Resource * resource = NULL;
       GSHSCENE_Result gr = gshscene_store_intern_glyph_run(ctx->store, &run, &resource);
       gshscene_resource_release(face_resource);
       if (gr != GSHSCENE_OK) {
@@ -3360,11 +3754,16 @@ static GVEC_Result text_layout(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst
       if (r != GVEC_OK) {
         break;
       }
+      }
       gvec_lw_text_piece * piece = &out->pieces[out->count];
       piece->run = resource;
       piece->inst = st->inst;
       piece->decoration = false;
-      piece->embolden = t.vertical ? 0 : synthetic_embolden(glyphs[g].face, st, glyphs[g].size);
+      /* An emphasis mark is painted with `text-emphasis-color` alone; a character's glyphs with the span's fill and stroke. */
+      piece->has_color = glyphs[g].mark != 0;
+      piece->color = glyphs[g].mark_color;
+      piece->image = NULL;
+      piece->embolden = t.vertical || glyphs[g].mark ? 0 : synthetic_embolden(glyphs[g].face, st, glyphs[g].size);
       cells_box(glyphs, g, h, t.vertical, &piece->box);
       /* The glyph's own turn (the rotate list, a sideways glyph's quarter, the path's), and the stretch of its text's length, which comes
        * after: the stretch is along the line, and a glyph on a path has its own line. */

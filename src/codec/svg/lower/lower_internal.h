@@ -440,7 +440,7 @@ GVEC_INTERNAL_API GVEC_Result gvec_fonts_scene_face(
 typedef struct gvec_lw_text_piece {
   const GSHSCENE_Resource * run;      ///< A glyph run (held by the context): the glyphs of one span in one face.
   const GVEC_Svg_Instance * inst;     ///< The span it is of: its fill is the run's paint.
-  bool has_color;                     ///< A decoration with a `text-decoration-color` of its own: `color` is its paint, and it is not stroked.
+  bool has_color;                     ///< A decoration with a `text-decoration-color` of its own, or an emphasis mark: `color` is its paint, and it is not stroked.
   GVEC_Svg_Color color;
   bool decoration;                    ///< A line of a text decoration (a rectangle's path, not a glyph run): `inst` is the element that declared it.
   const GSHSCENE_Resource * image;    ///< A glyph of colour pixels (a `CBDT` strike), not an outline: the image (held by the context), drawn as an image paint under `image_map`; `run` is NULL.
@@ -647,6 +647,11 @@ GVEC_INTERNAL_API GVEC_Result gvec_lw_segments_path(gvec_lw_ctx * ctx, const GVE
 /** The closed polygon of `count` numbers (x, y pairs), interned in the store. */
 GVEC_INTERNAL_API GVEC_Result gvec_lw_points_path(gvec_lw_ctx * ctx, const double * numbers, size_t count, gvec_lw_geometry * out_kind,
     const GSHSCENE_Resource ** out_resource);
+
+/** The closed polygons of `numbers` (x, y pairs), `counts[c]` points in polygon `c`, as one path interned in the store: a polygon wound the other way
+ * is a hole under the nonzero rule. */
+GVEC_INTERNAL_API GVEC_Result gvec_lw_contours_path(gvec_lw_ctx * ctx, const double * numbers, const size_t * counts, size_t contour_count,
+    gvec_lw_geometry * out_kind, const GSHSCENE_Resource ** out_resource);
 
 /** What `clip-path` written as a basic shape comes to. */
 typedef enum gvec_lw_shape_kind {

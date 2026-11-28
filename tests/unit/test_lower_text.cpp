@@ -672,6 +672,77 @@ TEST(LowerText, InVerticalTextTheUnderlineGoesLeftOrRightAndAnOverlineGivesWayTo
   EXPECT_NEAR(sideways_right.min.x, sideways_auto.min.x, 1e-9) << "sideways is a horizontal typographic mode";
 }
 
+TEST(LowerText, AnEmphasisMarkSitsOverEachCharacterAtHalfTheSizeAndNotOverPunctuation) {
+  // CSS Text Decoration 4. The test font has none of the mark characters, so each mark is the shape drawn here: a circle of 0.3 of the mark's em
+  // (half the font size, 50), centered in the em box above the text's over edge (ascent 80: y 20). Over A (0 to 60): centered at (30, 20 - 10 - 15).
+  Fonts f;
+  auto marks = [&](const std::string & attributes, const std::string & body, Lowered & l) {
+    EXPECT_TRUE(LowerText(f, "x=\"0\" y=\"100\" " + attributes, body, l)) << attributes;
+    EXPECT_EQ(l.Refusals(), (size_t) 0) << attributes;
+  };
+  Lowered over, under, skip, red, plain;
+  marks("style=\"text-emphasis: filled circle\"", "AB", over);
+  ASSERT_EQ(over.Items(), (size_t) 3);  // the run, then a mark for A and one for B
+  GSHGEOM_Bounds a, b;
+  ASSERT_EQ(gshgeom_path_bounds(gshscene_resource_path(over.Item(1).resource), &a), GSHGEOM_OK);
+  ASSERT_EQ(gshgeom_path_bounds(gshscene_resource_path(over.Item(2).resource), &b), GSHGEOM_OK);
+  EXPECT_NEAR((a.min.x + a.max.x) / 2, 30.0, 1e-9);
+  EXPECT_NEAR((a.min.y + a.max.y) / 2, -5.0, 1e-9);
+  EXPECT_NEAR(a.max.x - a.min.x, 30.0, 0.1);
+  EXPECT_NEAR((b.min.x + b.max.x) / 2, 90.0, 1e-9);
+  EXPECT_LT(a.max.y, 20.0) << "outside the over edge";
+  marks("style=\"text-emphasis: filled circle; text-emphasis-position: under\"", "AB", under);
+  ASSERT_EQ(under.Items(), (size_t) 3);
+  ASSERT_EQ(gshgeom_path_bounds(gshscene_resource_path(under.Item(1).resource), &a), GSHGEOM_OK);
+  EXPECT_NEAR((a.min.y + a.max.y) / 2, 145.0, 1e-9);  // under edge 120, then the em box's ascent 40, and up 15 to its middle
+  EXPECT_GT(a.min.y, 120.0);
+  marks("style=\"text-emphasis: filled circle\"", "A, B", skip);
+  EXPECT_EQ(skip.Items(), (size_t) 3) << "no mark for the comma or the space";
+  // The paint: text-emphasis-color, not the fill.
+  marks("fill=\"#00ff00\" style=\"text-emphasis: filled circle #ff0000\"", "A", red);
+  ASSERT_EQ(red.Items(), (size_t) 2);
+  EXPECT_EQ(red.Item(0).paint.rgba[1], 1.0);
+  EXPECT_EQ(red.Item(1).paint.rgba[0], 1.0);
+  EXPECT_EQ(red.Item(1).paint.rgba[1], 0.0);
+  marks("", "AB", plain);
+  EXPECT_EQ(plain.Items(), (size_t) 1);
+}
+
+TEST(LowerText, AnEmphasisStringIsDrawnInTheSpansFontAndAMarkTurnsWithItsCharacter) {
+  Fonts f;
+  Lowered str, turned;
+  GSHSCENE_Glyph_Run run, mark;
+  ASSERT_TRUE(LowerText(f, "x=\"0\" y=\"100\" style=\"text-emphasis-style: 'x'\"", "A", str));
+  ASSERT_EQ(str.Items(), (size_t) 2);
+  ASSERT_TRUE(ReadRun(str, 0, run));
+  ASSERT_TRUE(ReadRun(str, 1, mark));
+  EXPECT_DOUBLE_EQ(mark.size, 50.0);
+  EXPECT_DOUBLE_EQ(mark.glyphs[0].x, 15.0);  // its advance (30) centered on A's (60)
+  EXPECT_DOUBLE_EQ(mark.glyphs[0].y, 10.0);  // the over edge (20) less the mark's descent (10)
+  ASSERT_TRUE(LowerText(f, "x=\"0\" y=\"100\" rotate=\"90\" style=\"text-emphasis: filled circle\"", "A", turned));
+  ASSERT_EQ(turned.Items(), (size_t) 2);
+  EXPECT_DOUBLE_EQ(turned.Item(1).map.m[1][0], 1.0) << "the mark is turned with A, about A's origin";
+}
+
+TEST(LowerText, InVerticalTextEmphasisMarksStandUprightBesideTheColumn) {
+  // right (the initial value) puts them to the right of the column, `left` to its left. The text is set on its central baseline at x 200.
+  Fonts f;
+  Lowered right, left;
+  GSHGEOM_Bounds r, l;
+  ASSERT_TRUE(LowerText(f, "x=\"200\" y=\"10\" style=\"writing-mode: vertical-rl; text-emphasis: filled triangle\"", "AB", right));
+  ASSERT_EQ(right.Refusals(), (size_t) 0);
+  ASSERT_EQ(right.Items(), (size_t) 4);  // each glyph on its side is a piece of its own, then the two marks
+  ASSERT_EQ(gshgeom_path_bounds(gshscene_resource_path(right.Item(2).resource), &r), GSHGEOM_OK);
+  ASSERT_TRUE(LowerText(f, "x=\"200\" y=\"10\" style=\"writing-mode: vertical-rl; text-emphasis: filled triangle; text-emphasis-position: over left\"", "AB", left));
+  ASSERT_EQ(left.Items(), (size_t) 4);
+  ASSERT_EQ(gshgeom_path_bounds(gshscene_resource_path(left.Item(2).resource), &l), GSHGEOM_OK);
+  EXPECT_GT(r.min.x, 230.0) << "right of the column's right edge (the em is 100 wide about x 200, Latin on its side)";
+  EXPECT_LT(l.max.x, 170.0);
+  EXPECT_NEAR((r.min.y + r.max.y) / 2, (l.min.y + l.max.y) / 2, 1e-9);
+  // Upright: the triangle points up the page (its apex is its least y).
+  EXPECT_NEAR(r.max.x - r.min.x, 0.3 * 50 * 2 * 0.8660254037844386, 0.2);
+}
+
 TEST(LowerText, ADecorationOnVerticalTextIsASetOfRectsTurnedWithTheLine) {
   Fonts f;
   Lowered tb;

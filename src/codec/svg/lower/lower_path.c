@@ -226,6 +226,48 @@ GVEC_Result gvec_lw_points_path(gvec_lw_ctx * ctx, const double * numbers, size_
   return polygon_points(ctx, numbers, count, true, false, out_kind, out_resource);
 }
 
+GVEC_Result gvec_lw_contours_path(gvec_lw_ctx * ctx, const double * numbers, const size_t * counts, size_t contour_count, gvec_lw_geometry * out_kind,
+    const GSHSCENE_Resource ** out_resource) {
+  *out_kind = GVEC_LW_GEOMETRY_EMPTY;
+  *out_resource = NULL;
+  size_t total = 0;
+  for (size_t c = 0; c < contour_count; c++) {
+    total += counts[c];
+  }
+  for (size_t i = 0; i < 2 * total; i++) {
+    if (!finite(numbers[i])) {
+      *out_kind = GVEC_LW_GEOMETRY_LIMIT;
+      return GVEC_OK;
+    }
+  }
+  GSHGEOM_Path * path = NULL;
+  GVEC_Result r = translate(gshgeom_path_create(NULL, NULL, 2, &path), out_kind);
+  if (r != GVEC_OK || *out_kind == GVEC_LW_GEOMETRY_LIMIT) {
+    return r;
+  }
+  GSHGEOM_Result g = GSHGEOM_OK;
+  const double * at = numbers;
+  for (size_t c = 0; c < contour_count && g == GSHGEOM_OK; c++) {
+    if (counts[c] < 3) {
+      at += 2 * counts[c];
+      continue;
+    }
+    g = gshgeom_path_move_to(path, point(at[0], at[1]));
+    for (size_t i = 1; i < counts[c] && g == GSHGEOM_OK; i++) {
+      g = gshgeom_path_line_to(path, point(at[2 * i], at[2 * i + 1]));
+    }
+    if (g == GSHGEOM_OK) {
+      g = gshgeom_path_close(path);
+    }
+    at += 2 * counts[c];
+  }
+  if (g != GSHGEOM_OK) {
+    gshgeom_path_destroy(path);
+    return g == GSHGEOM_ERR_INVALID ? GVEC_ERR_INTERNAL : translate(g, out_kind);
+  }
+  return finish(ctx, path, out_kind, out_resource);
+}
+
 GVEC_Result gvec_lw_line_path(gvec_lw_ctx * ctx, double x1, double y1, double x2, double y2, gvec_lw_geometry * out_kind,
     const GSHSCENE_Resource ** out_resource) {
   *out_kind = GVEC_LW_GEOMETRY_EMPTY;

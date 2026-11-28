@@ -1134,6 +1134,15 @@ PLANTS += [
     ('FV4', 'src/codec/svg/lower/lower_text.c', '        out->size *= (double) fr->run.small_caps_scale / 16384.0;', '        out->size *= 1.0;', 'a synthetic small capital is drawn at the full size'),
     ('FV5', 'src/codec/svg/lower/lower_text.c', '  shape.font_size_px = size0 > 0 && size0 < 1e7 ? (GFNT_F26Dot6) (size0 * 64.0 + 0.5) : 0;', '  shape.font_size_px = 0;', 'small text is reduced as much as large'),
     ('FV6', 'src/codec/svg/lower/lower_text.c', '    st->forbid_synthesis |= GFNT_SYNTHESIS_NO_POSITION;', '    st->forbid_synthesis |= 0;', 'font-synthesis-position: none forbids nothing'),
+    # emphasis marks (design.md H30e)
+    ('EM1', 'src/codec/svg/lower/lower_text.c', '        oy = st->emphasis_under ? y1 + ascent : y0 - descent;', '        oy = y0 - descent;', 'text-emphasis-position: under draws the marks over'),
+    ('EM2', 'src/codec/svg/lower/lower_text.c', '      const bool marked = gfnt_emphasis_marks_unit(cps + c, c_end - c);', '      const bool marked = c_end > c;', 'punctuation and spaces take marks'),
+    ('EM3', 'src/codec/svg/lower/lower_text.c', '      piece->has_color = glyphs[g].mark != 0;', '      piece->has_color = false;', 'a mark is painted with the fill, not text-emphasis-color'),
+    ('EM4', 'src/codec/svg/lower/lower_text.c', '        oy = st->emphasis_left ? y1 + advance : y0;', '        oy = y0;', 'left puts vertical marks on the right'),
+    ('EM5', 'src/codec/svg/lower/lower_text.c', '      const double cx = x0 + (x1 - x0) * ((double) u + 0.5) / (double) units;', '      const double cx = x0 + (x1 - x0) * ((double) u + 0.0) / (double) units;', 'a mark is put at the start of its character, not its middle'),
+    ('EM6', 'src/codec/svg/lower/lower_text.c', '          mk->x = ox + pen + dx;', '          mk->x = ox + pen + dx;\n          mk->rotate = 0;', 'a mark does not turn with its character'),
+    ('EM7', 'src/codec/svg/lower/lower_text.c', '    const double m = st->size / 2;', '    const double m = st->size;', 'a mark is drawn at the full size'),
+    ('EM8', 'src/codec/svg/lower/lower_text.c', '    RING(0.3 * m, mk->mark_open);', '    RING(0.15 * m, mk->mark_open);', 'a circle is drawn as a dot'),
 ]
 
 

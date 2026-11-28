@@ -692,6 +692,21 @@ synthetic forms: the letters stay lowercase and the run stays on the baseline. T
 (the shaper has scaled its advance and offsets). The section fixes none of the numbers: Firefox draws small capitals at 0.8 and Chromium at 0.7
 whatever the face, Firefox's sub- and superscripts follow the curve above, and Chromium synthesizes none (probed 2026-11-27).
 
+**H30e Emphasis marks.** `text-emphasis-style`, `-color` and `-position` (CSS Text Decoration 4, "Additional Controls for Emphasis Marks") put a mark on
+each typographic character unit (grapheme cluster, UAX #29) that takes one: not a separator alone, not punctuation other than the symbols the module
+lists, not a control or unassigned character (font's `gfnt_emphasis_marks_unit`, which font's own paragraph layout uses too). The mark is the style's
+character (`filled` and `open` of `dot`, `circle`, `double-circle`, `triangle`, `sesame`, whose code points the module gives; the cascade resolves
+a lone `filled` or `open` to a circle in horizontal text and a sesame in vertical text), or the first grapheme cluster of a string, in the span's
+fonts at half the size with the `ruby` feature, centered on its unit's advance (a cluster of several units shares its advance), outside the text's
+over edge (`under`: its under edge), "as if each character was assigned the mark as its ruby annotation text". In a vertical typographic mode the
+marks stand upright to the right of the column (`left`: to its left). A mark is painted with `text-emphasis-color` alone (`currentcolor` is the
+waist's foreground), turns and follows a path with its character, and is not in the text's box. When no face has the mark's character it is drawn
+here as the shape it names (the module lets the UA synthesize marks): in its em box (half the size wide, 0.8 of it above the baseline), a disc of
+0.15 em for a dot and 0.3 em for a circle, a ring about a disc for a double circle, a triangle pointing up, a leaned ellipse for a sesame, an open
+one hollow with a 0.06 em outline. Firefox draws the marks in SVG text so; Chromium computes `text-emphasis-style` as `none` on SVG text (both probed
+2026-11-27). Ruby is not in SVG, so nothing moves a mark outside one. In wrapped text (S17) the module makes the marks' effect on the line height
+that of ruby; the line breaker does not yet give a line that room, so a mark can reach into the line above (it is drawn, never cut off).
+
 **H30c `text-underline-position`.** Read from the element that declares the decoration (CSS Text Decoration 4: "It affects all decorations originating from this element"),
 with the zero position and direction of its table "Underline Offset Origin (Zero Position)", the line lying outside the zero position. `auto` is this library's choice: the
 line centered on the face's `post` underline position, or a tenth of the size below the baseline, and an offset from the alphabetic baseline. `from-font` puts the top of the

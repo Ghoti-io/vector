@@ -80,7 +80,22 @@ typedef struct tstyle {
   GFNT_ShapeCaps caps;         ///< `font-variant-caps`, which the shaper resolves (the face's features, CSS's fallbacks, or synthetic small capitals).
   GFNT_ShapePosition position; ///< `font-variant-position`, likewise (the face's `sups`/`subs`, or synthetic forms for the whole run).
   unsigned forbid_synthesis;   ///< `font-synthesis-small-caps: none` and `font-synthesis-position: none`, as GFNT_SYNTHESIS_NO_*.
+  int emphasis;                ///< `text-emphasis-style`: 0 none, then EMPH_DOT to EMPH_SESAME, or EMPH_STRING.
+  bool emphasis_open;          ///< `open` (a hollow shape); `filled` otherwise.
+  uint32_t emphasis_text[8];   ///< For a string: its first grapheme cluster ("The UA may truncate ... strings consisting of more than one grapheme cluster").
+  size_t emphasis_length;
+  bool emphasis_under;         ///< `text-emphasis-position`: `under` (else `over`).
+  bool emphasis_left;          ///< ...and `left` (else `right`).
+  GVEC_Svg_Color emphasis_color; ///< `text-emphasis-color`; `currentcolor` is the waist's foreground, as `color` is.
 } tstyle;
+
+/* The shapes of `text-emphasis-style`, and a string. */
+#define EMPH_DOT 1
+#define EMPH_CIRCLE 2
+#define EMPH_DOUBLE_CIRCLE 3
+#define EMPH_TRIANGLE 4
+#define EMPH_SESAME 5
+#define EMPH_STRING 6
 
 static inline bool same_features(const tstyle * a, const tstyle * b) {
   if (a->feature_count != b->feature_count) {
@@ -236,6 +251,10 @@ typedef struct tglyph {
   double path_angle; ///< On a path: the degrees the path turns the glyph by, in addition to its own rotation.
   bool placed;      ///< On a path: `placed_box` holds the box of the glyph's cell where the path puts it (the cell itself is along the line, unplaced).
   double placed_box[4]; ///< min x, min y, max x, max y of the turned cell, in the element's space.
+  int mark;          ///< An emphasis mark, not a character's glyph: 1 a glyph of a face, 2 a shape drawn here (no face has the mark); 0 for a character.
+  int mark_shape;    ///< For 2: EMPH_DOT to EMPH_SESAME.
+  bool mark_open;    ///< For 2: hollow.
+  GVEC_Svg_Color mark_color; ///< The mark's paint: `text-emphasis-color`.
 } tglyph;
 
 static inline bool same_coords(const tglyph * a, const tglyph * b) {

@@ -1353,8 +1353,9 @@ static GVEC_Result text_pieces(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst
     gvec_lw_paint_decision fill_decision;
     gvec_lw_stroke stroke;
     memset(&stroke, 0, sizeof stroke);
-    if (text.pieces[i].decoration && text.pieces[i].has_color) {
-      /* A decoration that has a color of its own is that color alone, with the opacity of the fill of the element that declares it. */
+    if (text.pieces[i].has_color) {
+      /* A decoration that has a color of its own, and an emphasis mark, is that color alone, with the opacity of the fill of the element that declares it
+       * (or of the span the mark is in). */
       GVEC_Svg_Style_Value opacity;
       GVEC_Svg_Paint own;
       memset(&own, 0, sizeof own);
