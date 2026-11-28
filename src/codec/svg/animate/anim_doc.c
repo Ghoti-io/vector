@@ -1938,7 +1938,10 @@ GVEC_Result gvec_svg_animate(const GVEC_Svg_Document * base, double time_ms, GVE
   /* The document built again, with the results in it. */
   GVEC_Svg_Document * animated = NULL;
   if (r == GVEC_OK) {
-    qsort(ov.v, ov.n, sizeof *ov.v, by_override);
+    /* No override leaves ov.v null, which qsort may not be handed even with a count of zero. */
+    if (ov.n > 1) {
+      qsort(ov.v, ov.n, sizeof *ov.v, by_override);
+    }
     gvec_svg_rebuild rb;
     rb.overrides = ov.v;
     rb.override_count = ov.n;

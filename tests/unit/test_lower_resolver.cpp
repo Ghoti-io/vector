@@ -1068,6 +1068,9 @@ TEST(LowerResolverUse, AFanOutOfDocumentsThatNameEachOtherIsBoundedNotExponentia
   GVEC_Lower_Options o;
   std::memset(&o, 0, sizeof o);
   o.max_resource_instances = 200;
+  // The depth bound is held to 4 (12^4 instantiations) so that a lowering which stops counting fails this test in seconds instead of
+  // exhausting memory: the instance bound still binds first, and the reason must name it, not the depth.
+  o.max_resource_depth = 4;
   Lowered l;
   Lower(Doc(UseOf("b.svg#x")), l, fake, o);
   EXPECT_LE(fake.Calls(), (size_t) 2);
