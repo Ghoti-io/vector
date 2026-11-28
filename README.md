@@ -113,6 +113,7 @@ installed into a prefix (the suite repository's `install.sh` builds them all in 
   generate, and the typed document agrees with an independent reader of the same documents.
 * `check-style-oracle`: the computed style agrees with two pinned browsers, Chromium and Firefox, except where
   `tools/doc-oracle/style_divergences.txt` classifies a difference and quotes the text that decides it.
+* `check-conformance-score`: the fetched corpus scores as its reviewed rows say, so a change of a drawing is reviewed, not unseen
 * `check-conformance`, `check-conformance-planted`: the conformance harness is shown to produce each outcome
   and to reject a malformed case table, and a defect planted in it is caught.
 * `run-examples`: every example, each checking what it shows.

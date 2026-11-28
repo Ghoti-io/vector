@@ -306,6 +306,13 @@ make oracle-tolerance PREFIX=...      # measure the oracles
 `check-conformance` needs no corpus and no oracle. The checks that need a container engine and the built images
 are skipped, counted in its summary line, and fail instead when `GHOTI_ORACLE_REQUIRED=1`.
 
+`check-conformance-score` (in `make test`) scores the fetched corpus and fails on any case whose drawing is not the
+one its row was reviewed against, so that a change of the library which moves a drawing is reviewed when it is made.
+Before it was a gate, two changes of 2026-11-22 (the faces of a fallback run offered in the order of the font-family
+list, and `glyph-orientation-vertical` read as the legacy form of `text-orientation`) moved five reviewed rows, and
+nothing said so until the score was next run by hand, six days later. Without the corpus it says SKIPPED and checks
+nothing; under `GHOTI_ORACLE_REQUIRED=1` it fails instead.
+
 ## The audit of the reviewed rows
 
 Every `ORACLE_SPLIT` and `ORACLE_AGREES` row is a claim until the drawing is beside the engines it names. The 75 text splits and the 93 text rows that agree with an

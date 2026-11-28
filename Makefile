@@ -261,7 +261,7 @@ TESTFLAGS := `PKG_CONFIG_PATH=$(PKG_CONFIG_LOOKUP_PATH) pkg-config --libs --cfla
 
 # coverage clears this: --coverage links the gcov runtime, whose mangle_path
 # check-symbols is right to reject in a shipping library.
-TEST_GATES ?= check-symbols check-aliasing check-stamps check-fp-contract check-edges check-libm check-no-x87 check-front-end check-gates check-test-data fuzz-replay check-planted run-examples check-conformance check-conformance-planted check-lower-gate check-tables check-doc-oracle check-style-oracle check-anim-oracle
+TEST_GATES ?= check-symbols check-aliasing check-stamps check-fp-contract check-edges check-libm check-no-x87 check-front-end check-gates check-test-data fuzz-replay check-planted run-examples check-conformance check-conformance-score check-conformance-planted check-lower-gate check-tables check-doc-oracle check-style-oracle check-anim-oracle
 
 VALGRIND_FLAGS := --leak-check=full --show-leak-kinds=definite,indirect,possible --track-origins=yes --error-exitcode=1 --suppressions=tests/valgrind.supp
 
@@ -496,11 +496,25 @@ check-tables: ## Fail unless the committed SVG tables are what tools/svg2 genera
 		printf 'check-tables: SKIPPED (run tools/svg2/fetch.sh); nothing was checked\n'; \
 	fi
 
-.PHONY: conformance check-conformance check-conformance-planted oracle-images oracle-tolerance tolerance-planted
+.PHONY: conformance check-conformance check-conformance-score check-conformance-planted oracle-images oracle-tolerance tolerance-planted
 
 conformance: $(CONF_RUNNER) ## Score the resvg test suite (fetches it first if it is not there); writes build/*/conformance/score
 	@tools/resvg-tests/fetch.sh $(CONF_CORPUS)
 	@LD_LIBRARY_PATH="$(conf_ld_path)" python3 tools/resvg-tests/score.py --corpus $(CONF_CORPUS) --runner $(CONF_RUNNER) --out $(CONF_OUT)
+
+# The score of the fetched corpus, as a gate: a case whose drawing changed since its row in FAILS or ACCEPTED was reviewed, a new FAIL
+# that is not edge-only, and a row that no longer applies each fail it. Without the corpus (tools/resvg-tests/fetch.sh, which
+# suite/install.sh runs) it says SKIPPED, and fails under GHOTI_ORACLE_REQUIRED=1, as the oracle gates do. It does not fetch.
+check-conformance-score: $(CONF_RUNNER) ## Fail unless every case of the fetched resvg corpus scores as reviewed (SKIPPED without the corpus)
+	@if [ -d $(CONF_CORPUS)/tests ]; then \
+		LD_LIBRARY_PATH="$(conf_ld_path)" python3 tools/resvg-tests/score.py --corpus $(CONF_CORPUS) --runner $(CONF_RUNNER) --out $(CONF_OUT) > $(CONF_OUT).score-log 2>&1 \
+			|| { cat $(CONF_OUT).score-log; exit 1; }; \
+		tail -n 3 $(CONF_OUT).score-log; \
+	elif [ "$$GHOTI_ORACLE_REQUIRED" = 1 ]; then \
+		printf 'check-conformance-score: the corpus is required and not fetched (tools/resvg-tests/fetch.sh)\n' >&2; exit 1; \
+	else \
+		printf 'check-conformance-score: SKIPPED (run tools/resvg-tests/fetch.sh); nothing was checked\n'; \
+	fi
 
 # The scorer's own checks, then the planted lowerings through the runner on a
 # synthetic corpus: each outcome produced, each check seen to fail. It needs no

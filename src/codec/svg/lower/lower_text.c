@@ -1181,6 +1181,20 @@ static void add_characters(tctx * t, const char * text, size_t n, int preserve, 
   add_characters_as_written(t, bytes, length, preserve, style);
 }
 
+/* Whether a segment break between `before` and `after` (0 for none) is removed rather than made a space (CSS Text 3, 4.1.3). */
+static bool segment_break_removed(uint32_t before, uint32_t after) {
+  if (before == 0x200B || after == 0x200B) {
+    return true;
+  }
+  if (before == 0 || after == 0) {
+    return false;
+  }
+  const GUNI_EastAsianWidth wb = guni_east_asian_width(before), wa = guni_east_asian_width(after);
+  const bool wide_b = wb == GUNI_EAW_F || wb == GUNI_EAW_W || wb == GUNI_EAW_H;
+  const bool wide_a = wa == GUNI_EAW_F || wa == GUNI_EAW_W || wa == GUNI_EAW_H;
+  return wide_b && wide_a && guni_script(before) != GUNI_SCRIPT_HANGUL && guni_script(after) != GUNI_SCRIPT_HANGUL;
+}
+
 static void add_characters_as_written(tctx * t, const char * text, size_t n, int preserve, uint32_t style) {
   for (size_t i = 0; i < n;) {
     unsigned char c = (unsigned char) text[i];
@@ -1208,7 +1222,38 @@ static void add_characters_as_written(tctx * t, const char * text, size_t n, int
       continue;
     }
     if (cp == '\n' && preserve == 0) {
-      continue; /* A newline is removed unless the white space is preserved (SVG 1.1, 10.15). */
+      /* A segment break where white space collapses (CSS Text 3, 4.1.3, which SVG 2 takes through `white-space`: its user-agent sheet maps only
+       * `xml:space="preserve"`, so SVG 1.1's removal of newlines is not SVG 2's): with the collapsible spaces about it, it is removed after a zero
+       * width space or before one, and between two East Asian wide, full-width or half-width characters neither of which is Hangul; elsewhere it
+       * is a space. */
+      size_t j = i;
+      uint32_t next = 0;
+      while (j < n) {
+        uint32_t c2 = 0;
+        size_t used = guni_utf8_decode(text + j, n - j, &c2, NULL);
+        if (used == 0) {
+          break;
+        }
+        if (c2 != ' ' && c2 != '\t' && c2 != '\n' && c2 != '\r') {
+          next = c2;
+          break;
+        }
+        j += used;
+      }
+      size_t back = t->count;
+      while (back > 0 && t->chars[back - 1].cp == ' ') {
+        back--;
+      }
+      const uint32_t before = back > 0 ? t->chars[back - 1].cp : 0;
+      if (segment_break_removed(before, next)) {
+        if (t->count > back && t->count > 0 && t->chars[t->count - 1].cp == ' ') {
+          t->count = back; /* the space before it goes with it */
+        }
+        t->last_space = t->count == 0 || (t->count > 0 && t->chars[t->count - 1].cp == ' ');
+        i = j; /* and the spaces after it */
+        continue;
+      }
+      /* a space: collapsed below with the white space about it */
     }
     bool newline = false;
     if (cp == '\n' || cp == '\t' || cp == ' ') {

@@ -186,13 +186,38 @@ TEST(LowerText, TextAnchorMovesTheLineByItsWholeAdvance) {
   EXPECT_EQ(run.glyphs[0].x, -120.0);
 }
 
+TEST(LowerText, ALineBreakInTheTextIsASpaceExceptBetweenWideCharactersOrBesideAZeroWidthSpace) {
+  // CSS Text 3, 4.1.3, which SVG 2's white-space takes (SVG 1.1 removed every newline). Both browsers make "the\nwords" two words; Firefox removes the
+  // break between two ideographs and beside a zero width space, and Chromium makes those spaces too (probed 2026-11-28; Text 4 leaves the rule to the UA).
+  Fonts f;
+  auto glyphs = [&](const std::string & body) {
+    Lowered l;
+    GSHSCENE_Glyph_Run run;
+    EXPECT_TRUE(LowerText(f, "", body, l)) << body;
+    size_t n = 0;
+    for (size_t i = 0; i < l.Items(); i++) {
+      if (ReadRun(l, i, run)) {
+        n += run.glyph_count;
+      }
+    }
+    return n;
+  };
+  EXPECT_EQ(glyphs("A\nB"), (size_t) 3);
+  EXPECT_EQ(glyphs("A \n  B"), (size_t) 3);
+  EXPECT_EQ(glyphs("A\n\nB"), (size_t) 3) << "two breaks in a row are one";
+  EXPECT_EQ(glyphs("\u4EBA\n\u4EBA"), (size_t) 2) << "between ideographs: removed";
+  EXPECT_EQ(glyphs("\u4EBA \n \u4EBA"), (size_t) 2) << "with the spaces about it";
+  EXPECT_EQ(glyphs("\u4EBA\nA"), (size_t) 3) << "an ideograph and a Latin letter: a space";
+  EXPECT_EQ(glyphs("A\u200B\nB"), (size_t) 3) << "after a zero width space: removed (A, the zero width space, B)";
+}
+
 TEST(LowerText, WhiteSpaceIsCollapsedUnlessItIsPreserved) {
   Fonts f;
   Lowered collapsed, preserved;
   GSHSCENE_Glyph_Run run;
   ASSERT_TRUE(LowerText(f, "", "  A \n\t  B  ", collapsed));
   ASSERT_TRUE(ReadRun(collapsed, 0, run));
-  EXPECT_EQ(run.glyph_count, (size_t) 3);  // "A B": the ends are stripped, the newline is removed, the rest is one space
+  EXPECT_EQ(run.glyph_count, (size_t) 3);  // "A B": the ends are stripped, and the newline and the white space about it are one space
   ASSERT_TRUE(LowerText(f, "xml:space=\"preserve\"", " A  B ", preserved, "xmlns:xml=\"http://www.w3.org/XML/1998/namespace\""));
   ASSERT_TRUE(ReadRun(preserved, 0, run));
   EXPECT_EQ(run.glyph_count, (size_t) 6);

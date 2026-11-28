@@ -593,8 +593,11 @@ would not), so the isolated group names the space it blends in, sRGB-encoded as 
 
 **H21 Text: fonts, chunks and glyph runs.** The caller gives the fonts (`GVEC_Fonts` over a `GFNT_FontSet`; the library scans nothing and reads no
 environment, so a drawing of text is a function of the document and the fonts). The content of a `text` element is read in tree order into
-characters: a text node's, with the white space of `xml:space` (stripped at the ends, newlines removed, runs collapsed, the collapse running on
-across spans and after a preserved space), and each `tspan` and `a` (a span that is not displayed, or whose conditions fail, adds nothing). Each
+characters: a text node's, with the white space of `xml:space` (stripped at the ends, runs collapsed, the collapse running on across spans and
+after a preserved space; a newline is a segment break, which CSS Text 3 4.1.3 makes a space, or removes with the spaces about it after or before a zero
+width space and between two East Asian wide, full-width or half-width characters that are not Hangul: SVG 2's `white-space` and its user-agent sheet,
+which maps only `xml:space="preserve"`, replace SVG 1.1's removal of every newline, and both browsers draw a space; Firefox removes the break where
+those rules say and Chromium makes it a space there too), and each `tspan` and `a` (a span that is not displayed, or whose conditions fail, adds nothing). Each
 character knows the span it is in, and the `x`, `y`, `dx` and `dy` lists of the elements apply to the characters of their own content in order (a character is a Unicode code point, as SVG 2 section 11.1.1 says: one beyond plane 0 takes one value, not two; the references index by UTF-16 unit and so differ on such text),
 an inner list after an outer one so that it wins. A character with an absolute `x` or `y` begins a **text chunk** (as does the start of the text),
 at that position, the other coordinate continuing from the pen. A chunk is shaped in stretches of consecutive characters that ask for one font,
@@ -1196,6 +1199,7 @@ a `d` a style sheet declares (text interpolates `path()` discretely, so this lib
 | `check-style-oracle` | a computed style that disagrees with Chromium and Firefox in a way `tools/doc-oracle/style_divergences.txt` does not classify (with the sentence that decides it), a classified difference that no longer occurs, or a comparison that does not fail on a planted difference; the browsers are a pinned image (`make oracle-images`), and without it the check is skipped, counted, and fails under `GHOTI_ORACLE_REQUIRED=1` |
 | `check-anim-oracle` | a computed style at a time (`tests/data/svg-anim`, each fixture read at the times it names) that disagrees with Chromium and Firefox paused at that time in a way `tools/doc-oracle/anim_divergences.txt` does not classify, or a check that does not see time (our side read 100 ms away must differ); the same pinned image as `check-style-oracle`, with `tools/doc-oracle/anim_driver.mjs` (the style driver with its reading function paused and seeked) mounted beside it |
 | `check-conformance` | a scorer, runner or oracle wrapper that gives a wrong outcome on a synthetic corpus (see `conformance.md`) |
+| `check-conformance-score` | a case of the fetched resvg corpus whose drawing is not the one its row in `FAILS` or `ACCEPTED` was reviewed against, a FAIL with no row, or a row that no longer applies (SKIPPED without the corpus; required under `GHOTI_ORACLE_REQUIRED=1`) |
 | `check-conformance-planted` | a defect planted in the runner, the scorer or the oracle wrapper that the check above does not catch |
 
 `check-front-end` reads the archive's undefined symbols, not the source, so a call reached through a

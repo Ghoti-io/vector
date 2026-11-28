@@ -1143,6 +1143,11 @@ PLANTS += [
     ('EM6', 'src/codec/svg/lower/lower_text.c', '          mk->x = ox + pen + dx;', '          mk->x = ox + pen + dx;\n          mk->rotate = 0;', 'a mark does not turn with its character'),
     ('EM7', 'src/codec/svg/lower/lower_text.c', '    const double m = st->size / 2;', '    const double m = st->size;', 'a mark is drawn at the full size'),
     ('EM8', 'src/codec/svg/lower/lower_text.c', '    RING(0.3 * m, mk->mark_open);', '    RING(0.15 * m, mk->mark_open);', 'a circle is drawn as a dot'),
+    # a segment break where white space collapses (design.md H21)
+    ('NL1', 'src/codec/svg/lower/lower_text.c', '      if (segment_break_removed(before, next)) {', '      if (before != 0x110000u && next != 0x110000u) {', 'every line break is removed, as SVG 1.1 did'),
+    ('NL2', 'src/codec/svg/lower/lower_text.c', '  if (before == 0x200B || after == 0x200B) {', '  if (before == 0x200C || after == 0x200C) {', 'a break beside a zero width space is a space'),
+    ('NL3', 'src/codec/svg/lower/lower_text.c', '  return wide_b && wide_a && guni_script(before)', '  return wide_b && wide_a && false && guni_script(before)', 'a break between two ideographs is a space'),
+    ('NL4', 'src/codec/svg/lower/lower_text.c', '        i = j; /* and the spaces after it */', '        (void) j; /* and the spaces after it */', 'the spaces after a removed break are kept'),
 ]
 
 
