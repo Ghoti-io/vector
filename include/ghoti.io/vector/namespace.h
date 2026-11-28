@@ -159,6 +159,7 @@
 #define gvec_lw_compose GHOTIIO_VECTOR(gvec_lw_compose)
 #define gvec_lw_content_box GHOTIIO_VECTOR(gvec_lw_content_box)
 #define gvec_lw_context_paint GHOTIIO_VECTOR(gvec_lw_context_paint)
+#define gvec_lw_contours_path GHOTIIO_VECTOR(gvec_lw_contours_path)
 #define gvec_lw_ctx_of GHOTIIO_VECTOR(gvec_lw_ctx_of)
 #define gvec_lw_element GHOTIIO_VECTOR(gvec_lw_element)
 #define gvec_lw_element_box GHOTIIO_VECTOR(gvec_lw_element_box)
