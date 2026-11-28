@@ -679,8 +679,17 @@ has is refused as any such text is. `white-space` and `white-space-collapse` dec
 A decoration draws with its own `text-decoration-color` (not `currentcolor`, which is the fill and stroke of the declaring element), `text-decoration-style` (solid; double,
 two lines a thickness apart; dotted, squares of the thickness a thickness apart; dashed, dashes of three thicknesses; wavy, a band a thickness thick that rises and
 falls a thickness about the line, four thicknesses long), `text-decoration-thickness` (a length, or a percentage of the font size) and `text-underline-offset`
-(a length or a percentage, from the baseline to the top of the underline). The wave's shape is this library's; the references draw it each their own way. The face's `@font-face` rules
+(a length or a percentage, from the zero position `text-underline-position` gives, outward). The wave's shape is this library's; the references draw it each their own way. The face's `@font-face` rules
 of the document give faces too (H34).
+
+**H30c `text-underline-position`.** Read from the element that declares the decoration (CSS Text Decoration 4: "It affects all decorations originating from this element"),
+with the zero position and direction of its table "Underline Offset Origin (Zero Position)", the line lying outside the zero position. `auto` is this library's choice: the
+line centered on the face's `post` underline position, or a tenth of the size below the baseline, and an offset from the alphabetic baseline. `from-font` puts the top of the
+line at the face's position (OpenType gives `underlinePosition` as the top of the underline), offset from there. `under` is the lowest text-under edge (the face's descent)
+of the glyphs the line is drawn across, so a larger span lowers the whole line. In a vertical typographic mode (vertical text that is not `sideways`), `left`, `under` and `under
+left` are the text-under (left) edge and `right` the text-over (right) edge, outward, and an underline on the right sends an overline to the left; in horizontal text `left` and
+`right` say nothing. Firefox draws the sides so, and puts `under` further below the text than the text-under edge, by an amount the specification does not give;
+Chromium does not apply the property to SVG text (both probed 2026-11-27).
 
 **H34 `@font-face`.** A family a span names is looked for first among the `@font-face` rules of the document, then in the caller's fonts, family by family in order, and
 the fonts' own fallback comes last. Of the rules that define the family and whose `unicode-range` holds the character the nearest by style, width and weight is used (the

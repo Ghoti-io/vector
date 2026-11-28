@@ -549,6 +549,78 @@ TEST(LowerText, KerningCanBeSwitchedOffSmallCapsAskForTheFacesOwnAndAnInvalidLen
   EXPECT_EQ(run.glyphs[1].x, 60.0);
 }
 
+TEST(LowerText, TheUnderlinePositionSetsWhereTheLineStartsAndWhichWayItsOffsetGoes) {
+  // CSS Text Decoration 4, "Underline Offset Origin (Zero Position)". The test font, at 100: ascent 80, descent 20 (the text-under edge is 20 below the
+  // baseline), and `post` says the underline's top is 10 below it and the line 5 thick.
+  Fonts f;
+  auto under = [&](const std::string & style, const std::string & body, GSHGEOM_Bounds & box) {
+    Lowered l;
+    ASSERT_TRUE(LowerText(f, "x=\"10\" y=\"100\" style=\"text-decoration: underline; " + style + "\"", body, l)) << style;
+    ASSERT_EQ(l.Refusals(), (size_t) 0) << style;
+    ASSERT_GE(l.Items(), (size_t) 2) << style;
+    ASSERT_EQ(gshgeom_path_bounds(gshscene_resource_path(l.Item(0).resource), &box), GSHGEOM_OK) << style;
+  };
+  GSHGEOM_Bounds b;
+  under("", "AA", b);  // auto: this library centers the line on the face's position
+  EXPECT_NEAR(b.min.y, 107.5, 1e-9);
+  EXPECT_NEAR(b.max.y, 112.5, 1e-9);
+  under("text-underline-position: from-font", "AA", b);  // the font's metric is the top of the line
+  EXPECT_NEAR(b.min.y, 110.0, 1e-9);
+  EXPECT_NEAR(b.max.y, 115.0, 1e-9);
+  under("text-underline-position: from-font; text-underline-offset: 5px", "AA", b);  // the offset is from that zero position
+  EXPECT_NEAR(b.min.y, 115.0, 1e-9);
+  under("text-underline-position: under", "AA", b);  // the text-under edge, the line below it
+  EXPECT_NEAR(b.min.y, 120.0, 1e-9);
+  EXPECT_NEAR(b.max.y, 125.0, 1e-9);
+  under("text-underline-position: under; text-underline-offset: 10px", "AA", b);
+  EXPECT_NEAR(b.min.y, 130.0, 1e-9);
+  under("text-underline-position: under; text-underline-offset: -10%", "AA", b);  // inward, a percentage of the font size
+  EXPECT_NEAR(b.min.y, 110.0, 1e-9);
+  // The lowest text-under edge of the text the line is drawn across: a span at twice the size lowers the whole line, its pieces each side included.
+  under("text-underline-position: under", "A<tspan font-size=\"200\">A</tspan>A", b);
+  EXPECT_NEAR(b.min.y, 140.0, 1e-9);
+  // In horizontal text `left` and `right` say nothing: `left` alone is `auto`.
+  under("text-underline-position: left", "AA", b);
+  EXPECT_NEAR(b.min.y, 107.5, 1e-9);
+  under("text-underline-position: under right", "AA", b);
+  EXPECT_NEAR(b.min.y, 120.0, 1e-9);
+}
+
+TEST(LowerText, InVerticalTextTheUnderlineGoesLeftOrRightAndAnOverlineGivesWayToIt) {
+  // A vertical typographic mode: the line-under side is the left. `right` puts the underline outside the text-over (right) edge and sends an overline
+  // to the left; `left`, `under` and `under left` are the left edge. Sideways text is a horizontal typographic mode, where `left` and `right` do nothing.
+  Fonts f;
+  auto line = [&](const std::string & style, GSHGEOM_Bounds & box) {
+    Lowered l;
+    ASSERT_TRUE(LowerText(f, "x=\"200\" y=\"10\" style=\"writing-mode: vertical-rl; " + style + "\"", "AA", l)) << style;
+    ASSERT_EQ(l.Refusals(), (size_t) 0) << style;
+    ASSERT_GE(l.Items(), (size_t) 2) << style;
+    ASSERT_EQ(gshgeom_path_bounds(gshscene_resource_path(l.Item(0).resource), &box), GSHGEOM_OK) << style;
+  };
+  GSHGEOM_Bounds left, under, under_left, right, auto_, over, over_left, over_right, sideways_right, sideways_auto;
+  line("text-decoration: underline", auto_);
+  line("text-decoration: underline; text-underline-position: left", left);
+  line("text-decoration: underline; text-underline-position: under", under);
+  line("text-decoration: underline; text-underline-position: under left", under_left);
+  line("text-decoration: underline; text-underline-position: right", right);
+  line("text-decoration: overline", over);
+  line("text-decoration: overline; text-underline-position: left", over_left);
+  line("text-decoration: overline; text-underline-position: right", over_right);
+  EXPECT_LT(auto_.max.x, 200.0) << "auto: the underline is on the left of the central baseline";
+  EXPECT_GT(over.min.x, 200.0) << "an overline is on the right";
+  EXPECT_NEAR(left.min.x, under.min.x, 1e-9);
+  EXPECT_NEAR(left.min.x, under_left.min.x, 1e-9);
+  EXPECT_LT(left.max.x, 200.0);
+  EXPECT_GT(right.min.x, 200.0) << "right: outside the text-over edge";
+  EXPECT_NEAR(right.min.x - left.max.x, 100.0, 1e-9) << "the edges are an em apart (ascent 80 and descent 20), each line outside its edge";
+  EXPECT_NEAR(over_left.min.x, over.min.x, 1e-9) << "an underline on the left leaves the overline where it was";
+  EXPECT_LT(over_right.max.x, 200.0) << "an underline on the right sends the overline to the left";
+  EXPECT_NEAR(over_right.max.x, left.max.x, 1e-9);
+  line("text-orientation: sideways; text-decoration: underline", sideways_auto);
+  line("text-orientation: sideways; text-decoration: underline; text-underline-position: right", sideways_right);
+  EXPECT_NEAR(sideways_right.min.x, sideways_auto.min.x, 1e-9) << "sideways is a horizontal typographic mode";
+}
+
 TEST(LowerText, ADecorationOnVerticalTextIsASetOfRectsTurnedWithTheLine) {
   Fonts f;
   Lowered tb;

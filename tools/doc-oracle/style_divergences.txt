@@ -37,6 +37,8 @@ paint-order:keyword: ours 'stroke fill' browser 'stroke'	unspecified	Chromium wr
 rx:length: ours auto browser #px	unspecified	the resolved value of `rx` is the used radius; this library reads the computed `auto`	1
 ry:length: ours auto browser #px	unspecified	the resolved value of `ry` is the used radius; this library reads the computed `auto`	1
 stroke-miterlimit:number: ours # browser #	standard-newer	Fill and Stroke 3 restricts `stroke-miterlimit` to numbers of at least 1, as the registry does; the CR says non-negative and the browsers accept 0.5	2
+text-emphasis-position:keyword: ours 'over right' browser 'auto'	reference-wrong	Firefox computes `auto`, which the pinned CSS Text Decoration 4 does not define: the value is `[ over | under ] && [ right | left ]?` and the initial value `over right`	226
+text-emphasis-position:keyword: ours 'over right' browser 'over'	unspecified	Chromium writes the shortest form (`right` is what an omitted side defaults to); this library writes the keywords as computed	226
 text-overflow:keyword: ours 'ellipsis' browser 'clip'	reference-old	Chromium does not read `text-overflow` as a presentation attribute (the served SVG 2 lists it)	2
 text-wrap-mode:keyword: ours 'nowrap' browser 'wrap'	reference-wrong	`white-space: pre` sets `text-wrap-mode: nowrap` (CSS Text 4); Chromium's `white-space` presentation attribute preserves the spaces and leaves `wrap`	1
 text-wrap-mode:keyword: ours 'wrap' browser 'nowrap'	unspecified	Chromium's own style sheet keeps SVG text from wrapping; the sheet of SVG 2 (6.8) says nothing of it and Firefox gives the initial `wrap`	6

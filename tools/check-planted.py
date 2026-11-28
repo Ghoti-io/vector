@@ -1121,6 +1121,12 @@ PLANTS += [
     ('AN29', 'src/codec/svg/animate/anim_doc.c', '    gvec_anim_buf_put(&b, "path(\\"", 6);', '    gvec_anim_buf_put(&b, "", 0);', 'an animated d is not a path() value'),
     ('AN30', 'src/codec/svg/animate/anim_time.c', '    if (v == begin && v == skip_equal) {', '    if (false && v == begin && v == skip_equal) {', 'an end used by a zero-length interval ends the next one too'),
     ('AN31', 'src/codec/svg/animate/anim_doc.c', '      double d = clock_or(v, INFINITY, &ok);\n      if (ok && d > 0) {\n        t->dur = d;', '      double d = clock_or(v, INFINITY, &ok);\n      if (ok && d >= 0) {\n        t->dur = d;', 'a dur of 0 is a duration'),
+    # text-underline-position (design.md, "Text: the CSS text properties")
+    ('UP1', 'src/codec/svg/lower/lower_text.c', '            if (kind == 1 && side == 2) {', '            if (kind == 1 && side == 1) {', 'right puts the underline on the left and left on the right'),
+    ('UP2', 'src/codec/svg/lower/lower_text.c', '              under_edge = glyphs[g].cell_y1 > under_edge ? glyphs[g].cell_y1 : under_edge;', '              under_edge = under_edge + 0 * glyphs[g].cell_y1;', 'under is the first glyph\'s text-under edge, not the lowest'),
+    ('UP3', 'src/codec/svg/lower/lower_text.c', '          const bool typographic_vertical = t.vertical && ds->orientation != 2;', '          const bool typographic_vertical = t.vertical;', 'sideways text is taken for a vertical typographic mode'),
+    ('UP4', 'src/codec/svg/lower/lower_text.c', '(kind == 2 && side == 2)) {', '(kind == 2 && side == 3)) {', 'an overline stays on the right under an underline that went right'),
+    ('UP5', 'src/codec/svg/lower/lower_text.c', 'base - (double) post->underline_position * sc : base) + offset + dr->thickness / 2;', 'base - (double) post->underline_position * sc : base) + offset;', 'from-font centers the line on the metric instead of putting its top there'),
 ]
 
 

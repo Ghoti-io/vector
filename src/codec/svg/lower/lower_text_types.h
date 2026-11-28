@@ -167,6 +167,8 @@ typedef struct tdecor {
   bool has_offset;      ///< `text-underline-offset` is a length or a percentage.
   bool offset_percent;
   double offset;
+  int underline_position; ///< `text-underline-position` of the declaring element: 0 auto, 1 from-font, 2 under.
+  int underline_side;     ///< Its `left` (1) or `right` (2), for vertical typographic modes; 0 for neither.
 } tdecor;
 
 /** A `textPath`: the path it follows, where the text starts on it, and the path measured (by the layout). */

@@ -52,6 +52,8 @@ font-size	LENGTH	-		G
 font-size-adjust	KEYWORD	-		G				
 font-stretch	KEYWORD	-	font-width	G				
 font-style	KEYWORD	-		G				
+font-synthesis-position	KEYWORD	-		G				
+font-synthesis-small-caps	KEYWORD	-		G				
 font-synthesis-style	KEYWORD	-		G				
 font-synthesis-weight	KEYWORD	-		G				
 font-variant	KEYWORD	-		G				
@@ -123,10 +125,14 @@ tab-size	KEYWORD	-		G
 text-align	KEYWORD	-	text-align-all	G				
 text-align-last	KEYWORD	-		G				
 text-anchor	KEYWORD	-		G				
+text-combine-upright	KEYWORD	-		G				
 text-decoration	KEYWORD	-	text-decoration-line	G				
 text-decoration-color	COLOR	-		G				
 text-decoration-style	KEYWORD	-		G				
 text-decoration-thickness	KEYWORD	-		G				
+text-emphasis-color	COLOR	-		G				
+text-emphasis-position	KEYWORD	-		G				
+text-emphasis-style	KEYWORD	-		G				
 text-indent	KEYWORD	-		G				
 text-justify	KEYWORD	-		G				
 text-orientation	KEYWORD	-		G				
@@ -135,6 +141,7 @@ text-rendering	KEYWORD	-		G
 text-shadow	KEYWORD	-		G				
 text-transform	KEYWORD	-		G				
 text-underline-offset	KEYWORD	-		G				
+text-underline-position	KEYWORD	-		G				
 text-wrap-mode	KEYWORD	-		G				
 text-wrap-style	KEYWORD	-		G				
 transform	TRANSFORM	-		G				

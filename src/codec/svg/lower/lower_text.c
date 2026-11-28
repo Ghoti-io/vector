@@ -1249,7 +1249,41 @@ static GVEC_Result decoration_look(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * 
   d->line_style = 0;
   d->thickness_kind = 0;
   d->has_offset = false;
-  GVEC_Result r = read_style(ctx, inst, GVEC_SVG_PROP_TEXT_DECORATION_COLOR, &v, &ok);
+  d->underline_position = 0;
+  d->underline_side = 0;
+  GVEC_Result r = read_style(ctx, inst, GVEC_SVG_PROP_TEXT_UNDERLINE_POSITION, &v, &ok);
+  if (r != GVEC_OK) {
+    return r;
+  }
+  /* `text-underline-position` (CSS Text Decoration 4, "Text Underline Position"): `auto | [ from-font | under ] || [ left | right ]`, inherited, read from the element that
+   * declares the decoration ("It affects all decorations originating from this element"). */
+  if (ok && v.kind == GVEC_SVG_STYLE_KEYWORD && v.keyword) {
+    const char * p = v.keyword;
+    while (*p) {
+      while (*p == ' ') {
+        p++;
+      }
+      const char * end = p;
+      while (*end && *end != ' ') {
+        end++;
+      }
+      const size_t n = (size_t) (end - p);
+      if (n == 9 && !strncmp(p, "from-font", 9)) {
+        d->underline_position = 1;
+      }
+      else if (n == 5 && !strncmp(p, "under", 5)) {
+        d->underline_position = 2;
+      }
+      else if (n == 4 && !strncmp(p, "left", 4)) {
+        d->underline_side = 1;
+      }
+      else if (n == 5 && !strncmp(p, "right", 5)) {
+        d->underline_side = 2;
+      }
+      p = end;
+    }
+  }
+  r = read_style(ctx, inst, GVEC_SVG_PROP_TEXT_DECORATION_COLOR, &v, &ok);
   if (r != GVEC_OK) {
     return r;
   }
@@ -3019,9 +3053,38 @@ static GVEC_Result text_layout(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst
           else if (dec->thickness_kind == 2) {
             dr->thickness = dec->thickness / 100.0 * ds->size;
           }
-          if (kind == 1 && dec->has_offset) {
-            /* `text-underline-offset`: from the alphabetic baseline to the top of the underline. */
-            dr->center = base + (dec->offset_percent ? dec->offset / 100.0 * ds->size : dec->offset) + dr->thickness / 2;
+          /* `text-underline-position` and `text-underline-offset` (CSS Text Decoration 4, "Underline Offset Origin (Zero Position)"): each position has a zero
+           * position and a positive direction, and the line lies outside the zero position, its thickness toward the positive side, moved by the offset.
+           * `auto` is this library's choice, the face's underline position (the line centered on it), and its offset is from the alphabetic baseline;
+           * `from-font` must use the face's metric, which OpenType's `post` gives as the top of the line; `under` is the text-under edge of the text
+           * the line is drawn across (the lowest of them: "Any automatic adjustments made to accommodate descendant content are maintained"). In a
+           * vertical typographic mode (vertical text that is not `sideways`) `left` is the text-under edge and `right` the text-over edge, outward,
+           * and an underline on the over side sends an overline to the under side. The frame the line is set in has the under side at +y. */
+          const double offset = dec->has_offset ? (dec->offset_percent ? dec->offset / 100.0 * ds->size : dec->offset) : 0;
+          const bool typographic_vertical = t.vertical && ds->orientation != 2;
+          const int side = typographic_vertical ? dec->underline_side : 0;
+          if (kind == 1 && dec->underline_position == 0 && side == 0 && dec->has_offset) {
+            dr->center = base + offset + dr->thickness / 2;
+          }
+          else if (kind == 1 && dec->underline_position == 1 && side == 0) {
+            dr->center = (post && post->underline_thickness ? base - (double) post->underline_position * sc : base) + offset + dr->thickness / 2;
+          }
+          else if ((kind == 1 && (dec->underline_position == 2 || side != 0)) || (kind == 2 && side == 2)) {
+            const size_t ca0 = cut ? ga0 : ga, cb0 = cut ? gb0 : gb;
+            double under_edge = glyphs[ca0].cell_y1, over_edge = glyphs[ca0].cell_y0;
+            for (size_t g = ca0 + 1; g < cb0; g++) {
+              under_edge = glyphs[g].cell_y1 > under_edge ? glyphs[g].cell_y1 : under_edge;
+              over_edge = glyphs[g].cell_y0 < over_edge ? glyphs[g].cell_y0 : over_edge;
+            }
+            if (kind == 1 && side == 2) {
+              dr->center = over_edge - offset - dr->thickness / 2;
+            }
+            else if (kind == 1) {
+              dr->center = under_edge + offset + dr->thickness / 2;
+            }
+            else {
+              dr->center = under_edge + dr->thickness / 2;
+            }
           }
           dr->has_color = dec->has_color;
           dr->color = dec->color;
