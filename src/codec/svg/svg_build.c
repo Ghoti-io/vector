@@ -540,7 +540,10 @@ static GVEC_Svg_Element * build_element(build_ctx * ctx, const GMARK_Tree_Node *
   /* A build again: the overrides of this element (the ones the markup has replace its value; the others are added). */
   const gvec_svg_override * ov = NULL;
   size_t ov_count = 0;
-  if (rebuild) {
+  /* A rebuild with no override (only discards, or animations not yet begun) has a null list, which no offset may be added to. */
+  if (rebuild && rebuild->override_count == 0 && rebuild->from_base) {
+    rebuild->from_base[base] = e;
+  } else if (rebuild) {
     size_t lo = 0, hi = rebuild->override_count;
     while (lo < hi) {
       size_t mid = lo + (hi - lo) / 2;
