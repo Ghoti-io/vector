@@ -261,7 +261,7 @@ TESTFLAGS := `PKG_CONFIG_PATH=$(PKG_CONFIG_LOOKUP_PATH) pkg-config --libs --cfla
 
 # coverage clears this: --coverage links the gcov runtime, whose mangle_path
 # check-symbols is right to reject in a shipping library.
-TEST_GATES ?= check-symbols check-aliasing check-stamps check-fp-contract check-edges check-libm check-no-x87 check-front-end check-gates check-test-data fuzz-replay check-planted run-examples check-conformance check-conformance-score check-conformance-planted check-lower-gate check-tables check-doc-oracle check-style-oracle check-anim-oracle
+TEST_GATES ?= check-symbols check-aliasing check-stamps check-fp-contract check-edges check-libm check-no-x87 check-front-end check-gates check-test-data fuzz-replay fuzz-replay-clang check-planted run-examples check-conformance check-conformance-score check-conformance-planted check-lower-gate check-tables check-doc-oracle check-style-oracle check-anim-oracle
 
 VALGRIND_FLAGS := --leak-check=full --show-leak-kinds=definite,indirect,possible --track-origins=yes --error-exitcode=1 --suppressions=tests/valgrind.supp
 
@@ -380,7 +380,7 @@ $(APP_DIR)/examples/%$(EXE_EXTENSION): examples/%.c $(APP_DIR)/$(STATIC_TARGET) 
 .PHONY: clean cloc docs docs-pdf examples coverage check-symbols check-stamps check-aliasing
 .PHONY: run-examples
 .PHONY: check-fp-contract check-edges check-libm check-no-x87 check-gates libver-gen
-.PHONY: check-front-end check-test-data fuzz-replay check-planted
+.PHONY: check-front-end check-test-data fuzz-replay fuzz-replay-clang check-planted
 .PHONY: all install test test-quiet test-asan test-valgrind test-valgrind-quiet test-watch uninstall watch
 .PHONY: all-debug install-debug test-debug test-valgrind-debug test-watch-debug uninstall-debug watch-debug
 .PHONY: fuzz fuzz-clean
@@ -881,6 +881,38 @@ fuzz: | $(LIBVER_GEN) ## Build each libFuzzer target and run it for FUZZ_TIME se
 fuzz-clean: ## Remove the fuzz build
 	-@rm -rf $(BUILD_DIR)/fuzz $(BUILD_DIR)/fuzz-corpus
 
+# The committed corpus through clang's ASan and UBSan, once each, with no mutation. clang's UBSan checks what GCC's does not (an offset added to a
+# null pointer, for one), and test-asan builds with $(CC); without this, only a `make fuzz` run saw those checks. Skipped, and said so, where
+# $(FUZZ_CC) is not installed.
+CLANG_SAN_DIR := ./build/$(BUILD)-clang-san
+CLANG_SAN_OBJ_DIR := $(CLANG_SAN_DIR)/objects
+CLANG_SAN_FLAGS_STAMP := $(CLANG_SAN_OBJ_DIR)/.flags
+CLANG_SAN_CFLAGS := -std=c17 -O1 -g -fno-omit-frame-pointer -ffp-contract=off $(ARCH_FP_FLAGS) -fsanitize=address,$(UBSAN_CHECKS) \
+	-fno-sanitize-recover=$(UBSAN_CHECKS) -DGVEC_BUILD
+CLANG_SAN_LIBOBJECTS := $(patsubst src/%.c,$(CLANG_SAN_OBJ_DIR)/%.o,$(SOURCES))
+CLANG_SAN_REPLAYS := $(foreach f,$(FUZZ_TARGETS),$(CLANG_SAN_DIR)/replay_$(f)$(EXE_EXTENSION))
+-include $(CLANG_SAN_LIBOBJECTS:.o=.d)
+
+$(CLANG_SAN_OBJ_DIR)/%.o: src/%.c $(CLANG_SAN_FLAGS_STAMP) | $(LIBVER_GEN)
+	@mkdir -p $(@D)
+	$(FUZZ_CC) $(CLANG_SAN_CFLAGS) $(INCLUDE) -c $< -MMD -MP -MF $(@:.o=.d) -o $@
+
+$(CLANG_SAN_DIR)/replay_%$(EXE_EXTENSION): tests/fuzz/fuzz_%.c tests/fuzz/replay_main.c $(CLANG_SAN_LIBOBJECTS) $(CLANG_SAN_FLAGS_STAMP)
+	@mkdir -p $(@D)
+	$(FUZZ_CC) $(CLANG_SAN_CFLAGS) $(INCLUDE) -Itests/fuzz -o $@ tests/fuzz/fuzz_$*.c tests/fuzz/replay_main.c $(CLANG_SAN_LIBOBJECTS) $(LDFLAGS) $(DEP_LIBS)
+
+fuzz-replay-clang: ## Feed every corpus file once through its fuzz entry point built by clang with ASan and UBSan
+	@if ! command -v $(FUZZ_CC) >/dev/null 2>&1; then \
+		printf 'fuzz-replay-clang: SKIPPED (%s is not on PATH); nothing was checked\n' "$(FUZZ_CC)"; exit 0; \
+	fi
+	@$(MAKE) --no-print-directory $(CLANG_SAN_REPLAYS)
+	@for f in $(FUZZ_TARGETS); do \
+		inputs=$$(find tests/fuzz/corpus/$$f -type f 2>/dev/null | sort); \
+		if [ -z "$$inputs" ]; then printf 'fuzz-replay-clang: corpus %s is empty; this measures nothing\n' "$$f" >&2; exit 1; fi; \
+		LD_LIBRARY_PATH="$(TEST_LD_PATH)" $(CLANG_SAN_DIR)/replay_$$f$(EXE_EXTENSION) $$inputs || exit 1; \
+		printf 'fuzz-replay-clang: %s: %s inputs, clean under %s ASan+UBSan\n' "$$f" "$$(printf '%s\n' $$inputs | wc -l)" "$(FUZZ_CC)"; \
+	done
+
 ####################################################################
 # Install
 ####################################################################
@@ -996,6 +1028,11 @@ help: ## Display this help
 $(FLAGS_STAMP): force-flags
 	@mkdir -p $(@D)
 	@printf '%s\n' '$(CC) $(CXX) $(LIB_CFLAGS) $(CFLAGS) $(CXXFLAGS) $(LDFLAGS) $(INCLUDE) $(SELF_LIBRARY) $(DEP_LIBS) $(AS_NEEDED) $(TESTFLAGS) $(TEST_LDFLAGS) $(OS_SPECIFIC_LIBRARY_NAME_FLAG) $(conf_cflags) $(conf_libs)' > $@.new
+	@cmp -s $@.new $@ 2>/dev/null && rm -f $@.new || mv -f $@.new $@
+
+$(CLANG_SAN_FLAGS_STAMP): force-flags
+	@mkdir -p $(@D)
+	@printf '%s\n' '$(FUZZ_CC) $(CLANG_SAN_CFLAGS) $(INCLUDE) $(LDFLAGS) $(DEP_LIBS)' > $@.new
 	@cmp -s $@.new $@ 2>/dev/null && rm -f $@.new || mv -f $@.new $@
 
 $(ASAN_FLAGS_STAMP): force-flags
