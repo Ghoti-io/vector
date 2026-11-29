@@ -48,6 +48,7 @@
 #include "../svg_doc.h"
 #include "../svg_grammar.h"
 #include "../svg_tables.h"
+#include "../style/svg_style.h"
 #include "anim_internal.h"
 #include "anim_motion.h"
 #include "anim_value.h"
@@ -169,6 +170,8 @@ typedef struct actx {
   anim * anims;
   size_t count;
   GVEC_Result error;
+  GVEC_Svg_Style_Context * style;               ///< The style of the document as written; made when an animation of `d` needs the value beneath it.
+  const GVEC_Svg_Instance * const * instances;  ///< Its instance of each element, in document order.
 } actx;
 
 static bool wsp(char c) {
@@ -1470,6 +1473,10 @@ static void apply_attribute(actx * c, const anim * a, running * r, const gvec_an
   if (numeric && (beneath_first || a->additive || a->accumulate) && r->have && r->numeric && !gvec_anim_value_same_shape(&r->value, &tv[0])) {
     numeric = false;
   }
+  /* A to- or by-animation from a value beneath that is not numeric (a declared `d: none`, a keyword) cannot be interpolated from it: discrete (A5). */
+  if (numeric && beneath_first && r->have && !r->numeric) {
+    numeric = false;
+  }
   if (!numeric) {
     /* Discrete: the first value until half way (A5), or the value that holds. */
     text_span chosen;
@@ -1571,7 +1578,9 @@ static void finish_attribute(actx * c, struct gvec_anim_state * s, effects * fx,
     return;
   }
   gvec_anim_buf b = {c->allocator, NULL, 0, 0, false};
-  if (top->cls == CLS_D) {
+  /* `d` is written as `path("...")`, except `none` (a style sheet's `d: none` beneath the first half of a to-animation). */
+  const bool wrap = top->cls == CLS_D && (r->numeric || !(r->text.n == 4 && memcmp(r->text.s, "none", 4) == 0));
+  if (wrap) {
     gvec_anim_buf_put(&b, "path(\"", 6);
   }
   if (r->numeric) {
@@ -1579,7 +1588,7 @@ static void finish_attribute(actx * c, struct gvec_anim_state * s, effects * fx,
   } else {
     gvec_anim_buf_put(&b, r->text.s, r->text.n);
   }
-  if (top->cls == CLS_D) {
+  if (wrap) {
     gvec_anim_buf_put(&b, "\")", 2);
   }
   if (b.failed) {
@@ -1757,7 +1766,66 @@ static void free_anims(actx * c) {
   }
   gvec_free(c->allocator, c->anims);
   gvec_free(c->allocator, c->timed_of);
+  gvec_svg_style_context_free(c->style);
   gvec_arena_destroy(&c->scratch);
+}
+
+/* Whether the animations of one sandwich, `order[g]` to `order[h - 1]`, read the value beneath them: a to- or by-animation, or an
+ * additive one (A5). */
+static bool reads_beneath(const actx * c, const uint32_t * order, size_t g, size_t h) {
+  for (size_t j = g; j < h; j++) {
+    const anim * a = &c->anims[order[j]];
+    if (a->mode == MODE_TO || a->mode == MODE_BY || a->additive) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/* The `d` a style sheet or a `style` attribute declares for `target` in the document as written (A12): that declaration, not the
+ * attribute, is the value beneath an animation of `d`, as it is what the element draws. True with `*out` the path data (out of
+ * `path("...")` or SVG 2's bare string) or `none`; false where no such declaration wins, or the style cannot be read, and the
+ * attribute is the value beneath. */
+static bool declared_d(actx * c, const GVEC_Svg_Element * target, text_span * out) {
+  if (!c->style) {
+    GVEC_Result r = gvec_svg_style_context_new(c->doc, NULL, c->allocator, &c->style);
+    if (r == GVEC_OK) {
+      r = gvec_svg_document_instances(c->style, &c->instances);
+    }
+    if (r != GVEC_OK) {
+      if (r == GVEC_ERR_OOM) {
+        c->error = r;
+      }
+      gvec_svg_style_context_free(c->style);
+      c->style = NULL;
+      c->instances = NULL;
+      return false;
+    }
+  }
+  GVEC_Svg_Style_Specified spec;
+  GVEC_Result r = gvec_svg_get_specified(c->style, c->instances[target->order], GVEC_SVG_PROP_D, &spec);
+  if (r == GVEC_ERR_OOM) {
+    c->error = r;
+  }
+  if (r != GVEC_OK || !spec.computed ||
+      (spec.source != GVEC_SVG_STYLE_FROM_STYLE_SHEET && spec.source != GVEC_SVG_STYLE_FROM_STYLE_ATTRIBUTE)) {
+    return false;
+  }
+  const char * text = spec.computed;
+  size_t n = strlen(text);
+  if (n == 4 && memcmp(text, "none", 4) == 0) {
+    *out = (text_span){text, n};
+    return true;
+  }
+  if (n > 6 && memcmp(text, "path(", 5) == 0 && text[n - 1] == ')') {
+    text += 5;
+    n -= 6;
+  }
+  if (n < 2 || (text[0] != '"' && text[0] != '\'') || text[n - 1] != text[0]) {
+    return false;
+  }
+  *out = (text_span){text + 1, n - 2};
+  return true;
 }
 
 GVEC_Result gvec_svg_animate(const GVEC_Svg_Document * base, double time_ms, GVEC_Diagnostics * diagnostics, GVEC_Svg_Document ** out) {
@@ -1910,7 +1978,19 @@ GVEC_Result gvec_svg_animate(const GVEC_Svg_Document * base, double time_ms, GVE
         running run;
         memset(&run, 0, sizeof run);
         const GVEC_Svg_Attribute * written = attr_of(a->target, a->attr);
-        if (written) {
+        text_span declared;
+        if (a->cls == CLS_D && reads_beneath(&c, order, g, h) && declared_d(&c, a->target, &declared)) {
+          /* A `d` a style sheet declares is beneath the animation, not the attribute it beats. */
+          run.have = true;
+          if (!(declared.n == 4 && memcmp(declared.s, "none", 4) == 0)) {
+            GVEC_Svg_Attribute typed;
+            type_value(&c, a->target, a->attr, declared, &typed);
+            run.numeric = gvec_anim_value_of(&typed, &vc, &run.value);
+          }
+          if (!run.numeric) {
+            run.text = declared;
+          }
+        } else if (written) {
           GVEC_Svg_Attribute typed = *written;
           if (a->cls == CLS_D || written->cls == GVEC_SVG_ATTR_RAW) {
             type_value(&c, a->target, a->attr, trim(written->raw, written->raw_length), &typed);

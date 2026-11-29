@@ -927,7 +927,8 @@ stop what a set of documents can make, the load's limits (elements, depth, entit
 to what is drawn. `tests/fuzz/fuzz_resolver.c` drives the three paths with arbitrary answers.
 
 **S11 `d`, `pathLength` and the property forms.** The `d` property (SVG 2 makes it a property whose value is a string of path data) overrides the attribute where a style says
-it; the data is read as the attribute's is, and data with an error keeps what came before it. `pathLength` scales `stroke-dasharray` and `stroke-dashoffset` by the length of the
+it; the data is read as the attribute's is, and data with an error keeps what came before it. A `none` a style sheet or a `style` attribute declares is no
+path data, and the element draws nothing (SVG 2, 9.3); `none` only as the initial value leaves the attribute. `pathLength` scales `stroke-dasharray` and `stroke-dashoffset` by the length of the
 path over it. `translate`, `rotate` (about z; an axis other than z is three-dimensional and the transform is not one this reads) and `scale` are composed before `transform`, in that order. A `style`
 element's `media` is answered by the environment of a screen of the viewport's size in the document's color scheme, and a list that cannot be read is `not all`. A `drop-shadow()` color is any
 color the style layer reads, in its own space.
@@ -1185,9 +1186,11 @@ CSS animation that plays paused at the time). What is a computed style is a gate
 presentation attributes and `discard` are unit tests with the values both browsers gave, and each place they disagree says which is
 followed and why.
 
-**A12 Not done.** `begin`/`end` values that need events, an `accessKey`, the wall clock or a call (`indefinite`), CSS Transitions and
-`timelineBegin` (Tiny 1.2 only) are A2's. A to-animation or an additive animation of `d` takes the `d` attribute as the value beneath it, not
-a `d` a style sheet declares (text interpolates `path()` discretely, so this library interpolates `d` and needs the value beneath it as a path).
+**A12 What is not done, and the value beneath `d`.** Not done: `begin`/`end` values that need events, an `accessKey`, the wall clock or a call (`indefinite`), CSS Transitions and
+`timelineBegin` (Tiny 1.2 only) are A2's. A to-, by- or additive animation of `d` takes as the value beneath it the `d` a style sheet or a
+`style` attribute declares, where one does, and otherwise the attribute: the style of the document as written is read for it (markup interpolates
+`path()` discretely, so this library interpolates `d` itself and needs the value beneath it as a path). A declared `none` is not path data, so the
+animation is discrete from it.
 
 ## Gates
 

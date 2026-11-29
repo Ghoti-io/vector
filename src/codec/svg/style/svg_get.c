@@ -262,9 +262,12 @@ GVEC_Result gvec_svg_get_specified(GVEC_Svg_Style_Context * context, const GVEC_
   GMARK_CSS_Cascade_Entry entry;
   memset(&entry, 0, sizeof entry);
   if (gmark_css_computed_specified(style, context->engine->reg.reads[property], &entry)) {
+    /* A presentation attribute is an author declaration marked as a presentational hint; any other declaration that is neither the user
+     * agent's nor attached to the element is a style sheet's rule. */
     out_specified->source = entry.origin == GMARK_CSS_ORIGIN_USER_AGENT ? GVEC_SVG_STYLE_FROM_USER_AGENT
                             : entry.element_attached                    ? GVEC_SVG_STYLE_FROM_STYLE_ATTRIBUTE
-                                                                        : GVEC_SVG_STYLE_FROM_PRESENTATION;
+                            : entry.presentational_hint                 ? GVEC_SVG_STYLE_FROM_PRESENTATION
+                                                                        : GVEC_SVG_STYLE_FROM_STYLE_SHEET;
     out_specified->important = entry.important;
   }
   const GMARK_CSS_Value * v = gmark_css_computed_root(style, context->engine->reg.reads[property]);

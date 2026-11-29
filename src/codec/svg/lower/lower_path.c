@@ -292,8 +292,9 @@ GVEC_Result gvec_lw_line_path(gvec_lw_ctx * ctx, double x1, double y1, double x2
   return finish(ctx, path, out_kind, out_resource);
 }
 
-/* The path data the `d` property gives an instance when it is not the attribute's own: the computed string, parsed. False with `*usable` left true when the
- * attribute is what is drawn (the property is `none` or says the same); `*usable` false when the string cannot be read as path data. */
+/* The path data the `d` property gives an instance when it is not the attribute's own: the computed string, parsed. False when the attribute is what
+ * is drawn (the property says the same, or is `none` only because nothing declares it). A `none` a style sheet or a `style` attribute declares is
+ * no path data (SVG 2, 9.3): the element draws nothing, whatever its attribute says. */
 static GVEC_Result path_from_property(gvec_lw_ctx * ctx, const GVEC_Svg_Element * element, const GVEC_Svg_Instance * inst, gvec_svg_path * out, bool * from_property) {
   *from_property = false;
   GVEC_Svg_Style_Value v;
@@ -309,7 +310,17 @@ static GVEC_Result path_from_property(gvec_lw_ctx * ctx, const GVEC_Svg_Element 
     n -= 6;
   }
   if (n < 2 || (text[0] != '"' && text[0] != '\'') || text[n - 1] != text[0]) {
-    return GVEC_OK; /* `none` */
+    /* `none`: declared, it beats the attribute as a path would; otherwise it is the initial value and the attribute stands. */
+    GVEC_Svg_Style_Specified spec;
+    r = gvec_svg_get_specified(ctx->style, inst, GVEC_SVG_PROP_D, &spec);
+    if (r != GVEC_OK) {
+      return r == GVEC_ERR_OOM ? r : GVEC_OK;
+    }
+    if (spec.source == GVEC_SVG_STYLE_FROM_STYLE_SHEET || spec.source == GVEC_SVG_STYLE_FROM_STYLE_ATTRIBUTE) {
+      memset(out, 0, sizeof *out);
+      *from_property = true;
+    }
+    return GVEC_OK;
   }
   text++;
   n -= 2;

@@ -390,6 +390,35 @@ TEST(LowerAnimate, PathDataInterpolatesWhenItHasTheSameCommandsAndIsDiscreteOthe
   EXPECT_NEAR(d.max.x, 10, 1e-9) << "L and H differ: discrete, the first value until half way";
 }
 
+TEST(LowerAnimate, TheDOfAStyleSheetIsTheValueBeneathAnAnimationOfD) {
+  // The sheet's `d` beats the attribute, so it is what a to-, by- or additive animation builds on (design A12).
+  const std::string sheet = "<style>#p { d: path(\"M0 0 L30 0 L30 30 Z\") }</style>";
+  Lowered to, by, additive, attribute, plain;
+  At(sheet + "<path id=\"p\" d=\"M0 0 L10 0 L10 10 Z\"><animate attributeName=\"d\" to=\"M0 0 L50 0 L50 50 Z\" dur=\"1s\"/></path>", 500, to);
+  At(sheet + "<path id=\"p\" d=\"M0 0 L10 0 L10 10 Z\"><animate attributeName=\"d\" by=\"M0 0 L20 0 L20 20 Z\" dur=\"1s\" fill=\"freeze\"/></path>", 1500, by);
+  At(sheet + "<path id=\"p\" d=\"M0 0 L10 0 L10 10 Z\"><animate attributeName=\"d\" values=\"M0 0 L2 0 L2 2 Z\" additive=\"sum\" dur=\"1s\" fill=\"freeze\"/></path>",
+      1500, additive);
+  At("<path d=\"M0 0 L10 0 L10 10 Z\" style=\"d: path('M0 0 L30 0 L30 30 Z')\"><animate attributeName=\"d\" to=\"M0 0 L50 0 L50 50 Z\" dur=\"1s\"/></path>",
+      500, attribute);
+  At("<path d=\"M0 0 L10 0 L10 10 Z\"><animate attributeName=\"d\" to=\"M0 0 L50 0 L50 50 Z\" dur=\"1s\"/></path>", 500, plain);
+  EXPECT_NEAR(Bounds(FirstFill(to)).max.x, 40, 1e-9) << "half way from the sheet's 30, not the attribute's 10";
+  EXPECT_NEAR(Bounds(FirstFill(by)).max.x, 50, 1e-9) << "the sheet's 30 and 20 more";
+  EXPECT_NEAR(Bounds(FirstFill(additive)).max.x, 32, 1e-9) << "the sheet's 30 and the value 2";
+  EXPECT_NEAR(Bounds(FirstFill(attribute)).max.x, 40, 1e-9) << "a style attribute's d too";
+  EXPECT_NEAR(Bounds(FirstFill(plain)).max.x, 30, 1e-9) << "with no declaration the attribute is beneath, as before";
+}
+
+TEST(LowerAnimate, ASheetsDNoneIsBeneathAToAnimationOfDAsDiscrete) {
+  // `none` is not path data, so a to-animation from it is discrete: nothing for the first half, then the value.
+  const std::string body = "<style>#p { d: none }</style>"
+                           "<path id=\"p\" d=\"M0 0 L10 0 L10 10 Z\"><animate attributeName=\"d\" to=\"M0 0 L50 0 L50 50 Z\" dur=\"1s\"/></path>";
+  Lowered early, late;
+  At(body, 400, early);
+  At(body, 600, late);
+  EXPECT_EQ(FirstFill(early), nullptr) << "the sheet's none";
+  EXPECT_NEAR(Bounds(FirstFill(late)).max.x, 50, 1e-9);
+}
+
 TEST(LowerAnimate, AnAttributeThatIsNotAPropertyIsAnimatedInTheDocument) {
   Lowered points, offset, href, view_box;
   At("<polygon points=\"0,0 10,0 10,10\"><animate attributeName=\"points\" to=\"0,0 20,0 20,20\" dur=\"1s\"/></polygon>", 500, points);

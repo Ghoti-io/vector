@@ -375,6 +375,7 @@ typedef enum GVEC_Svg_Style_Source {
   GVEC_SVG_STYLE_FROM_PRESENTATION,    ///< A presentation attribute.
   GVEC_SVG_STYLE_FROM_USER_AGENT,      ///< The user agent style sheet of SVG 2 (`display: none` of a `defs`, `overflow: hidden` of a nested `svg`).
   GVEC_SVG_STYLE_FROM_STYLE_ATTRIBUTE, ///< The `style` attribute.
+  GVEC_SVG_STYLE_FROM_STYLE_SHEET,     ///< A rule of a style sheet: a `style` element, an `@import`ed sheet, or one the caller adds.
   GVEC_SVG_STYLE_FROM_COUNT
 } GVEC_Svg_Style_Source;
 

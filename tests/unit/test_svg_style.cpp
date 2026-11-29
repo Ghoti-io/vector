@@ -182,6 +182,18 @@ TEST(SvgStyleCascade, StyleBeatsPresentationAndImportantBeatsBoth) {
   EXPECT_EQ(spec.source, GVEC_SVG_STYLE_FROM_INHERITANCE);
 }
 
+TEST(SvgStyleCascade, ARuleOfAStyleSheetIsNotReportedAsThePresentationAttributeItBeats) {
+  Styled s(Svg("", "<style>#a { fill: blue } #b { stroke: green }</style><rect id=\"a\" fill=\"red\"/><rect id=\"b\" fill=\"red\"/>"));
+  EXPECT_EQ(s.Get("a", GVEC_SVG_PROP_FILL).paint.color.color.rgba[2], 1.0) << "the rule beats the attribute";
+  GVEC_Svg_Style_Specified spec;
+  ASSERT_EQ(gvec_svg_get_specified(s.context, s.Of("a"), GVEC_SVG_PROP_FILL, &spec), GVEC_OK);
+  EXPECT_EQ(spec.source, GVEC_SVG_STYLE_FROM_STYLE_SHEET);
+  ASSERT_EQ(gvec_svg_get_specified(s.context, s.Of("b"), GVEC_SVG_PROP_STROKE, &spec), GVEC_OK);
+  EXPECT_EQ(spec.source, GVEC_SVG_STYLE_FROM_STYLE_SHEET) << "a rule with no attribute beneath it";
+  ASSERT_EQ(gvec_svg_get_specified(s.context, s.Of("b"), GVEC_SVG_PROP_FILL, &spec), GVEC_OK);
+  EXPECT_EQ(spec.source, GVEC_SVG_STYLE_FROM_PRESENTATION) << "the attribute, where no rule declares the property";
+}
+
 TEST(SvgStyleCascade, TheAttributeOnlySpellings) {
   Styled s(Svg("width=\"100\" height=\"50\"",
       "<rect id=\"r\" x=\"10\" y=\"5\" width=\"20\" height=\"6\" rx=\"2\" stroke-width=\"2\"/>"));
