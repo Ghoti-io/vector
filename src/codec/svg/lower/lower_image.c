@@ -378,7 +378,6 @@ static GVEC_Result decode_image(gvec_lw_ctx * ctx, const GVEC_Svg_Element * e, c
   GIMG_Load_Options load;
   memset(&load, 0, sizeof load);
   load.limits = &image_limits;
-  load.strictness = GIMG_NORMAL;
   GIMG_Decode_Options decode;
   memset(&decode, 0, sizeof decode);
   decode.limits = &image_limits;
