@@ -749,6 +749,29 @@ TEST(LowerText, AnEmphasisStringIsDrawnInTheSpansFontAndAMarkTurnsWithItsCharact
   EXPECT_DOUBLE_EQ(turned.Item(1).map.m[1][0], 1.0) << "the mark is turned with A, about A's origin";
 }
 
+TEST(LowerText, AnEmphasisStringOfEightCodePointsMarksEveryCharacterOfALongRun) {
+  // A string mark is its first grapheme cluster, up to eight code points, each a glyph: here x and seven acute accents over each of 24
+  // characters, 8 mark glyphs for each besides its own glyph. That is more than the 4 glyphs for each character that the text itself takes, so
+  // the glyphs of the marks need their own room.
+  Fonts f;
+  Lowered l;
+  const std::string acute = "\xCC\x81";
+  std::string cluster = "x";
+  for (int k = 0; k < 7; k++) {
+    cluster += acute;
+  }
+  ASSERT_TRUE(LowerText(f, "x=\"0\" y=\"100\" style=\"text-emphasis-style: '" + cluster + "'\"", std::string(24, 'A'), l));
+  EXPECT_EQ(l.Refusals(), (size_t) 0);
+  ASSERT_EQ(l.Items(), (size_t) (1 + 24 * 8));  // the run, then each glyph of each A's mark
+  size_t glyphs = 0;
+  for (size_t i = 1; i < l.Items(); i++) {
+    GSHSCENE_Glyph_Run mark;
+    ASSERT_TRUE(ReadRun(l, i, mark));
+    glyphs += mark.glyph_count;
+  }
+  EXPECT_EQ(glyphs, (size_t) (24 * 8));
+}
+
 TEST(LowerText, InVerticalTextEmphasisMarksStandUprightBesideTheColumn) {
   // right (the initial value) puts them to the right of the column, `left` to its left. The text is set on its central baseline at x 200.
   Fonts f;

@@ -3316,8 +3316,10 @@ static GVEC_Result text_layout(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst
     }
     t.tpaths[k].measured = held[k];
   }
-  tglyph * glyphs = gvec_arena_array(&ctx->arena, t.count * 4 + 4, sizeof *glyphs, sizeof(double));
-  size_t glyph_capacity = t.count * 4 + 4 + t.count * (sizeof t.styles[0].emphasis_text / sizeof t.styles[0].emphasis_text[0]); /* and the emphasis marks */
+  /* Four glyphs for each character of the text, and room for the emphasis marks: up to a cluster of eight glyphs for each. The array is
+   * allocated at the capacity the layout and the marks are bounded by, so the two cannot disagree. */
+  const size_t glyph_capacity = t.count * 4 + 4 + t.count * (sizeof t.styles[0].emphasis_text / sizeof t.styles[0].emphasis_text[0]);
+  tglyph * glyphs = gvec_arena_array(&ctx->arena, glyph_capacity, sizeof *glyphs, sizeof(double));
   if (!glyphs) {
     return GVEC_ERR_OOM;
   }
