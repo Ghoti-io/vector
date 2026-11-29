@@ -383,9 +383,7 @@ static GVEC_Result decode_image(gvec_lw_ctx * ctx, const GVEC_Svg_Element * e, c
   decode.limits = &image_limits;
 
   GIMG_Stream * stream = NULL;
-  GIMG_Diagnostics diag;
-  memset(&diag, 0, sizeof diag);
-  gimg_diagnostics_init(&diag, NULL);
+  GIMG_Diagnostics diag = GIMG_DIAGNOSTICS_INIT;
   GIMG_Doc * doc = NULL;
   GIMG_Raster * raster = NULL;
   GIMG_Raster * converted = NULL;

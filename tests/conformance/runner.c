@@ -162,9 +162,7 @@ static GIMG_Raster * load_reference(const char * path, const char ** why) {
     *why = "reference stream";
     return NULL;
   }
-  GIMG_Diagnostics diag;
-  memset(&diag, 0, sizeof diag);
-  gimg_diagnostics_init(&diag, NULL);
+  GIMG_Diagnostics diag = GIMG_DIAGNOSTICS_INIT;
   GIMG_Doc * doc = NULL;
   GIMG_Raster * out = NULL;
   if (gimg_doc_load(stream, NULL, &diag, &doc) != GIMG_OK || gimg_doc_item_count(doc) < 1) {
