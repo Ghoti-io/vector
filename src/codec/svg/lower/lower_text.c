@@ -2372,9 +2372,10 @@ GVEC_Result gvec_lw_text_shape_run(tctx * t, const GVEC_Fonts * fonts, size_t fr
     combinable(t, st, from, to, comb);
     size_t start = 0;
     for (size_t i = 1; i <= count; i++) {
-      const bool split = comb[start] ? !comb[i] || i == count || (st->combine > 1 && (cps[i] < '0' || cps[i] > '9'))
-                                     : comb[i] || upright(st, cps[i]) != upright(st, cps[start]);
-      if (i == count || split) {
+      /* The end of the text is tested first: comb[count] and cps[count] are past it, and never read. */
+      const bool split = i == count ||
+          (comb[start] ? !comb[i] || (st->combine > 1 && (cps[i] < '0' || cps[i] > '9')) : comb[i] || upright(st, cps[i]) != upright(st, cps[start]));
+      if (split) {
         SEG(seg_count, 0) = start;
         SEG(seg_count, 1) = i - start;
         SEG(seg_count, 2) = comb[start] ? 3 : upright(st, cps[start]) ? 2 : 0;
