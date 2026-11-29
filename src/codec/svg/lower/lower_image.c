@@ -367,7 +367,7 @@ static GVEC_Result decode_image(gvec_lw_ctx * ctx, const GVEC_Svg_Element * e, c
   }
   const uint64_t remaining = budget - ctx->image_decoded;
   GIMG_Limits image_limits;
-  memset(&image_limits, 0, sizeof image_limits);
+  gimg_limits_default(&image_limits);
   image_limits.max_decoded_pixels = limits->max_image_pixels;
   /* The decoder's cap is on its largest single allocation, which is the raster; its working buffers are small beside it, so the cap is
    * never below a floor that holds them, and the raster is held to the budget exactly after it is decoded (never allocating more than the
@@ -376,10 +376,10 @@ static GVEC_Result decode_image(gvec_lw_ctx * ctx, const GVEC_Svg_Element * e, c
   const uint64_t cap = remaining > floor_bytes ? remaining : floor_bytes;
   image_limits.max_memory = cap > (uint64_t) SIZE_MAX ? SIZE_MAX : (size_t) cap;
   GIMG_Load_Options load;
-  memset(&load, 0, sizeof load);
+  gimg_load_options_default(&load);
   load.limits = &image_limits;
   GIMG_Decode_Options decode;
-  memset(&decode, 0, sizeof decode);
+  gimg_decode_options_default(&decode);
   decode.limits = &image_limits;
 
   GIMG_Stream * stream = NULL;
