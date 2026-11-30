@@ -532,11 +532,20 @@ TEST(LowerMaskLayers, AMaskBorderRepeatsStretchesRoundsOrSpacesItsEdges) {
 }
 
 TEST(LowerMaskLayers, AMaskBorderRepeatedInMoreThanTheLoweringDrawsIsRefused) {
-  Masked m;
-  // the slices at the sides are 49.9% of the image each, so that the middle of an edge is a thousandth of it: it repeats about four hundred times along the 40 of room
-  Lower("mask-border-source: linear-gradient(black, transparent); mask-border-slice: 5 49.9%; mask-border-width: 5px; mask-border-repeat: repeat", m);
-  EXPECT_NE(m.l.Refusal(GVEC_LOWER_LIMIT), nullptr) << "more tiles along an edge than the lowering keeps";
-  EXPECT_EQ(m.l.Items(), (size_t) 0);
+  // the slices at the sides are 49.9% of the image each, so that the middle of an edge is a thousandth of it: it repeats about four hundred times along the 40 of room,
+  // whether the tiles are cut off at the ends, rounded to fit or spaced out; each of the three counts its own tiles
+  const char * base = "mask-border-source: linear-gradient(black, transparent); mask-border-slice: 5 49.9%; mask-border-width: 5px; mask-border-repeat: ";
+  for (const char * repeat : {"repeat", "round", "space"}) {
+    Masked m;
+    Lower(std::string(base) + repeat, m);
+    ASSERT_NE(m.l.Refusal(GVEC_LOWER_LIMIT), nullptr) << repeat << ": more tiles along an edge than the lowering keeps";
+    EXPECT_NE(std::string(m.l.Refusal(GVEC_LOWER_LIMIT)->message).find("mask border"), std::string::npos) << repeat << ": the refusal is the border's, not some other limit";
+    EXPECT_EQ(m.l.Items(), (size_t) 0) << repeat;
+  }
+  Masked stretched;
+  Lower(std::string(base) + "stretch", stretched);
+  EXPECT_EQ(stretched.l.Refusal(GVEC_LOWER_LIMIT), nullptr) << "the same border stretched is one piece an edge";
+  EXPECT_TRUE(stretched.has_mask);
 }
 
 TEST(LowerMaskLayers, AMaskBorderOfAnImageTakesAutoWidthsFromItsSlices) {
