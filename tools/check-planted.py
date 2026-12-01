@@ -1220,6 +1220,7 @@ def text_diff_stage(work, only, quiet):
         if only and rule != "control" and not rule.startswith(only):
             continue
         status, out = text_diff_run(os.path.join(work, "td-%02d" % n), edits, classify)
+        shutil.rmtree(os.path.join(work, "td-%02d" % n), ignore_errors=True)
         if status is None:
             print("check-planted: the text-diff plant %s (%s) does not build:\n%s" % (rule, what, out), file=sys.stderr)
             return bad + 1
@@ -1404,6 +1405,8 @@ def main():
         cases = [c for c in cases if any(edit[0] in wanted for edit in c[1])]
     for n, (rule, edits, what) in enumerate(cases):
         status, log = build_and_test(os.path.join(work, "plant-%02d" % n), edits)
+        # Each plant leaves its archive and a linked copy of every test, hundreds of megabytes: a full sweep would fill the disk it runs on.
+        shutil.rmtree(os.path.join(work, "plant-%02d" % n), ignore_errors=True)
         if status == "broken":
             print("check-planted: the plant %s (%s) does not build:\n%s" % (rule, what, log), file=sys.stderr)
             return 1
