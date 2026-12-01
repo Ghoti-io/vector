@@ -66,6 +66,9 @@ the layout is replaced, whoever replaces it keeps the probe fed, or reimplements
 - a line of `classify.tsv` that accepts no difference (`STALE`): the code no longer differs there, so the line goes;
 - a case with no reference, a reference with no case, a reference file that is not what `INDEX.tsv` recorded (a hand edit), a manifest that
   does not account for every case, or the dump failing;
+- a dump that is not the same when the font files are found in another order (it dumps a second time from copies of the fonts under names
+  that list them differently): a character that several faces have, taken by a fallback that names no family, would come from a different
+  face on another host, so the cases name every face they use;
 - the conformance corpus not being fetched under `GHOTI_ORACLE_REQUIRED=1`. Without it the corpus's documents are `SKIPPED`, with their
   number in the summary, and the others are compared.
 

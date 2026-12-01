@@ -1214,8 +1214,8 @@ difference as `case: text record:index field: reference X, output Y (differ by D
 (`glyph:3 x` is the fourth glyph's position, `ch` the character it is of); a `piece` or `pg` difference is in the scene the lowering emits;
 `line` is a wrapped line's box; `diag` is a diagnostic; a record `missing from the output` is a glyph, line or run that is gone, and one
 `not in the reference` is new. A `STALE` line is an entry of the classification that accepts no difference: the code no longer differs
-there. A reference file that is not what `INDEX.tsv` recorded, a case with no reference and a reference with no case each fail on their
-own.
+there. A reference file that is not what `INDEX.tsv` recorded, a case with no reference, a reference with no case, and a dump that changes when
+the font files are found in another order each fail on their own.
 
 **How to classify a difference.** Decide whether the new output is right. If it is a defect, fix the code. If it is a decision (the
 layout now does what a specification says, or a quantization moves a position in its last bits), add a line to

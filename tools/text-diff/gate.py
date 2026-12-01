@@ -471,6 +471,39 @@ def run_dump(dump, out_dir, definitions, only=None):
     return produced
 
 
+def shuffled_definitions(definitions, work):
+    """The same sets with every font file copied under a name that sends the directory listing in another order (a hash of the name leads it).
+    A character that more than one face has, found by a fallback that names no family, is taken from the first of them in the listing, so a
+    dump that depends on the order the fonts are found in differs between two hosts; a case that does shows here, on one."""
+    out = []
+    for name, root, files, fonts, aliases, flags, available in definitions:
+        copies = []
+        for i, directory in enumerate(fonts):
+            dst = os.path.join(work, name, str(i))
+            shutil.rmtree(dst, ignore_errors=True)
+            os.makedirs(dst)
+            for fn in sorted(os.listdir(directory)):
+                lead = hashlib.sha256(("shuffle" + fn).encode()).hexdigest()[:6]
+                shutil.copy(os.path.join(directory, fn), os.path.join(dst, lead + "-" + fn))
+            copies.append(dst)
+        out.append((name, root, files, copies, aliases, flags, available))
+    return out
+
+
+def check_order_independence(dump, out, definitions):
+    """The dump must not depend on the order the fonts are found in: dump again from copies of the fonts listed in another order, and require
+    the same bytes. `out` holds the first dump."""
+    again = out.rstrip("/") + "-shuffled"
+    run_dump(dump, again, shuffled_definitions(definitions, again + "-fonts"))
+    shutil.rmtree(again + "-fonts", ignore_errors=True)
+    first, second = dict(tree_digest(out)), dict(tree_digest(again))
+    shutil.rmtree(again, ignore_errors=True)
+    if first != second:
+        names = sorted(k for k in set(first) | set(second) if first.get(k) != second.get(k))
+        raise Failure("the dump depends on the order the fonts are found in (a character that several faces have is taken from whichever comes first): %s%s" % (
+            ", ".join(names[:5]), " and %d more" % (len(names) - 5) if len(names) > 5 else ""))
+
+
 def tree_digest(top):
     entries = []
     for base, _, names in os.walk(top):
@@ -490,6 +523,7 @@ def cmd_check(args):
         check_reference_files(REF, index_files)
         definitions = set_definitions()
         produced = run_dump(args.dump, args.out, definitions)
+        check_order_independence(args.dump, args.out, definitions)
     except Failure as e:
         print("check-text-diff: FAIL: %s" % e, file=sys.stderr)
         return 1
@@ -505,6 +539,7 @@ def cmd_check(args):
     report(r)
     if not r.ok:
         return 1
+    print("check-text-diff: the dump is the same with the fonts found in another order")
     print("check-text-diff: ok (reference made at vector %s)" % header.get("vector-commit", "?").split("\t")[0])
     return 0
 
@@ -692,6 +727,40 @@ def selftest():
         expect("a case with no reference fails", not r.ok and any("s2" in p for p in r.problems))
         r = compare_sets(ref_dir, out_dir, {("t", "s1"): "x", ("t", "gone"): "x"}, [], {"t": ["s1"]})
         expect("a reference with no case fails", not r.ok and any("gone" in p for p in r.problems))
+
+        # the digest that the order check compares
+        a, b = os.path.join(work, "da"), os.path.join(work, "db")
+        write(os.path.join(a, "t", "x.txt"), "one\n")
+        write(os.path.join(b, "t", "x.txt"), "one\n")
+        same = tree_digest(a) == tree_digest(b)
+        write(os.path.join(b, "t", "x.txt"), "two\n")
+        expect("the order check's digest equals for equal trees and differs for a changed file", same and tree_digest(a) != tree_digest(b))
+        write(os.path.join(work, "fonts", "f.ttf"), "font")
+        copies = shuffled_definitions([("t", work, [], [os.path.join(work, "fonts")], [], [], True)], os.path.join(work, "shuffled"))
+        listing = os.listdir(copies[0][3][0])
+        expect("a font directory is copied under names that lead with a hash", len(listing) == 1 and listing[0].endswith("-f.ttf") and listing[0] != "f.ttf")
+
+        # the order check, run against a stand-in for the dump tool: one whose output is the first font file it finds (it depends on the order),
+        # and one whose output does not
+        fonts_dir = os.path.join(work, "fonts4")
+        for name in ("a.ttf", "b.ttf", "c.ttf", "d.ttf"):
+            write(os.path.join(fonts_dir, name), name)
+        svg = os.path.join(work, "cases4", "one.svg")
+        write(svg, "<svg/>")
+        definitions = [("t", os.path.join(work, "cases4"), [svg], [fonts_dir], [], [], True)]
+        for label, body, expect_fail in (("a dump that takes the first font file it finds", "names = sorted(os.listdir(fonts[0]))\ntext = names[0].split('-')[-1]\n", True),
+                                         ("a dump that does not look at the order", "text = 'same'\n", False)):
+            tool = os.path.join(work, "fake-dump-%d" % int(expect_fail))
+            write(tool, "#!/usr/bin/env python3\nimport os, sys\nargs = sys.argv[1:]\nfonts = [args[i + 1] for i, a in enumerate(args) if a == '--fonts']\n"
+                  "out = args[args.index('--out') + 1]\n" + body + "os.makedirs(os.path.join(out), exist_ok=True)\nopen(os.path.join(out, 'one.txt'), 'w').write(text)\n")
+            os.chmod(tool, 0o755)
+            try:
+                run_dump(tool, os.path.join(work, "first4"), definitions)
+                check_order_independence(tool, os.path.join(work, "first4"), definitions)
+                failed = False
+            except Failure:
+                failed = True
+            expect("the order check %s for %s" % ("fails" if expect_fail else "passes", label), failed == expect_fail)
 
         # the manifest's accounting
         cases = os.path.join(work, "cases")
