@@ -87,7 +87,7 @@ make install PREFIX=/your/prefix
 ```
 
 Dependencies are found by pkg-config only: `cutil`, `compress`, `unicode`, `markup`, `shape-scene`,
-`shape-geometry`, `color`, `math`, `font` and `image`, each
+`shape-geometry`, `color`, `math`, `font`, `layout-inline` and `image`, each
 installed into a prefix (the suite repository's `install.sh` builds them all in order).
 `make help` lists every target.
 
@@ -98,7 +98,7 @@ installed into a prefix (the suite repository's `install.sh` builds them all in 
 * `check-fp-contract`, `check-libm`, `check-no-x87`: no fused multiply-add, no libm, no x87, so a
   result is the same bits on every target.
 * `check-edges`: this library includes and links only `cutil`, `compress`, `unicode`, `markup`, `shape-scene`,
-  `shape-geometry`, `color`, `math`, `font` and `image`.
+  `shape-geometry`, `color`, `math`, `font`, `layout-inline` and `image`.
   No renderer is reachable from it; its tests and examples may link one.
 * `check-front-end`: no include of `shape-scene/scene.h` (publishing a scene is the application's),
   and no reference to a function that reads the environment, the locale or the clock.

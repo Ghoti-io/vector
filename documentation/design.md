@@ -697,7 +697,7 @@ whatever the face, Firefox's sub- and superscripts follow the curve above, and C
 
 **H30e Emphasis marks.** `text-emphasis-style`, `-color` and `-position` (CSS Text Decoration 4, "Additional Controls for Emphasis Marks") put a mark on
 each typographic character unit (grapheme cluster, UAX #29) that takes one: not a separator alone, not punctuation other than the symbols the module
-lists, not a control or unassigned character (font's `gfnt_emphasis_marks_unit`, which font's own paragraph layout uses too). The mark is the style's
+lists, not a control or unassigned character (`layout-inline`'s `glayinline_emphasis_marks_unit`, which its paragraph layout uses too). The mark is the style's
 character (`filled` and `open` of `dot`, `circle`, `double-circle`, `triangle`, `sesame`, whose code points the module gives; the cascade resolves
 a lone `filled` or `open` to a circle in horizontal text and a sesame in vertical text), or the first grapheme cluster of a string, in the span's
 fonts at half the size with the `ruby` feature, centered on its unit's advance (a cluster of several units shares its advance), outside the text's
@@ -1199,7 +1199,7 @@ animation is discrete from it.
 | `check-fp-contract` | a compile-flag set without `-ffp-contract=off`, or with fast math |
 | `check-libm` | any reference to or definition of a libm function |
 | `check-no-x87` | an x87 instruction in the objects |
-| `check-edges` | an include or a linked library outside `cutil`, `compress`, `unicode`, `markup`, `shape-scene`, `shape-geometry`, `color`, `math`, `font`, `image`; so no renderer |
+| `check-edges` | an include or a linked library outside `cutil`, `compress`, `unicode`, `markup`, `shape-scene`, `shape-geometry`, `color`, `math`, `font`, `layout-inline`, `image`; so no renderer |
 | `check-front-end` | an include of `shape-scene/scene.h`; a reference to `getenv`, `setlocale`, `localeconv`, a clock, or a C-library decimal reader; an object of the lowering that references the `markup` library or the loader |
 | `check-gates` | runs each gate above on a control, a planted violation and an empty population |
 | `check-test-data` | a fixture, a fuzz seed, a vector, a reason table or a namespace list that is not what its generator writes |

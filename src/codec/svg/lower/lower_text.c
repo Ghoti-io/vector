@@ -46,7 +46,7 @@
 #include <ghoti.io/unicode/char.h>
 #include <ghoti.io/unicode/utf.h>
 #include <ghoti.io/font/glyph.h>
-#include <ghoti.io/font/layout.h>
+#include <ghoti.io/layout-inline/layout.h>
 #include <ghoti.io/font/metrics.h>
 #include <ghoti.io/image/image.h>
 #include <ghoti.io/shape-scene/image.h>
@@ -2902,7 +2902,7 @@ static uint32_t emphasis_code_point(int shape, bool open) {
 /*
  * Emphasis marks (CSS Text Decoration 4, "Additional Controls for Emphasis Marks"), added to `glyphs` after the text's own glyphs, once its layout
  * is done and before vertical text is put back: one for each typographic character unit (grapheme cluster) of a span with a `text-emphasis-style`
- * that gfnt_emphasis_marks_unit() says takes one ("not drawn for" separators, most punctuation, controls). The mark is the style's character (or the
+ * that glayinline_emphasis_marks_unit() says takes one ("not drawn for" separators, most punctuation, controls). The mark is the style's character (or the
  * string's first cluster) in the span's fonts at half its size with the `ruby` feature ("drawn using the element's font settings with the addition of
  * the ruby feature and the size scaled down 50%"), centered on the unit's advance, outside the text's over (or under) edge, "as if each character was
  * assigned the mark as its ruby annotation text". In a vertical typographic mode the marks stay upright ("they do not rotate to match the writing
@@ -2987,7 +2987,7 @@ static GVEC_Result emphasis_marks(gvec_lw_ctx * ctx, tctx * t, const GVEC_Svg_El
       }
       const size_t u = st->rtl ? units - 1 - index : index;
       static const uint32_t replacement = 0xFFFC;
-      const bool marked = gl->combined ? gfnt_emphasis_marks_unit(&replacement, 1) : gfnt_emphasis_marks_unit(cps + c, c_end - c);
+      const bool marked = gl->combined ? glayinline_emphasis_marks_unit(&replacement, 1) : glayinline_emphasis_marks_unit(cps + c, c_end - c);
       c = c_end;
       if (!marked) {
         continue;

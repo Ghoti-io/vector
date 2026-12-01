@@ -1136,7 +1136,7 @@ PLANTS += [
     ('FV6', 'src/codec/svg/lower/lower_text.c', '    st->forbid_synthesis |= GFNT_SYNTHESIS_NO_POSITION;', '    st->forbid_synthesis |= 0;', 'font-synthesis-position: none forbids nothing'),
     # emphasis marks (design.md H30e)
     ('EM1', 'src/codec/svg/lower/lower_text.c', '        oy = st->emphasis_under ? y1 + ascent : y0 - descent;', '        oy = y0 - descent;', 'text-emphasis-position: under draws the marks over'),
-    ('EM2', 'src/codec/svg/lower/lower_text.c', ': gfnt_emphasis_marks_unit(cps + c, c_end - c);', ': c_end > c;', 'punctuation and spaces take marks'),
+    ('EM2', 'src/codec/svg/lower/lower_text.c', ': glayinline_emphasis_marks_unit(cps + c, c_end - c);', ': c_end > c;', 'punctuation and spaces take marks'),
     ('EM3', 'src/codec/svg/lower/lower_text.c', '      piece->has_color = glyphs[g].mark != 0;', '      piece->has_color = false;', 'a mark is painted with the fill, not text-emphasis-color'),
     ('EM4', 'src/codec/svg/lower/lower_text.c', '        oy = st->emphasis_left ? y1 + advance : y0;', '        oy = y0;', 'left puts vertical marks on the right'),
     ('EM5', 'src/codec/svg/lower/lower_text.c', '      const double cx = x0 + (x1 - x0) * ((double) u + 0.5) / (double) units;', '      const double cx = x0 + (x1 - x0) * ((double) u + 0.0) / (double) units;', 'a mark is put at the start of its character, not its middle'),
