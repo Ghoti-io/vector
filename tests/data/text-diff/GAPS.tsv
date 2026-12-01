@@ -1,0 +1,54 @@
+# The rows of the list of behaviours of this library's text layout that a paragraph layout may not share, which MANIFEST.tsv and the
+# classification of tests/ref-text name. Tab separated: id, the behaviour.
+D1	A negative advance (letter or word spacing past a glyph's advance, a large negative kern) must not fail the layout
+D2	text-indent in a right-to-left paragraph is from the right edge
+D3	An allocation failure while probing for a vertical form must be reported, not swallowed
+D4	A line break inside a kerned pair or a joining form reshapes the line's ends in their own context
+G1	font-variant-caps and font-variant-position with synthesis, and the font-synthesis-small-caps and font-synthesis-position bans; bold and oblique synthesis
+G2	Variation settings, per face: wght, wdth, slnt, ital, opsz and font-variation-settings, each clamped to its face, a fallback face at its own location
+G3	font-size-adjust per face, from each face's own x-height
+G4	text-combine-upright: all and digits, the box boundary rule, the squeeze to one em
+G5	text-orientation per span, and the legacy glyph-orientation-vertical; the vertical writing modes
+G6	unicode-bidi bidi-override and isolate-override, and a span's own direction
+G7	Spans that differ only in letter-spacing, word-spacing, line-height, paint or emphasis are shaped together, so kerning and joining cross them
+G8	A font-size 0 span draws nothing and takes no room
+G9	Any ratio of font sizes and any inline-size is drawn; no range limit on sizes
+G10	letter-spacing is not applied to cursive scripts
+G11	word-spacing applies after U+00A0 as well as U+0020
+G12	The spacing after a line's last character is not part of the line's width, for breaking, alignment and the box
+G13	dominant-baseline and alignment-baseline, with each run's own face's baselines
+G14	baseline-shift: lengths, percentages, sub and super (from the face, else a fraction of the size), nested shifts add
+G15	The line box: from each span's primary face, half-leading unrounded, baseline shifts do not grow it, the gap of line-height normal split per span
+G16	The strut of the text element on every line, also when it has no characters of its own
+G18	White space: xml:space, white-space and white-space-collapse per element, collapsing across spans, segment breaks between ideographs
+G19	Forced breaks in text that is not wrapped: U+2028, U+2029, U+0085, U+000D and U+0009
+G20	Spaces at a line's end: dropped, hanging, preserved and counted by text-anchor; U+3000
+G21	An emergency break narrower than one letter still breaks by a cluster
+G22	word-break break-all: between which characters
+G23	word-break keep-all and line-break loose, normal, strict and anywhere
+G24	text-indent: first line, hanging, each-line, percentages and negative values
+G25	text-wrap-style balance, pretty and stable; text-wrap-mode nowrap
+G26	Soft hyphens: which face gives the hyphen, hyphens none and manual, after an ideograph
+G27	A soft hyphen whose hyphen does not fit, and one at a break in a shape
+G29	text-anchor and text-align of wrapped lines, text-align-last; an overflowing line
+G30	Justification: text-align justify, text-justify, which characters are opportunities
+G31	Justification of an unbounded line, a truncated line or the last line
+G32	The orientation of each character in vertical text (upright, sideways, by vertical forms)
+G33	Upright text of a right-to-left script
+G34	Vertical text: anchors, decorations, emphasis, textLength, a path, wrapped columns
+G35	Text in a shape: several stretches on one line, filled in the direction of the text
+G36	Shapes: basic shapes, paths with even-odd and nonzero holes, transforms, shape-padding, shape-margin, shape-subtract
+G37	Text that does not fit a shape is not drawn
+G38	Finding the highest position at which a stretch takes the text
+G39	A stretch whose first piece does not fit is skipped
+G40	The height of the line box that a shape is asked with
+G41	Vertical frames: shapes with vertical writing modes
+G42	More than one shape-inside shape, outside-shape and images are refused
+N2	What the layout gives back about each glyph: its own advance apart from the spacing after it
+N4	Positions before positioning: per-character x, y, dx, dy and rotate, chunks, bidi per chunk
+N6	letter-spacing turns ligatures off
+N7	Which glyphs are hyphens, hanging or synthetic (decorations of wrapped text)
+N9	Emphasis marks need room in wrapped lines
+S9	inline-size specifics: the area's place, ignored positions, right to left, percentages, text on a path, zero
+S11	Limits and quantization: refusal limits, and positions in the layout's own grid
+S12	Changes expected of a move: text-autospace, text-spacing-trim, bidi over the whole chunk, vertical orientation, trailing spacing

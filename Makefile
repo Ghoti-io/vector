@@ -449,6 +449,31 @@ check-lower-gate: $(LOWER_GATE) ## Fail unless the recorded list and the publish
 update-lower-goldens: $(LOWER_GATE) ## Rewrite tests/golden/lower from the fixtures (review the diff before committing)
 	@LD_LIBRARY_PATH="$(conf_ld_path)" $(LOWER_GATE) --update --golden tests/golden/lower $(LOWER_FIXTURES)
 
+# The text dump (tools/text-diff/dump.c): what the lowering made of the text of an SVG document, as a canonical text. It reads the
+# lowering's test probe, so it links the static archive, like the unit tests.
+TEXT_DUMP := $(APP_DIR)/tools/text_dump$(EXE_EXTENSION)
+TEXT_DIFF_OUT := $(BUILD_DIR)/text-diff
+
+$(TEXT_DUMP): tools/text-diff/dump.c $(APP_DIR)/$(STATIC_TARGET) $(FLAGS_STAMP) | $(APP_DIR)/$(TARGET) $(LIBVER_GEN)
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(INCLUDE) -o $@ $< $(LDFLAGS) $(SELF_LIBRARY) $(DEP_LIBS)
+
+.PHONY: check-text-diff update-text-diff-ref
+# The text layout's output against the frozen reference in tests/ref-text: every case of the manifest, the other SVG documents with text in
+# tests/data, and the corpus's. Each difference must be accepted by a line of tests/ref-text/classify.tsv, and each line must accept one.
+# The comparison is first shown failing on planted differences. Without the corpus its cases are SKIPPED (counted), and it fails under
+# GHOTI_ORACLE_REQUIRED=1, as the oracle gates do.
+check-text-diff: $(TEXT_DUMP) ## Fail unless the text layout's output equals the frozen reference or every difference is classified
+	@python3 tools/text-diff/gate.py selftest > $(BUILD_DIR)/text-diff-selftest.log 2>&1 || { cat $(BUILD_DIR)/text-diff-selftest.log; exit 1; }
+	@tail -n 1 $(BUILD_DIR)/text-diff-selftest.log
+	@LD_LIBRARY_PATH="$(TEST_LD_PATH)" python3 tools/text-diff/gate.py check --dump $(TEXT_DUMP) --out $(TEXT_DIFF_OUT)
+
+# Rewrite the reference. Deliberate: it says why, it refuses a tree with uncommitted code, cases or tool, and it dumps twice and requires the
+# two to be the same. Review the diff of tests/ref-text before committing it, and record the reason in tests/ref-text/README.md.
+update-text-diff-ref: $(TEXT_DUMP) ## Rewrite tests/ref-text from the current code (REASON="why" is required)
+	@test -n "$(REASON)" || { printf 'update-text-diff-ref: say why the reference changes: make update-text-diff-ref REASON="..."\n' >&2; exit 1; }
+	@LD_LIBRARY_PATH="$(TEST_LD_PATH)" python3 tools/text-diff/gate.py update --dump $(TEXT_DUMP) --out $(TEXT_DIFF_OUT) --reason "$(REASON)"
+
 # The independent document oracle (story 5): the dump tool, then a Python reader of the same documents that shares no
 # code with the library (tools/doc-oracle/oracle.py). It needs the pinned element index for its list of elements.
 DOC_DUMP := $(APP_DIR)/tools/dump$(EXE_EXTENSION)

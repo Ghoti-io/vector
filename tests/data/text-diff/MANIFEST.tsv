@@ -1,0 +1,292 @@
+# The text-diff cases: every case, the behaviour it exercises, and whether its output is expected to change when the text layout moves to the paragraph layout.
+# Tab separated: case, gap id (a row of GAPS.tsv), what it exercises, expected to change (yes, no or unknown), why, status.
+# A status of RUN is a case with an SVG in cases/; BLOCKED has none, and `why` says what the fixture fonts or the format lack.
+d01-negative-kern	D1	a large negative kerning pair (AV kerns negative) with letter-spacing under it	unknown	D1	RUN
+d01-negative-letter-spacing	D1	letter-spacing larger and negative than a glyph's advance	unknown	a negative advance fails layout-inline (D1)	RUN
+d01-negative-letter-spacing-huge	D1	letter-spacing -10000, as the corpus case large-negative	unknown	D1	RUN
+d01-negative-letter-spacing-wrapped	D1	negative letter-spacing in wrapped text	unknown	D1	RUN
+d01-negative-word-spacing	D1	word-spacing past a space's advance	unknown	D1	RUN
+d02-indent-rtl	D2	text-indent in a right-to-left paragraph is from the right edge	unknown	layout-inline indents the left edge unless D2 is fixed	RUN
+d02-indent-rtl-align	D2	RTL indent with text-align start, end and center	unknown	D2	RUN
+d02-indent-rtl-each-line-hanging	D2	RTL with each-line and hanging	unknown	D2	RUN
+d03-oom-vertical-form-probe	D3	an allocation failure while probing a vertical form: layout-inline swallows it	unknown	not expressible in an SVG: needs an allocation-failure harness, which vector's unit tests have and a dump comparison cannot reach	BLOCKED
+d04-arabic-emergency-break	D4	an Arabic word broken in the middle gets final and initial forms at the break	yes	D4	RUN
+d04-arabic-wrapped-words	D4	Arabic words wrapped at spaces	unknown	D4	RUN
+d04-break-all-kerning	D4	word-break break-all across kerning pairs	yes	D4	RUN
+d04-kern-at-emergency-break	D4	a kerned pair split by an emergency break: each line is shaped afresh, so the pair does not kern	yes	no reshaping at a line break (D4)	RUN
+d04-kern-at-space-break	D4	AV AV broken at the space: no pair crosses the break	no	control	RUN
+g01-caps-all-small	G1	all-small-caps: capitals and lower case both small	yes	G1	RUN
+g01-caps-petite	G1	petite-caps with no pcap: the synthetic fallback	yes	G1	RUN
+g01-caps-small-banned	G1	small-caps with font-synthesis-small-caps: none: the face's own forms only, none here	yes	no caps or synthesis ban in layout-inline's style (G1)	RUN
+g01-caps-small-bold	G1	small-caps with a bold face (font-size_px selects optical reduction)	yes	G1	RUN
+g01-caps-small-real-smcp	G1	font-variant-caps small-caps with a face that has smcp/c2sc features: the face's own forms	unknown	no fixture face has smcp: layout-gsub has single substitution lookups but under no smcp feature tag	BLOCKED
+g01-caps-small-span	G1	small-caps on one span of a line: the run's own size and the advance after it	yes	G1	RUN
+g01-caps-small-synthetic	G1	font-variant-caps small-caps on a face with no smcp: synthetic small capitals at the face's scale	yes	layout-inline's style has no caps field (G1)	RUN
+g01-caps-unicase	G1	unicase and titling-caps need the face's features; none has them	yes	G1	RUN
+g01-position-banned	G1	font-synthesis-position: none: no synthesized superscript	yes	G1	RUN
+g01-position-sub	G1	font-variant-position: sub, synthesized	yes	G1	RUN
+g01-position-super	G1	font-variant-position: super, synthesized: the run is smaller and raised	yes	G1	RUN
+g01-synthesis-style-italic	G1	italic asked of an upright-only face: leaned about the baseline	no	after layout	RUN
+g01-synthesis-style-none	G1	font-synthesis-style: none keeps the upright face	no	after layout	RUN
+g01-synthesis-style-oblique-only	G1	font-synthesis-style: oblique-only: italic is not leaned, oblique is	no	after layout	RUN
+g01-synthesis-weight	G1	bold asked of a face with only a regular weight: embolden by a stroke	no	applied after layout in vector (VECTOR-GAPS 'not gaps')	RUN
+g01-synthesis-weight-none	G1	font-synthesis-weight: none: the regular face as it is	no	after layout	RUN
+g02-variation-cff2	G2	variation of a CFF2 face	unknown	vector's fixtures have no CFF2 face with Latin letters in a family a case can name; font's variable-cff2.otf has no cmap for Latin text	BLOCKED
+g02-variation-clamp	G2	a value past the axis range is clamped for the face	yes	G2	RUN
+g02-variation-opsz	G2	optical sizing sets opsz from the size; font-optical-sizing: none leaves it	yes	G2	RUN
+g02-variation-per-face	G2	a fallback: capitals from the variable face at its location, lower case from the face with no axes	yes	per-face location (G2)	RUN
+g02-variation-settings-wdth	G2	font-variation-settings wdth moves the advance	yes	G2	RUN
+g02-variation-settings-wght	G2	font-variation-settings wght on a variable face	yes	one variation for every face in layout-inline (G2)	RUN
+g02-variation-stretch-slant-ital	G2	font-stretch, oblique angle and italic map to wdth, slnt, ital	yes	G2	RUN
+g02-variation-two-locations	G2	two spans at different locations of one face: shaped apart	yes	G2	RUN
+g02-variation-weight-property	G2	font-weight 700 maps to wght	yes	G2	RUN
+g03-size-adjust-number	G3	font-size-adjust scales the run by the face's own x-height	yes	one size per span in layout-inline (G3)	RUN
+g03-size-adjust-percent-kerning	G3	font-size-adjust none against a number, in a span	yes	G3	RUN
+g03-size-adjust-two-faces	G3	font-size-adjust across a fallback: each face adjusts by its own x-height	yes	G3	RUN
+g04-combine-all	G4	text-combine-upright: all over a run of digits in vertical text	yes	nothing in layout-inline (G4)	RUN
+g04-combine-box-boundary	G4	digits across a box boundary do not combine	yes	G4	RUN
+g04-combine-digits-2	G4	digits 2 combines two digits and leaves three	yes	G4	RUN
+g04-combine-digits-4	G4	digits 4: runs of up to four, each run on its own	yes	G4	RUN
+g04-combine-emphasis	G4	a composition with an emphasis mark: one mark for the composition	yes	G4	RUN
+g04-combine-horizontal	G4	text-combine-upright in horizontal text does nothing	no	G4 applies to vertical text	RUN
+g04-combine-letter-spacing	G4	a composition under letter-spacing	yes	G4	RUN
+g04-combine-single	G4	a composition of one character	yes	G4	RUN
+g05-glyph-orientation-vertical	G5	the legacy glyph-orientation-vertical, 0 and 90	yes	G5	RUN
+g05-orientation-per-span	G5	text-orientation set per span: upright and sideways spans in a mixed line	yes	one orientation per paragraph in layout-inline (G5)	RUN
+g05-orientation-sideways	G5	text-orientation: sideways	unknown	sideways baselines agree by formula (G34)	RUN
+g05-orientation-upright	G5	text-orientation: upright on the whole text	yes	G32/G33	RUN
+g05-vertical-lr	G5	vertical-lr: the lines go to the right	unknown	central baseline present in both (VECTOR-GAPS 7)	RUN
+g05-vertical-rl-mixed	G5	vertical-rl, text-orientation mixed: Latin on its side	yes	UAX #50 table (G32)	RUN
+g06-arabic-in-latin	G6	Arabic letters in a left-to-right line, joined	yes	G6/N4	RUN
+g06-bidi-anchor-end	G6	right-to-left text with text-anchor end and middle	yes	N4	RUN
+g06-bidi-isolates-hebrew	G6	Hebrew right-to-left runs with bidi isolates	unknown	no Hebrew face among the fixtures (arabic-join has Arabic letters only); the Arabic cases cover the direction	BLOCKED
+g06-bidi-override	G6	bidi-override reverses Latin letters	yes	G6	RUN
+g06-bidi-override-wrapped	G6	bidi-override across a wrapped line	yes	G6	RUN
+g06-bidi-wrapped	G6	right-to-left inline-size text breaks and starts at the right	yes	G6	RUN
+g06-chunk-several-stretches	G6	one chunk of several same_font stretches with Arabic across a size change: the algorithm runs per stretch today	yes	bidi per stretch against per chunk (N4)	RUN
+g06-direction-rtl	G6	direction rtl: the text starts at the right edge of its anchor	yes	bidi over the whole chunk (N4)	RUN
+g06-embed-span-direction	G6	a span with its own direction (embed) inside left-to-right text	yes	span-level direction (G6)	RUN
+g06-isolate-override	G6	isolate-override on a span	yes	G6	RUN
+g06-latin-in-arabic	G6	Latin in a right-to-left Arabic line	yes	G6/N4	RUN
+g07-join-across-fill	G7	Arabic letters joined across a paint-only span edge	unknown	G7	RUN
+g07-join-across-letter-spacing	G7	Arabic letters joined across a letter-spacing difference	yes	G7	RUN
+g07-kern-across-decoration	G7	AV across spans that differ in text-decoration and emphasis	unknown	G7	RUN
+g07-kern-across-fill	G7	AV across spans that differ only in paint: kerned together	unknown	paint-only spans merge in vector's own code (G7)	RUN
+g07-kern-across-letter-spacing	G7	AV across spans that differ in letter-spacing: shaped together today	yes	every span edge cuts an item in layout-inline (G7)	RUN
+g07-kern-across-line-height	G7	AV across spans that differ in line-height	yes	G7	RUN
+g07-kern-across-size	G7	control: AV across a size change is shaped apart	no	control	RUN
+g07-kern-across-spans-wrapped	G7	AV across paint and spacing spans in wrapped text	yes	G7	RUN
+g07-kern-across-word-spacing	G7	AV across spans that differ in word-spacing	yes	G7	RUN
+g07-kern-single-span	G7	control: the pair AV in one span, kerned	no	control	RUN
+g08-size-zero-first	G8	a zero-size span first in the text	yes	G8	RUN
+g08-size-zero-last	G8	a zero-size span last	yes	G8	RUN
+g08-size-zero-line-height	G8	a zero-size span with an explicit line-height still counts in a line box	yes	G8	RUN
+g08-size-zero-span	G8	a font-size 0 span draws nothing and takes no room	yes	size 0 is ERR_INVALID in layout-inline (G8)	RUN
+g08-size-zero-text	G8	a text whose own font-size is 0	yes	G8	RUN
+g08-size-zero-wrapped	G8	a zero-size span in wrapped text, holding the only break opportunity	yes	G8	RUN
+g09-inline-size-huge	G9	an inline-size past 2^30 grid steps	unknown	G9	RUN
+g09-size-large	G9	a very large font size	unknown	G9	RUN
+g09-size-ratio-extreme	G9	spans whose sizes differ by 1e5: drawn by vector, ERR_LIMIT in layout-inline	unknown	range limit (G9)	RUN
+g10-cursive-scripts-other	G10	letter-spacing on Syriac, Mongolian and other cursive scripts	unknown	no face with those scripts among the fixtures; Arabic stands for the class	BLOCKED
+g10-letter-spacing-arabic	G10	letter-spacing on cursive text is not applied	yes	layout-inline adds it to every cluster (G10)	RUN
+g10-letter-spacing-latin	G10	control: letter-spacing on Latin	no	control	RUN
+g10-letter-spacing-mixed	G10	letter-spacing across Latin and Arabic in one line	yes	G10	RUN
+g11-word-spacing-nbsp	G11	word-spacing after U+00A0 as well	yes	U+0020 only in layout-inline (G11)	RUN
+g11-word-spacing-space	G11	control: word-spacing after U+0020	no	control	RUN
+g11-word-spacing-wrapped	G11	word-spacing with a break at each space	yes	G11/G12	RUN
+g12-letter-spacing-box	G12	a gradient fill is placed in the box of the text, which does not hold the last spacing	yes	G12	RUN
+g12-letter-spacing-wrap-fit	G12	a line that fits only without its trailing letter-spacing (3 letters of 24 + 2 gaps of 10 = 92 within 92.5)	yes	G12	RUN
+g12-letter-spacing-wrapped-align	G12	wrapped lines aligned end and center under letter-spacing	yes	G12	RUN
+g12-trailing-letter-spacing-end	G12	text-anchor end with letter-spacing: the spacing after the last character is not part of the line	yes	G12	RUN
+g12-trailing-letter-spacing-middle	G12	text-anchor middle with letter-spacing	yes	G12	RUN
+g13-alignment-baseline-span	G13	alignment-baseline on a span: hanging, central, middle, mathematical, text-top, text-bottom	yes	G13	RUN
+g13-baseline-bitmap-face	G13	baselines from a bitmap-only face	unknown	bitmap faces are not in vector's face set (they have no outlines to lower)	BLOCKED
+g13-dominant-alphabetic	G13	dominant-baseline alphabetic: the text's position is on that baseline of the run's face	yes	no dominant-baseline in layout-inline's style (G13)	RUN
+g13-dominant-central	G13	dominant-baseline central: the text's position is on that baseline of the run's face	yes	no dominant-baseline in layout-inline's style (G13)	RUN
+g13-dominant-hanging	G13	dominant-baseline hanging: the text's position is on that baseline of the run's face	yes	no dominant-baseline in layout-inline's style (G13)	RUN
+g13-dominant-ideographic	G13	dominant-baseline ideographic: the text's position is on that baseline of the run's face	yes	no dominant-baseline in layout-inline's style (G13)	RUN
+g13-dominant-mathematical	G13	dominant-baseline mathematical: the text's position is on that baseline of the run's face	yes	no dominant-baseline in layout-inline's style (G13)	RUN
+g13-dominant-middle	G13	dominant-baseline middle: the text's position is on that baseline of the run's face	yes	no dominant-baseline in layout-inline's style (G13)	RUN
+g13-dominant-text-after-edge	G13	dominant-baseline text-after-edge: the text's position is on that baseline of the run's face	yes	no dominant-baseline in layout-inline's style (G13)	RUN
+g13-dominant-text-before-edge	G13	dominant-baseline text-before-edge: the text's position is on that baseline of the run's face	yes	no dominant-baseline in layout-inline's style (G13)	RUN
+g13-dominant-text-bottom	G13	dominant-baseline text-bottom: the text's position is on that baseline of the run's face	yes	no dominant-baseline in layout-inline's style (G13)	RUN
+g13-dominant-text-top	G13	dominant-baseline text-top: the text's position is on that baseline of the run's face	yes	no dominant-baseline in layout-inline's style (G13)	RUN
+g13-dominant-two-faces	G13	dominant-baseline central across two faces of different metrics	yes	baselines from each run's face (G13)	RUN
+g13-dominant-vertical	G13	dominant-baseline in vertical text	unknown	G13/G34	RUN
+g13-dominant-wrapped	G13	dominant-baseline central in wrapped text	yes	G13	RUN
+g14-baseline-shift-length	G14	baseline-shift by a length	no	layout-inline takes lengths (G14)	RUN
+g14-baseline-shift-nested	G14	nested shifts add; sub in super	yes	G14	RUN
+g14-baseline-shift-percent	G14	baseline-shift by a percentage of the line-height	unknown	G14	RUN
+g14-baseline-shift-sub-super	G14	sub and super from the face's OS/2 offsets, else size/5 and size/3	yes	fixed size/5, size/3 in layout-inline (G14)	RUN
+g14-baseline-shift-wrapped	G14	shifted spans in wrapped text: the shift does not grow the line box	yes	G14/G15	RUN
+g15-line-height-fallback-face	G15	a fallback face's metrics enter the line height in layout-inline, not in vector	yes	G15	RUN
+g15-line-height-normal-two-sizes	G15	line-height normal with spans of two sizes: the gap split per span	yes	G15	RUN
+g15-line-height-number	G15	line-height as a number and a length	yes	G15 rounding of half-leading	RUN
+g15-line-height-per-span	G15	a span with its own line-height taller than the root	yes	G15	RUN
+g15-line-height-percent-small	G15	line-height 130% on a small size	yes	G15	RUN
+g15-line-height-shifted-span	G15	a baseline-shifted span does not make its line taller in vector	yes	G15	RUN
+g15-line-height-unwrapped-lines	G15	preserved line feeds in unwrapped text are spaces: one line, the line height unused	no	unwrapped text has no line box	RUN
+g16-strut-empty-root	G16	the text element has no characters of its own and a larger size than its only span: its strut sets the line height	yes	strut from the first span (G16)	RUN
+g16-strut-larger-root	G16	a larger root with smaller spans between its own characters	yes	G16	RUN
+g18-collapse-across-spans	G18	collapsing runs across span edges and a hidden span	no	G18	RUN
+g18-segment-break-ideographs	G18	a line feed between two ideographs is removed, between Latin is a space	no	G18	RUN
+g18-tab-character	G18	a tab is a space (no tab stops)	unknown	G19: U+0009 must stay a space	RUN
+g18-white-space-break-spaces	G18	break-spaces	unknown	G18/G20	RUN
+g18-white-space-collapse-preserve-breaks	G18	white-space-collapse: preserve-breaks	unknown	G18	RUN
+g18-white-space-nowrap	G18	nowrap in an area: only kept line feeds end a line	unknown	G18	RUN
+g18-white-space-per-span	G18	white-space set on a span only	unknown	one white_space per paragraph (G18)	RUN
+g18-white-space-pre	G18	white-space pre	no	G18	RUN
+g18-white-space-pre-line	G18	pre-line: spaces collapse, line feeds break	unknown	G18	RUN
+g18-white-space-pre-wrap	G18	white-space pre-wrap in an inline-size area: preserved spaces, forced breaks	unknown	G18/G20	RUN
+g18-xml-space-default	G18	xml:space default: runs of white space collapse, leading and trailing stripped	no	vector keeps its own preprocessing (G18)	RUN
+g18-xml-space-preserve	G18	xml:space preserve: spaces kept, line feed is a space	no	G18	RUN
+g19-cr-unwrapped	G19	U+000D in unwrapped text (from a numeric reference)	unknown	unwrapped layout still breaks at it (G19)	RUN
+g19-ff-unwrapped	G19	U+000C in unwrapped text	unknown	U+000C is not a character XML 1.0 allows, even as a numeric reference: the document does not load, so layout never sees it	BLOCKED
+g19-lf-pre-unwrapped	G19	a preserved line feed in unwrapped text is a space	no	G19	RUN
+g19-ls-unwrapped	G19	U+2028 in unwrapped text (from a numeric reference)	unknown	unwrapped layout still breaks at it (G19)	RUN
+g19-ls-wrapped	G19	U+2028 in wrapped text is a forced break	unknown	G19	RUN
+g19-nel-unwrapped	G19	U+0085 in unwrapped text (from a numeric reference)	unknown	unwrapped layout still breaks at it (G19)	RUN
+g19-ps-unwrapped	G19	U+2029 in unwrapped text (from a numeric reference)	unknown	unwrapped layout still breaks at it (G19)	RUN
+g19-vt-unwrapped	G19	U+000B in unwrapped text	unknown	U+000B is not a character XML 1.0 allows, even as a numeric reference: the document does not load, so layout never sees it	BLOCKED
+g20-hanging-ideographic-space	G20	U+3000 at a line end: vector keeps it, layout-inline hangs it	yes	G20	RUN
+g20-hanging-pre-wrap-spaces	G20	preserved trailing spaces at a wrap: dropped by vector, hang in layout-inline	unknown	G20	RUN
+g20-hanging-spaces-wrapped	G20	spaces at the end of wrapped lines are removed	no	G20	RUN
+g20-trailing-spaces-anchor-end	G20	preserved trailing spaces in unwrapped text count for text-anchor	unknown	G20	RUN
+g20-trailing-spaces-anchor-middle	G20	...and for middle	unknown	G20	RUN
+g21-narrower-than-a-letter	G21	inline-size 20 under a 24 wide letter with break-word: vector breaks at least by a cluster, layout-inline overflows the word	yes	G21	RUN
+g21-narrower-than-a-letter-anywhere	G21	the same with overflow-wrap anywhere and word-break break-all	yes	G21	RUN
+g21-narrower-than-a-letter-shape	G21	a shape narrower than a letter: vector refuses the stretch	yes	G21 (plant WR7)	RUN
+g21-overflow-wrap-anywhere	G21	overflow-wrap anywhere	no	same on both	RUN
+g21-overflow-wrap-break-word	G21	overflow-wrap break-word breaks the long word by clusters	no	same on both	RUN
+g21-overflow-wrap-normal	G21	a word too long for its line overflows when overflow-wrap is normal	no	same on both	RUN
+g22-break-all-ideographs	G22	break-all with ideographs, punctuation and a combining mark	unknown	G22	RUN
+g22-break-all-latin-digits	G22	word-break break-all between letters and digits	unknown	L, N, M against AL, ID, NU, SA (G22)	RUN
+g22-break-all-punctuation	G22	break-all where the characters are punctuation: general category is not L, N or M	unknown	G22	RUN
+g22-break-all-thai-sa	G22	word-break break-all in a South East Asian (SA) script, which layout-inline treats as break classes	unknown	no Thai, Lao or Khmer face among the fixtures	BLOCKED
+g23-keep-all-anywhere	G23	keep-all with line-break anywhere: vector applies keep-all, layout-inline does not	yes	G23	RUN
+g23-keep-all-ideographs	G23	word-break keep-all between ideographs	unknown	G23	RUN
+g23-keep-all-latin-digits	G23	keep-all between Latin letters and digits	unknown	G23	RUN
+g23-line-break-anywhere	G23	line-break anywhere on punctuation and an ideograph	unknown	same UAX #14 tailoring (section 5)	RUN
+g23-line-break-loose	G23	line-break loose on punctuation and an ideograph	unknown	same UAX #14 tailoring (section 5)	RUN
+g23-line-break-normal	G23	line-break normal on punctuation and an ideograph	unknown	same UAX #14 tailoring (section 5)	RUN
+g23-line-break-strict	G23	line-break strict on punctuation and an ideograph	unknown	same UAX #14 tailoring (section 5)	RUN
+g24-indent-each-line	G24	text-indent each-line: lines after a forced break are indented too	yes	no each-line in layout-inline (G24)	RUN
+g24-indent-each-line-hanging	G24	each-line with hanging	yes	G24	RUN
+g24-indent-first-line	G24	text-indent on the first line	no	supported by both	RUN
+g24-indent-hanging	G24	text-indent hanging	no	supported by both	RUN
+g24-indent-percentage	G24	a percentage indent, and a negative one	no	supported by both	RUN
+g25-balance	G25	text-wrap-style balance: the narrowest width with the same line count	yes	balance differs (G25)	RUN
+g25-balance-forced-breaks	G25	balance with forced breaks	yes	balance groups per forced break in layout-inline (G25)	RUN
+g25-balance-many-lines	G25	balance over more than ten lines	yes	balance of up to 10 lines per group (G25)	RUN
+g25-balance-shape	G25	balance is never applied in a shape	unknown	G25	RUN
+g25-pretty	G25	text-wrap-style pretty is auto in vector	yes	pretty balances in layout-inline (G25)	RUN
+g25-stable	G25	text-wrap-style stable	unknown	G25	RUN
+g25-wrap-mode-nowrap	G25	text-wrap-mode nowrap	unknown	section 5	RUN
+g26-soft-hyphen	G26	a soft hyphen at a break shows a hyphen	yes	first face only in layout-inline (G26)	RUN
+g26-soft-hyphen-family-list	G26	the hyphen is U+2010 from any face of the family list, else U+002D	yes	G26	RUN
+g26-soft-hyphen-ideograph	G26	a soft hyphen after an ideograph	yes	G26	RUN
+g26-soft-hyphen-manual	G26	hyphens: manual	unknown	section 5	RUN
+g26-soft-hyphen-none	G26	hyphens: none makes a soft hyphen no break	no	same on both	RUN
+g27-soft-hyphen-arabic	D4	a soft hyphen in Arabic text: the line end takes its final form	yes	no reshaping at a line break (D4)	RUN
+g27-soft-hyphen-shape	G27	a soft hyphen at a break in a shape	unknown	G27 flow measures without the hyphen	RUN
+g27-soft-hyphen-too-wide	G27	a soft hyphen whose hyphen does not fit is skipped	unknown	G27 unverified	RUN
+g29-anchor-end-wrapped	G29	text-anchor end	unknown	G29	RUN
+g29-anchor-middle-wrapped	G29	text-anchor middle moves each wrapped line about the area	unknown	G29	RUN
+g29-anchor-overflowing-line	G29	a line wider than the area with text-anchor middle and end: moves symmetrically in vector, to the end side in layout-inline	yes	G29	RUN
+g29-anchor-overflowing-rtl	G29	an overflowing line, right to left	yes	G29	RUN
+g29-text-align-center	G29	text-align center on a wrapped text, last line included	unknown	G29	RUN
+g29-text-align-end	G29	text-align end on a wrapped text, last line included	unknown	G29	RUN
+g29-text-align-last	G29	text-align-last center and end with start	unknown	G29	RUN
+g29-text-align-left	G29	text-align left on a wrapped text, last line included	unknown	G29	RUN
+g29-text-align-right	G29	text-align right on a wrapped text, last line included	unknown	G29	RUN
+g29-text-align-rtl	G29	text-align start and left right to left	unknown	G29	RUN
+g29-text-align-start	G29	text-align start on a wrapped text, last line included	unknown	G29	RUN
+g30-justify-auto	G30	text-align justify: spaces grow, the last line does not	yes	justification opportunities (G30)	RUN
+g30-justify-forced-break	G30	a line ending in a forced break is a last line	unknown	G30	RUN
+g30-justify-ideographs	G30	justify between ideographs and before one after a non-space	yes	G30	RUN
+g30-justify-inter-character	G30	text-justify inter-character	unknown	G30 intent agrees	RUN
+g30-justify-inter-word	G30	text-justify inter-word	yes	G30	RUN
+g30-justify-last-line	G30	text-align-last justify	unknown	G30	RUN
+g30-justify-letter-spacing	G30	justify with letter-spacing, which the slack is added to	yes	G12/G30	RUN
+g30-justify-nbsp	G30	justify with U+00A0: an opportunity in vector, not in layout-inline	yes	G30	RUN
+g30-justify-none	G30	text-justify none	unknown	G30	RUN
+g30-justify-rtl	G30	justify right to left	yes	G30	RUN
+g31-justify-unbounded	G31	justify without an inline-size does nothing	no	G31	RUN
+g32-orientation-table-punctuation	G32	punctuation, brackets, digits and symbols in vertical mixed text, with a face that has vertical forms	yes	UAX #50 against vector's block list (G32)	RUN
+g32-orientation-vertical-forms	G32	Tr characters: upright where the face has a vertical form (vert), turned where it has none	yes	G32	RUN
+g33-upright-rtl	G33	upright text of a right-to-left script: shaped top to bottom in logical order	unknown	unverified (G33)	RUN
+g34-vertical-decorations	G34	underline and line-through on vertical text	unknown	G34	RUN
+g34-vertical-emphasis	G34	emphasis marks beside a vertical column	unknown	G34	RUN
+g34-vertical-text-anchor	G34	vertical text anchored at its middle and end	unknown	rotated frame (G34)	RUN
+g34-vertical-textlength	G34	textLength on vertical text	unknown	G34	RUN
+g34-vertical-textpath	G34	vertical text on a path	unknown	G34	RUN
+g34-vertical-wrapped	G34	inline-size in vertical text breaks the column at the height	yes	G21..G30 and G34	RUN
+g34-vertical-wrapped-lr	G34	inline-size in vertical-lr	yes	G34	RUN
+g35-shape-forced-break-segments	G35	a forced break empties the rest of the line's stretches	unknown	G35	RUN
+g35-shape-many-segments	G35	a comb of subtracted bars: many stretches on a line	unknown	G35	RUN
+g35-shape-segments-align	G35	text-align center and justify across several stretches	unknown	G35	RUN
+g35-shape-several-segments	G35	a subtracted band leaves two stretches on one line, filled left to right	unknown	one band per line in layout-inline (G35)	RUN
+g35-shape-several-segments-rtl	G35	the same right to left: filled right to left	unknown	G35	RUN
+g36-shape-anchor	G36	text-anchor in a shape	unknown	G29/G36	RUN
+g36-shape-circle-basic	G36	shape-inside circle() basic shape	unknown	G36	RUN
+g36-shape-circle-element	G36	shape-inside a circle element	unknown	exclusions in layout-inline are exact integer (G36)	RUN
+g36-shape-ellipse	G36	shape-inside an ellipse element	unknown	G36	RUN
+g36-shape-evenodd-hole	G36	even-odd path: an inner rectangle is a hole	unknown	G36 nonzero/even-odd	RUN
+g36-shape-inline-size-both	G36	shape-inside and inline-size together: the shape wins	unknown	G36	RUN
+g36-shape-none	G36	shape-inside none over an inline-size (the style layer reports none as a value it does not read, so the area stays)	no	G36	RUN
+g36-shape-nonzero-hole	G36	nonzero path with a same-direction inner rectangle (no hole) and an opposite one (hole)	unknown	G36	RUN
+g36-shape-padding	G36	shape-padding insets the shape	unknown	G36	RUN
+g36-shape-padding-circle	G36	shape-padding on a circle	unknown	G36	RUN
+g36-shape-path-curve	G36	shape-inside a path with curves	unknown	arbitrary flattened paths (G36)	RUN
+g36-shape-polygon	G36	shape-inside polygon() triangle	unknown	G36	RUN
+g36-shape-rect	G36	shape-inside a rect	unknown	G36	RUN
+g36-shape-subtract	G36	shape-subtract removes a rectangle	unknown	G36	RUN
+g36-shape-subtract-many	G36	several subtracted shapes	unknown	G36	RUN
+g36-shape-subtract-margin	G36	shape-margin grows the subtracted shape, rounded	unknown	G36	RUN
+g36-shape-transform	G36	a shape element with its own transform	unknown	G36	RUN
+g37-shape-text-does-not-fit	G37	text longer than the shape: the rest is not drawn	unknown	an overflowing stretch in layout-inline (G37)	RUN
+g37-shape-zero-width	G37	a shape that narrows to nothing	unknown	G37	RUN
+g38-shape-tall-short-text	G38	a short text in a tall shape: the highest position the first stretch takes the text	unknown	G38 search and budget	RUN
+g39-shape-first-piece-does-not-fit	G39	a stretch the first piece does not fit is skipped; the next stretch or a lower box takes it	unknown	G39	RUN
+g39-shape-long-word-two-stretches	G39	a word too long for the narrow stretch goes to the wide one	unknown	G39	RUN
+g40-shape-mixed-sizes	G40	spans of two sizes: vector asks the shape with the tallest line box for every line	yes	G40 (layout-inline asks per line)	RUN
+g41-shape-vertical-circle	G41	a vertical frame in a circle	unknown	G41	RUN
+g41-shape-vertical-lr-padding	G41	vertical-lr in a padded shape with a subtracted shape	unknown	G41	RUN
+g41-shape-vertical-rect	G41	a vertical frame: text in vertical-rl flows in a rectangle	unknown	G41	RUN
+g42-shape-missing-reference	G42	a shape-inside that names nothing	no	G42	RUN
+g42-shape-outside-shape	G42	shape-inside outside-shape and an image are refused	no	G42	RUN
+g42-shape-two-shapes-refused	G42	more than one shape-inside shape is refused	no	stays vector's (G42)	RUN
+n02-cell-boxes-gradient	N2	a gradient over the box of the text, the spacing after the last glyph not in it	unknown	N2	RUN
+n02-decorations	N7	all decoration lines and styles on unwrapped text	unknown	stays in vector (decorations)	RUN
+n02-emphasis	N9	emphasis marks on unwrapped text, over and under, a string mark	unknown	stays in vector	RUN
+n02-text-path-letter-spacing	N2	text on a path under letter-spacing and word-spacing	unknown	N2	RUN
+n02-text-path-midpoint	N2	text on a path: each glyph centered on its distance, by its own advance	unknown	N2	RUN
+n02-textlength-glyphs	N2	textLength with spacingAndGlyphs	unknown	N2	RUN
+n02-textlength-nested	N2	nested and multi-chunk textLength	unknown	N2	RUN
+n02-textlength-spacing	N2	textLength with lengthAdjust spacing	unknown	N2	RUN
+n04-chunks-anchor	N4	text-anchor chunks started by absolute x on spans	unknown	N4	RUN
+n04-dx-dy-rotate	N4	per-character x, y, dx, dy, rotate in one chunk	unknown	N4	RUN
+n06-letter-spacing-ligature	N6	letter-spacing turns ligatures off	no	N6	RUN
+s09-inline-size-decoration	S9	decorations of wrapped text, per line	unknown	N7	RUN
+s09-inline-size-emphasis	N9	emphasis marks on wrapped text: the breaker leaves no room for them	unknown	N9	RUN
+s09-inline-size-ignored-positions	S9	dx, dy, rotate, textLength and later x are ignored in wrapped text	no	stays in vector	RUN
+s09-inline-size-percentage	S9	an inline-size in percent of the viewport	no	stays in vector	RUN
+s09-inline-size-position	S9	the area is put by the first character's x and y (y is the first baseline)	no	stays in vector	RUN
+s09-inline-size-rtl	S9	right to left: the area extends leftward from x	unknown	stays in vector	RUN
+s09-inline-size-text-path	S9	text on a path is not wrapped	no	stays in vector	RUN
+s09-inline-size-text-transform	S9	text-transform before wrapping	no	stays in vector	RUN
+s09-inline-size-zero	S9	inline-size 0 turns wrapping off	no	stays in vector	RUN
+s11-limit-characters	S11	more than 2^20 characters refused with GVEC_LOWER_LIMIT	unknown	needs a document of at least 1 MiB; the limit is held by the unit tests and fuzz corpus, and a case that size is not a reviewable fixture	BLOCKED
+s11-limit-glyphs	S11	more than four glyphs per character refused after shaping	unknown	needs a face that maps one character to more than four glyphs; no fixture font does (layout-gsub's multiple substitution is not reachable from a code point vector draws)	BLOCKED
+x01-autospace-normal	S12	text-autospace: an ideograph beside Latin letters and digits (1/8 ic added by layout-inline)	yes	autospace is normal by default in layout-inline	RUN
+x01-autospace-pair-no-autospace	S12	the same with text-autospace: no-autospace: the pair that shows the property once vector reads it	yes	vector reads no text-autospace	RUN
+x01-autospace-vertical	S12	autospace in vertical text	unknown	S12	RUN
+x01-autospace-wrapped	S12	autospace in wrapped text	yes	S12	RUN
+x02-spacing-trim-normal	S12	text-spacing-trim: normal trims adjacent CJK punctuation; vertical-text's font has the half-width forms	yes	S12	RUN
+x02-spacing-trim-space-all	S12	text-spacing-trim: space-all keeps full-width punctuation	yes	vector reads neither property	RUN
+x02-spacing-trim-trim-start	S12	text-spacing-trim: trim-start	yes	S12	RUN
+x02-spacing-trim-vertical	S12	trim in vertical text	unknown	S12	RUN
+x02-spacing-trim-wrapped	S12	trim at line starts and ends in wrapped CJK text	yes	S12	RUN
+x03-quantization-fraction	S11	advances that are not multiples of the engine's grid: sizes 13.37 and 7.77 in one line	unknown	quantization of positions (section 11)	RUN
+x03-quantization-wrapped-justified	S11	justify slack in grid steps	unknown	section 11	RUN
+x04-text-orientation-resvg-like	G32	writing-mode tb with mixed Latin and ideographs	yes	G32	RUN
