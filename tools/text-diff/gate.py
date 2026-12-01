@@ -519,9 +519,12 @@ def cmd_update(args):
         definitions = set_definitions()
         if not all(d[6] for d in definitions):
             raise Failure("the conformance corpus is not fetched (tools/resvg-tests/fetch.sh): a reference without its corpus cases would drop them")
-        dirty = git("status", "--porcelain", "--", "src", "include", "tools/text-diff", "tests/data", "Makefile").stdout.strip()
+        # The code, the tool and the other documents are those of a commit; the cases may be the ones the commit that records the reference
+        # adds or changes (a new case and its reference are one change), and nothing else under tests/ref-text is read.
+        dirty = git("status", "--porcelain", "--", "src", "include", "tools/text-diff", "Makefile", "tests/data", ":(exclude)tests/data/text-diff").stdout.strip()
         if dirty:
-            raise Failure("the code, the tool or the cases have uncommitted changes, so the reference would be of no commit:\n%s" % dirty)
+            raise Failure("the code, the tool or the documents the cases are not have uncommitted changes, so the reference would be of no commit:\n%s" % dirty)
+        cases_dirty = bool(git("status", "--porcelain", "--", "tests/data/text-diff").stdout.strip())
         commit = git("rev-parse", "HEAD").stdout.strip()
         if not commit:
             raise Failure("cannot read the commit")
@@ -545,6 +548,7 @@ def cmd_update(args):
     with open(os.path.join(REF, "INDEX.tsv"), "w", encoding="utf-8") as f:
         f.write("# The text-diff reference: every file of tests/ref-text with its SHA-256. Written by tools/text-diff/gate.py update; do not edit.\n")
         f.write("vector-commit\t%s\n" % commit)
+        f.write("cases-in-that-commit\t%s\n" % ("no: the cases are those of the commit that records this reference" if cases_dirty else "yes"))
         f.write("reason\t%s\n" % args.reason.replace("\t", " ").replace("\n", " "))
         for row in rows:
             f.write(row + "\n")
