@@ -16,9 +16,9 @@ differences that have been looked at and accepted (empty while the code is the c
 
 ## What was made at which commit
 
-The reference was made with the code of vector commit `cc71eb8c47c0252a47978d26fb2df37d6131865a` (`INDEX.tsv` records it), whose text
+The reference was made with the code of vector commit `c460d1ee6321b45d8b5e5e5d41aaedbc789fa47d` (`INDEX.tsv` records it), whose text
 lowering is that of `9d38496`, the last commit before the text layout moves onto the paragraph layout: between the two, the lowering
-changed only by the test probe that the dump reads (`gvec_lw_text_probe`), which only observes and has a test that the list a lowering
+changed only by the test probe that the dump reads (`gvec_lw_text_probe`, and its entry in the namespace header), which only observes and has a test that the list a lowering
 makes is the same with it and without it. The cases of the reference are those of the commit that records it (a new case and its
 reference are one change). It was made on the compiler of the pinned build image (GCC 16.2.0), and the dump was run twice and the two
 outputs compared byte for byte before anything was written. It was not run on another compiler or another architecture.
@@ -94,3 +94,4 @@ and review the diff; a change of the layout's output is classified, not regenera
 | --- | --- |
 | `23521718bfd5` | The first reference: the text layout as it was before it moves onto the paragraph layout. |
 | `cc71eb8c47c0` | Four line-break cases that could not tell loose, normal and strict apart were made to, four Latin cases were added beside them, and a blocked row was added. No behaviour of the layout changed. |
+| `c460d1ee6321` | One case (`g22-break-all-ideographs`) took the face of a combining mark from whichever fixture font the host listed first, because no face of its family list had the mark: its reference differed between hosts. It names the face now. No behaviour of the layout changed. |

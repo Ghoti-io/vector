@@ -1,7 +1,7 @@
 # The text-diff reference: every file of tests/ref-text with its SHA-256. Written by tools/text-diff/gate.py update; do not edit.
-vector-commit	cc71eb8c47c0252a47978d26fb2df37d6131865a
+vector-commit	c460d1ee6321b45d8b5e5e5d41aaedbc789fa47d
 cases-in-that-commit	no: the cases are those of the commit that records this reference
-reason	four line-break cases made to tell the strictnesses apart and a blocked row added; the lowering and the dump are unchanged
+reason	g22-break-all-ideographs named the face of its combining mark, which no face of its family list had: the face was taken from whichever fixture font the host listed first, so the reference differed between hosts; no behaviour of the layout changed
 file	cases	d01-negative-kern	b8fb31e9bbae89f926b36ae13c8bbb7c36d5de8eec9596f90002fb602160df51
 file	cases	d01-negative-letter-spacing	6f8f94bfc894ce3d41312938c32f62eabb5bba8e4d4617cf429eaad61319876a
 file	cases	d01-negative-letter-spacing-huge	7c5986832e03f49657d190413258670bf5ecc33136bb0122d7b40f505f7e6d6f

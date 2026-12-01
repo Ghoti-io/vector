@@ -159,7 +159,7 @@ g21-narrower-than-a-letter-shape	G21	a shape narrower than a letter: vector refu
 g21-overflow-wrap-anywhere	G21	overflow-wrap anywhere	no	same on both	RUN
 g21-overflow-wrap-break-word	G21	overflow-wrap break-word breaks the long word by clusters	no	same on both	RUN
 g21-overflow-wrap-normal	G21	a word too long for its line overflows when overflow-wrap is normal	no	same on both	RUN
-g22-break-all-ideographs	G22	break-all with ideographs, punctuation and a combining mark	unknown	G22	RUN
+g22-break-all-ideographs	G22	break-all with ideographs, punctuation and a combining mark (from the second face of the family list: a character no face of the list has is taken from whichever face the fonts are found first in, which differs between hosts)	unknown	G22	RUN
 g22-break-all-latin-digits	G22	word-break break-all between letters and digits	unknown	L, N, M against AL, ID, NU, SA (G22)	RUN
 g22-break-all-punctuation	G22	break-all where the characters are punctuation: general category is not L, N or M	unknown	G22	RUN
 g22-break-all-thai-sa	G22	word-break break-all in a South East Asian (SA) script, which layout-inline treats as break classes	unknown	no Thai, Lao or Khmer face among the fixtures	BLOCKED
