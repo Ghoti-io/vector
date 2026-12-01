@@ -1,14 +1,14 @@
 # The frozen reference of the text layout
 
-`cases/`, `lower/` and `resvg/` hold what the text layout of this library made of 683 documents, written by `tools/text-diff/dump.c`:
+`cases/`, `lower/` and `resvg/` hold what the text layout of this library made of the documents below, written by `tools/text-diff/dump.c`:
 
-- `cases/`: the 278 SVGs of `tests/data/text-diff/cases`, one for each behaviour of the text layout that a change of layout engine could
-  move (the manifest, `tests/data/text-diff/MANIFEST.tsv`, names the behaviour and says whether a change is expected; eleven rows are
+- `cases/`: the SVGs of `tests/data/text-diff/cases`, one for each behaviour of the text layout that a change of layout engine could
+  move (the manifest, `tests/data/text-diff/MANIFEST.tsv`, names the behaviour and says whether a change is expected; some rows are
   `BLOCKED` and have no case, with the reason);
-- `lower/`: the 7 other SVG documents under `tests/data` that have text in them (the lowering gate's fixtures, the style oracle's, the
+- `lower/`: the other SVG documents under `tests/data` that have text in them (the lowering gate's fixtures, the style oracle's, the
   document oracle's), with the test fonts;
-- `resvg/`: the 398 documents of the pinned conformance corpus (`tools/resvg-tests/VERSIONS`) that have text in them (all of `tests/text`,
-  and 43 from the other categories), with the corpus's fonts and the generic families its reference renderer uses, and the viewport of the
+- `resvg/`: the documents of the pinned conformance corpus (`tools/resvg-tests/VERSIONS`) that have text in them (all of `tests/text`,
+  and those of the other categories that have text), with the corpus's fonts and the generic families its reference renderer uses, and the viewport of the
   reference image beside each, as the conformance runner takes them.
 
 `INDEX.tsv` lists every file here with its SHA-256 and records the commit the reference was made at. `classify.tsv` is the list of
@@ -16,11 +16,12 @@ differences that have been looked at and accepted (empty while the code is the c
 
 ## What was made at which commit
 
-The reference was made at vector commit `23521718bfd55538a11bed7d525e1dd5280d855d`, whose text lowering is that of `9d38496` (the last
-commit before the text layout moves onto the paragraph layout): between the two, the lowering changed only by the test probe that the dump
-reads (`gvec_lw_text_probe`), which only observes and has a test that the list a lowering makes is the same with it and without it.
-The cases were made on the compiler of the pinned build image (GCC 16.2.0); `INDEX.tsv` carries the commit, and the dump was run twice
-and the two outputs compared byte for byte before anything was written.
+The reference was made with the code of vector commit `cc71eb8c47c0252a47978d26fb2df37d6131865a` (`INDEX.tsv` records it), whose text
+lowering is that of `9d38496`, the last commit before the text layout moves onto the paragraph layout: between the two, the lowering
+changed only by the test probe that the dump reads (`gvec_lw_text_probe`), which only observes and has a test that the list a lowering
+makes is the same with it and without it. The cases of the reference are those of the commit that records it (a new case and its
+reference are one change). It was made on the compiler of the pinned build image (GCC 16.2.0), and the dump was run twice and the two
+outputs compared byte for byte before anything was written. It was not run on another compiler or another architecture.
 
 ## What the dump holds, and what it does not
 
@@ -57,8 +58,8 @@ the layout is replaced, whoever replaces it keeps the probe fed, or reimplements
 - a line of `classify.tsv` that accepts no difference (`STALE`): the code no longer differs there, so the line goes;
 - a case with no reference, a reference with no case, a reference file that is not what `INDEX.tsv` recorded (a hand edit), a manifest that
   does not account for every case, or the dump failing;
-- the conformance corpus not being fetched under `GHOTI_ORACLE_REQUIRED=1`. Without it the corpus's 398 documents are `SKIPPED`, with their
-  number in the summary, and the other 285 are compared.
+- the conformance corpus not being fetched under `GHOTI_ORACLE_REQUIRED=1`. Without it the corpus's documents are `SKIPPED`, with their
+  number in the summary, and the others are compared.
 
 The summary prints the cases compared, how many are identical, classified (every difference accepted) and unclassified, the number
 blocked in the manifest, the number skipped, and the number of differences, accepted and not, with the number of entries and how many are stale.
@@ -84,3 +85,4 @@ and review the diff; a change of the layout's output is classified, not regenera
 | Commit | Why |
 | --- | --- |
 | `23521718bfd5` | The first reference: the text layout as it was before it moves onto the paragraph layout. |
+| `cc71eb8c47c0` | Four line-break cases that could not tell loose, normal and strict apart were made to, four Latin cases were added beside them, and a blocked row was added. No behaviour of the layout changed. |

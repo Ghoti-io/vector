@@ -1203,7 +1203,7 @@ shows it is `check-text-diff`.
 every diagnostic, and for each text its wrapped lines (the characters on each, the stretch, the baseline), each glyph the layout placed
 (character, glyph id, position, size, face, advance, the spacing after it, flags) and each run or decoration emitted with its map and
 glyphs. Numbers are the shortest decimal that reads back as the same double, so a comparison is exact or by a tolerance; a dump holds no
-address and no path. `tests/ref-text` holds the dumps of 683 documents made at a recorded commit: the 278 cases of
+address and no path. `tests/ref-text` holds the dumps, made at a recorded commit, of the cases of
 `tests/data/text-diff/cases` (one SVG for each behaviour the layout could change, accounted for by `MANIFEST.tsv`: a case that a fixture
 font or XML cannot express is a `BLOCKED` row with the reason, not a missing file), the other documents with text under `tests/data`, and
 the documents of the conformance corpus that have text.

@@ -1,6 +1,7 @@
 # The text-diff reference: every file of tests/ref-text with its SHA-256. Written by tools/text-diff/gate.py update; do not edit.
-vector-commit	23521718bfd55538a11bed7d525e1dd5280d855d
-reason	the reference as made by the code at the last commit before the text layout moves onto the paragraph layout (the lowering is unchanged since 9d38496; the probe the dump reads was added after it)
+vector-commit	cc71eb8c47c0252a47978d26fb2df37d6131865a
+cases-in-that-commit	no: the cases are those of the commit that records this reference
+reason	four line-break cases made to tell the strictnesses apart and a blocked row added; the lowering and the dump are unchanged
 file	cases	d01-negative-kern	b8fb31e9bbae89f926b36ae13c8bbb7c36d5de8eec9596f90002fb602160df51
 file	cases	d01-negative-letter-spacing	6f8f94bfc894ce3d41312938c32f62eabb5bba8e4d4617cf429eaad61319876a
 file	cases	d01-negative-letter-spacing-huge	7c5986832e03f49657d190413258670bf5ecc33136bb0122d7b40f505f7e6d6f
@@ -157,10 +158,14 @@ file	cases	g22-break-all-punctuation	10ac38d98bf7714411fc087ebe82c21b9d31199ed1b
 file	cases	g23-keep-all-anywhere	d61e9290b3699e2e564e816e0f035ae6201f1f21fbea742cde4c3d2ff5f51098
 file	cases	g23-keep-all-ideographs	1aec6815e4710d5fdf59ac0e3ed1cbe7b3a4adf086c58e3f211a6c9562f18c6c
 file	cases	g23-keep-all-latin-digits	715ddd409da7dea943392f2abdb41487877e8529bd2dc322dd30350b4b722e20
-file	cases	g23-line-break-anywhere	9d0538597c4f1b7452c15007c1059457b378f0fb48eb96ce936f497bff2e9bc7
-file	cases	g23-line-break-loose	da9a53d2ebb836991c57d8013f220da36b59167f5036560db425a1bdb321b22e
-file	cases	g23-line-break-normal	1e287f2061ea9cb15aeff710f18e1ada45eb5c94cbd5dc25aa0a6e2c191e12e7
-file	cases	g23-line-break-strict	dfba30fcc54f01b3c943087dcda631b1dcf51c8741fa98619fe0a995fc434bf4
+file	cases	g23-line-break-anywhere	e7fff1911d50d3d4fe046096dcfa3feb6116c6e5d7d5b12e8d341867a70cb9dc
+file	cases	g23-line-break-anywhere-latin	8242151baed5f7e241d98e30fbbaf93b715f29bc7647c2a46c3476edf00c94a1
+file	cases	g23-line-break-loose	07fa9d14fe77ca44c97ba95febdd70a1606bc6779296f5641550d2aeebbc4825
+file	cases	g23-line-break-loose-latin	fc951d14cfd44a374d2329a7a294de6d13b1b48bbde681b4236bbf969c451edd
+file	cases	g23-line-break-normal	35797369a9d6a97eaf331a820afd491c8122cf9122b13a19c4baa0d748e4e816
+file	cases	g23-line-break-normal-latin	0b08f524a861f87166a891691db7014a716b995d490db777598c65e77267a544
+file	cases	g23-line-break-strict	5258d569b9d9f73eb38ca48123a8b01164aa3b3d6c46b243e2b96106e024a007
+file	cases	g23-line-break-strict-latin	685db3d6a21d72902b429c6ebdba07e1423e8225a3b883833df31ad71a4c60c0
 file	cases	g24-indent-each-line	e9cacc35c8d8a337fe94ec46389a14c7d3d419a971b0f4cc56d4caef8a35f2f5
 file	cases	g24-indent-each-line-hanging	1eb7a6d96598a6f713957ff8f2316aa293f3952713bdc346b39b9b2520f8da34
 file	cases	g24-indent-first-line	5484ed34807f5d0b28deb5067abc16e733a4ae3f7d622f1955a0a40c6d03be20

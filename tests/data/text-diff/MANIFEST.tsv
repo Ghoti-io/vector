@@ -166,10 +166,14 @@ g22-break-all-thai-sa	G22	word-break break-all in a South East Asian (SA) script
 g23-keep-all-anywhere	G23	keep-all with line-break anywhere: vector applies keep-all, layout-inline does not	yes	G23	RUN
 g23-keep-all-ideographs	G23	word-break keep-all between ideographs	unknown	G23	RUN
 g23-keep-all-latin-digits	G23	keep-all between Latin letters and digits	unknown	G23	RUN
-g23-line-break-anywhere	G23	line-break anywhere on punctuation and an ideograph	unknown	same UAX #14 tailoring (section 5)	RUN
-g23-line-break-loose	G23	line-break loose on punctuation and an ideograph	unknown	same UAX #14 tailoring (section 5)	RUN
-g23-line-break-normal	G23	line-break normal on punctuation and an ideograph	unknown	same UAX #14 tailoring (section 5)	RUN
-g23-line-break-strict	G23	line-break strict on punctuation and an ideograph	unknown	same UAX #14 tailoring (section 5)	RUN
+g23-line-break-anywhere	G23	line-break anywhere: a prolonged sound mark, an iteration mark and a middle dot after ideographs, which strict forbids a break before and loose allows	unknown	same UAX #14 tailoring (section 5)	RUN
+g23-line-break-anywhere-latin	G23	line-break anywhere on Latin letters, punctuation and an ideograph	unknown	same UAX #14 tailoring (section 5)	RUN
+g23-line-break-loose	G23	line-break loose: a prolonged sound mark, an iteration mark and a middle dot after ideographs, which strict forbids a break before and loose allows	unknown	same UAX #14 tailoring (section 5)	RUN
+g23-line-break-loose-latin	G23	line-break loose on Latin letters, punctuation and an ideograph	unknown	same UAX #14 tailoring (section 5)	RUN
+g23-line-break-normal	G23	line-break normal: a prolonged sound mark, an iteration mark and a middle dot after ideographs, which strict forbids a break before and loose allows	unknown	same UAX #14 tailoring (section 5)	RUN
+g23-line-break-normal-latin	G23	line-break normal on Latin letters, punctuation and an ideograph	unknown	same UAX #14 tailoring (section 5)	RUN
+g23-line-break-strict	G23	line-break strict: a prolonged sound mark, an iteration mark and a middle dot after ideographs, which strict forbids a break before and loose allows	unknown	same UAX #14 tailoring (section 5)	RUN
+g23-line-break-strict-latin	G23	line-break strict on Latin letters, punctuation and an ideograph	unknown	same UAX #14 tailoring (section 5)	RUN
 g24-indent-each-line	G24	text-indent each-line: lines after a forced break are indented too	yes	no each-line in layout-inline (G24)	RUN
 g24-indent-each-line-hanging	G24	each-line with hanging	yes	G24	RUN
 g24-indent-first-line	G24	text-indent on the first line	no	supported by both	RUN
@@ -183,10 +187,11 @@ g25-pretty	G25	text-wrap-style pretty is auto in vector	yes	pretty balances in l
 g25-stable	G25	text-wrap-style stable	unknown	G25	RUN
 g25-wrap-mode-nowrap	G25	text-wrap-mode nowrap	unknown	section 5	RUN
 g26-soft-hyphen	G26	a soft hyphen at a break shows a hyphen	yes	first face only in layout-inline (G26)	RUN
-g26-soft-hyphen-family-list	G26	the hyphen is U+2010 from any face of the family list, else U+002D	yes	G26	RUN
+g26-soft-hyphen-family-list	G26	the hyphen is U+2010 from any face of the family list, else U+002D (no fixture face has U+2010, so this is the U+002D of the one-face case today)	yes	G26	RUN
 g26-soft-hyphen-ideograph	G26	a soft hyphen after an ideograph	yes	G26	RUN
 g26-soft-hyphen-manual	G26	hyphens: manual	unknown	section 5	RUN
 g26-soft-hyphen-none	G26	hyphens: none makes a soft hyphen no break	no	same on both	RUN
+g26-soft-hyphen-u2010	G26	a soft hyphen shown as U+2010 from a face of the family list	unknown	no fixture face has U+2010 (the test fonts have ASCII, vertical-text has a dash and an ellipsis), so the hyphen is always U+002D	BLOCKED
 g27-soft-hyphen-arabic	D4	a soft hyphen in Arabic text: the line end takes its final form	yes	no reshaping at a line break (D4)	RUN
 g27-soft-hyphen-shape	G27	a soft hyphen at a break in a shape	unknown	G27 flow measures without the hyphen	RUN
 g27-soft-hyphen-too-wide	G27	a soft hyphen whose hyphen does not fit is skipped	unknown	G27 unverified	RUN
