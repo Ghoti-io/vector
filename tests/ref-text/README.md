@@ -23,6 +23,14 @@ makes is the same with it and without it. The cases of the reference are those o
 reference are one change). It was made on the compiler of the pinned build image (GCC 16.2.0), and the dump was run twice and the two
 outputs compared byte for byte before anything was written. It was not run on another compiler or another architecture.
 
+The dump depends on the libraries under this one, the shaper in `font` above all (glyph ids, advances, kerning and joining come from it),
+then `unicode` (line breaking, bidirectional order, scripts) and `math`. It was made against `cutil` c848ec9, `security` 80f9e81,
+`unicode` 613b976, `chron` d3254d1, `compress` f79a28c, `math` a57a109, `regex` 3e34d89, `color` ef88910, `text` 560e1982, `markup` c9f3ceee,
+`image` 6ff5e38b, `shape-geometry` 704610c, `shape-scene` afdaec2, `shape-cpu` 65d58c9, `font` ff7010d and `layout-inline` 8374e1b. A
+difference that appears when one of them changes is a real difference in what the text layout makes, and is classified or fixed like any
+other; the gate does not say which library caused it. Run against `font` 8f57e9f and `layout-inline` fe26a63, the newer checkouts at the time the
+reference was made, every document came out identical.
+
 ## What the dump holds, and what it does not
 
 Each file is the dump of one document: the load and lowering results, every diagnostic (a refusal is one), the faces (a face at a
