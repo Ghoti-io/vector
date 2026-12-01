@@ -1,0 +1,24 @@
+text-diff 1
+case tests/text/writing-mode/arabic-with-rl
+set resvg
+load ok
+lower ok
+diagnostics 1 dropped=0
+diag 0 severity=1 code=17 detail=0 line=9 column=37 element=text message="a declaration or presentation attribute is not a value of its property and was dropped"
+faces 1
+face F0 name="Amiri/Regular" coords=-
+texts 1
+text 0 element=text#4 layout=0 characters=6 lines=0 glyphs=6 pieces=yes
+glyph 0 ch=5 cp=U+062F id=396 x=40 y=100 size=48 face=F0 adv=21.6328125 trail=0 base=100 rotate=0 squeeze=0 cell=40,61.6328125,46.09375,130.46875 mark=0 flags=-
+glyph 1 ch=4 cp=U+0627 id=1962 x=61.6328125 y=100 size=48 face=F0 adv=11.015625 trail=0 base=100 rotate=0 squeeze=0 cell=61.6328125,72.6484375,46.09375,130.46875 mark=0 flags=-
+glyph 2 ch=3 cp=U+0633 id=3230 x=72.6484375 y=100 size=48 face=F0 adv=23.625 trail=0 base=100 rotate=0 squeeze=0 cell=72.6484375,96.2734375,46.09375,130.46875 mark=0 flags=-
+glyph 3 ch=2 cp=U+062A id=3213 x=96.2734375 y=100 size=48 face=F0 adv=10.5234375 trail=0 base=100 rotate=0 squeeze=0 cell=96.2734375,106.796875,46.09375,130.46875 mark=0 flags=-
+glyph 4 ch=1 cp=U+0627 id=1962 x=106.796875 y=100 size=48 face=F0 adv=11.015625 trail=0 base=100 rotate=0 squeeze=0 cell=106.796875,117.8125,46.09375,130.46875 mark=0 flags=-
+glyph 5 ch=0 cp=U+0646 id=2034 x=117.8125 y=100 size=48 face=F0 adv=9.140625 trail=0 base=100 rotate=0 squeeze=0 cell=117.8125,126.953125,46.09375,130.46875 mark=0 flags=-
+piece 0 kind=run owner=text#4 map=1,0,0,1,0,0 embolden=0 own_color=0 box=40,46.09375,126.953125,130.46875 face=F0 size=48 glyphs=6
+pg 0.0 id=396 x=40 y=100
+pg 0.1 id=1962 x=61.6328125 y=100
+pg 0.2 id=3230 x=72.6484375 y=100
+pg 0.3 id=3213 x=96.2734375 y=100
+pg 0.4 id=1962 x=106.796875 y=100
+pg 0.5 id=2034 x=117.8125 y=100

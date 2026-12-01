@@ -1,0 +1,47 @@
+text-diff 1
+case g32-orientation-table-punctuation
+set cases
+load ok
+lower ok
+diagnostics 0 dropped=0
+faces 1
+face F0 name="Ghoti Fixture Vertical Text/Regular" coords=-
+texts 1
+text 0 element=text#1 layout=0 characters=14 lines=0 glyphs=14 pieces=yes
+glyph 0 ch=0 cp=U+65E5 id=1 x=180 y=55.2 size=40 face=F0 adv=40 trail=0 base=-184.8 rotate=0 squeeze=0 cell=180,220,20,60 mark=0 flags=-
+glyph 1 ch=1 cp=U+672C id=2 x=180 y=95.2 size=40 face=F0 adv=40 trail=0 base=-184.8 rotate=0 squeeze=0 cell=180,220,60,100 mark=0 flags=-
+glyph 2 ch=2 cp=U+3001 id=47 x=180 y=135.2 size=40 face=F0 adv=40 trail=0 base=-184.8 rotate=0 squeeze=0 cell=180,220,100,140 mark=0 flags=-
+glyph 3 ch=3 cp=U+3002 id=48 x=180 y=175.2 size=40 face=F0 adv=40 trail=0 base=-184.8 rotate=0 squeeze=0 cell=180,220,140,180 mark=0 flags=-
+glyph 4 ch=4 cp=U+300C id=49 x=180 y=215.2 size=40 face=F0 adv=40 trail=0 base=-184.8 rotate=0 squeeze=0 cell=180,220,180,220 mark=0 flags=-
+glyph 5 ch=5 cp=U+0061 id=15 x=184.8 y=220 size=40 face=F0 adv=20 trail=0 base=-184.8 rotate=90 squeeze=0 cell=180,220,220,240 mark=0 flags=sideways
+glyph 6 ch=6 cp=U+300D id=50 x=180 y=275.2 size=40 face=F0 adv=40 trail=0 base=-184.8 rotate=0 squeeze=0 cell=180,220,240,280 mark=0 flags=-
+glyph 7 ch=7 cp=U+0028 id=45 x=184.8 y=280 size=40 face=F0 adv=13.200000000000001 trail=0 base=-184.8 rotate=90 squeeze=0 cell=180,220,280,293.2 mark=0 flags=sideways
+glyph 8 ch=8 cp=U+0031 id=19 x=184.8 y=293.2 size=40 face=F0 adv=22.400000000000002 trail=0 base=-184.8 rotate=90 squeeze=0 cell=180,220,293.2,315.59999999999997 mark=0 flags=sideways
+glyph 9 ch=9 cp=U+0029 id=46 x=184.8 y=315.59999999999997 size=40 face=F0 adv=13.200000000000001 trail=0 base=-184.8 rotate=90 squeeze=0 cell=180,220,315.59999999999997,328.79999999999995 mark=0 flags=sideways
+glyph 10 ch=10 cp=U+2014 id=10 x=184.8 y=328.79999999999995 size=40 face=F0 adv=40 trail=0 base=-184.8 rotate=90 squeeze=0 cell=180,220,328.79999999999995,368.79999999999995 mark=0 flags=sideways
+glyph 11 ch=11 cp=U+2026 id=11 x=184.8 y=368.79999999999995 size=40 face=F0 adv=40 trail=0 base=-184.8 rotate=90 squeeze=0 cell=180,220,368.79999999999995,408.79999999999995 mark=0 flags=sideways
+glyph 12 ch=12 cp=U+30FB id=27 x=180 y=443.99999999999994 size=40 face=F0 adv=40 trail=0 base=-184.8 rotate=0 squeeze=0 cell=180,220,408.79999999999995,448.79999999999995 mark=0 flags=-
+glyph 13 ch=13 cp=U+30FC id=51 x=180 y=483.99999999999994 size=40 face=F0 adv=40 trail=0 base=-184.8 rotate=0 squeeze=0 cell=180,220,448.79999999999995,488.79999999999995 mark=0 flags=-
+piece 0 kind=run owner=text#1 map=1,0,0,1,0,0 embolden=0 own_color=0 box=180,20,220,220 face=F0 size=40 glyphs=5
+pg 0.0 id=1 x=180 y=55.2
+pg 0.1 id=2 x=180 y=95.2
+pg 0.2 id=47 x=180 y=135.2
+pg 0.3 id=48 x=180 y=175.2
+pg 0.4 id=49 x=180 y=215.2
+piece 1 kind=run owner=text#1 map=0,1,-1,0,404.8,35.19999999999999 embolden=0 own_color=0 box=180,220,220,240 face=F0 size=40 glyphs=1
+pg 1.0 id=15 x=184.8 y=220
+piece 2 kind=run owner=text#1 map=1,0,0,1,0,0 embolden=0 own_color=0 box=180,240,220,280 face=F0 size=40 glyphs=1
+pg 2.0 id=50 x=180 y=275.2
+piece 3 kind=run owner=text#1 map=0,1,-1,0,464.8,95.19999999999999 embolden=0 own_color=0 box=180,280,220,293.2 face=F0 size=40 glyphs=1
+pg 3.0 id=45 x=184.8 y=280
+piece 4 kind=run owner=text#1 map=0,1,-1,0,478,108.39999999999998 embolden=0 own_color=0 box=180,293.2,220,315.59999999999997 face=F0 size=40 glyphs=1
+pg 4.0 id=19 x=184.8 y=293.2
+piece 5 kind=run owner=text#1 map=0,1,-1,0,500.4,130.79999999999995 embolden=0 own_color=0 box=180,315.59999999999997,220,328.79999999999995 face=F0 size=40 glyphs=1
+pg 5.0 id=46 x=184.8 y=315.59999999999997
+piece 6 kind=run owner=text#1 map=0,1,-1,0,513.5999999999999,143.99999999999994 embolden=0 own_color=0 box=180,328.79999999999995,220,368.79999999999995 face=F0 size=40 glyphs=1
+pg 6.0 id=10 x=184.8 y=328.79999999999995
+piece 7 kind=run owner=text#1 map=0,1,-1,0,553.5999999999999,183.99999999999994 embolden=0 own_color=0 box=180,368.79999999999995,220,408.79999999999995 face=F0 size=40 glyphs=1
+pg 7.0 id=11 x=184.8 y=368.79999999999995
+piece 8 kind=run owner=text#1 map=1,0,0,1,0,0 embolden=0 own_color=0 box=180,408.79999999999995,220,488.79999999999995 face=F0 size=40 glyphs=2
+pg 8.0 id=27 x=180 y=443.99999999999994
+pg 8.1 id=51 x=180 y=483.99999999999994

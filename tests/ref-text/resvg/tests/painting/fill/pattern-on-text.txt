@@ -1,0 +1,19 @@
+text-diff 1
+case tests/painting/fill/pattern-on-text
+set resvg
+load ok
+lower ok
+diagnostics 0 dropped=0
+faces 1
+face F0 name="Noto Sans/Regular" coords=-
+texts 1
+text 0 element=text#5 layout=0 characters=4 lines=0 glyphs=4 pieces=yes
+glyph 0 ch=0 cp=U+0054 id=55 x=23.200000000000003 y=120 size=80 face=F0 adv=38.88 trail=0 base=120 rotate=0 squeeze=0 cell=23.200000000000003,62.08,34.480000000000004,143.44 mark=0 flags=-
+glyph 1 ch=1 cp=U+0065 id=72 x=62.08 y=120 size=80 face=F0 adv=43.52 trail=0 base=120 rotate=0 squeeze=0 cell=62.08,105.60000000000001,34.480000000000004,143.44 mark=0 flags=-
+glyph 2 ch=2 cp=U+0078 id=91 x=105.60000000000001 y=120 size=80 face=F0 adv=42.32 trail=0 base=120 rotate=0 squeeze=0 cell=105.60000000000001,147.92000000000002,34.480000000000004,143.44 mark=0 flags=-
+glyph 3 ch=3 cp=U+0074 id=87 x=147.92000000000002 y=120 size=80 face=F0 adv=28.88 trail=0 base=120 rotate=0 squeeze=0 cell=147.92000000000002,176.8,34.480000000000004,143.44 mark=0 flags=-
+piece 0 kind=run owner=text#5 map=1,0,0,1,0,0 embolden=0 own_color=0 box=23.200000000000003,34.480000000000004,176.8,143.44 face=F0 size=80 glyphs=4
+pg 0.0 id=55 x=23.200000000000003 y=120
+pg 0.1 id=72 x=62.08 y=120
+pg 0.2 id=91 x=105.60000000000001 y=120
+pg 0.3 id=87 x=147.92000000000002 y=120

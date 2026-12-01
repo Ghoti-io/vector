@@ -1,0 +1,21 @@
+text-diff 1
+case g01-position-super
+set cases
+load ok
+lower ok
+diagnostics 0 dropped=0
+faces 1
+face F0 name="Vector Test/Regular" coords=-
+texts 1
+text 0 element=text#1 layout=0 characters=4 lines=0 glyphs=4 pieces=yes
+glyph 0 ch=0 cp=U+0078 id=89 x=10 y=80 size=40 face=F0 adv=24 trail=0 base=80 rotate=0 squeeze=0 cell=10,34,48,88 mark=0 flags=-
+glyph 1 ch=1 cp=U+0031 id=18 x=34 y=66.4 size=27.89306640625 face=F0 adv=16.72 trail=0 base=80 rotate=0 squeeze=0 cell=34,50.72,48,88 mark=0 flags=-
+glyph 2 ch=2 cp=U+0032 id=19 x=50.72 y=66.4 size=27.89306640625 face=F0 adv=16.72 trail=0 base=80 rotate=0 squeeze=0 cell=50.72,67.44,48,88 mark=0 flags=-
+glyph 3 ch=3 cp=U+0079 id=90 x=67.44 y=80 size=40 face=F0 adv=24 trail=0 base=80 rotate=0 squeeze=0 cell=67.44,91.44,48,88 mark=0 flags=-
+piece 0 kind=run owner=text#1 map=1,0,0,1,0,0 embolden=0 own_color=0 box=10,48,34,88 face=F0 size=40 glyphs=1
+pg 0.0 id=89 x=10 y=80
+piece 1 kind=run owner=tspan#2 map=1,0,0,1,0,0 embolden=0 own_color=0 box=34,48,67.44,88 face=F0 size=27.89306640625 glyphs=2
+pg 1.0 id=18 x=34 y=66.4
+pg 1.1 id=19 x=50.72 y=66.4
+piece 2 kind=run owner=text#1 map=1,0,0,1,0,0 embolden=0 own_color=0 box=67.44,48,91.44,88 face=F0 size=40 glyphs=1
+pg 2.0 id=90 x=67.44 y=80

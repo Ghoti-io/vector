@@ -1,0 +1,465 @@
+text-diff 1
+case svg-lower/text
+set lower
+load ok
+lower ok
+diagnostics 1 dropped=0
+diag 0 severity=1 code=17 detail=0 line=23 column=39 element=text message="a declaration or presentation attribute is not a value of its property and was dropped"
+faces 2
+face F0 name="Vector Test/Regular" coords=-
+face F1 name="Vector Test/Bold" coords=-
+texts 21
+text 0 element=text#1 layout=0 characters=7 lines=0 glyphs=7 pieces=yes
+glyph 0 ch=0 cp=U+0041 id=34 x=4 y=14 size=12 face=F0 adv=7.2 trail=0 base=14 rotate=0 squeeze=0 cell=4,11.2,4.4,16.4 mark=0 flags=-
+glyph 1 ch=1 cp=U+0042 id=35 x=11.2 y=14 size=12 face=F0 adv=7.2 trail=0 base=14 rotate=0 squeeze=0 cell=11.2,18.4,4.4,16.4 mark=0 flags=-
+glyph 2 ch=2 cp=U+0043 id=36 x=18.4 y=14 size=12 face=F0 adv=7.2 trail=0 base=14 rotate=0 squeeze=0 cell=18.4,25.599999999999998,4.4,16.4 mark=0 flags=-
+glyph 3 ch=3 cp=U+0020 id=1 x=25.599999999999998 y=14 size=12 face=F0 adv=3.6 trail=0 base=14 rotate=0 squeeze=0 cell=25.599999999999998,29.2,4.4,16.4 mark=0 flags=-
+glyph 4 ch=4 cp=U+0061 id=66 x=29.2 y=14 size=12 face=F0 adv=7.2 trail=0 base=14 rotate=0 squeeze=0 cell=29.2,36.4,4.4,16.4 mark=0 flags=-
+glyph 5 ch=5 cp=U+0062 id=67 x=36.4 y=14 size=12 face=F0 adv=7.2 trail=0 base=14 rotate=0 squeeze=0 cell=36.4,43.6,4.4,16.4 mark=0 flags=-
+glyph 6 ch=6 cp=U+0063 id=68 x=43.6 y=14 size=12 face=F0 adv=7.2 trail=0 base=14 rotate=0 squeeze=0 cell=43.6,50.800000000000004,4.4,16.4 mark=0 flags=-
+piece 0 kind=run owner=text#1 map=1,0,0,1,0,0 embolden=0 own_color=0 box=4,4.4,50.800000000000004,16.4 face=F0 size=12 glyphs=7
+pg 0.0 id=34 x=4 y=14
+pg 0.1 id=35 x=11.2 y=14
+pg 0.2 id=36 x=18.4 y=14
+pg 0.3 id=1 x=25.599999999999998 y=14
+pg 0.4 id=66 x=29.2 y=14
+pg 0.5 id=67 x=36.4 y=14
+pg 0.6 id=68 x=43.6 y=14
+text 1 element=text#2 layout=0 characters=9 lines=0 glyphs=9 pieces=yes
+glyph 0 ch=0 cp=U+0042 id=35 x=24.59999999999998 y=30 size=12 face=F1 adv=8.4 trail=0 base=30 rotate=0 squeeze=0 cell=24.59999999999998,32.999999999999986,20.4,32.4 mark=0 flags=-
+glyph 1 ch=1 cp=U+006F id=80 x=32.999999999999986 y=30 size=12 face=F1 adv=8.4 trail=0 base=30 rotate=0 squeeze=0 cell=32.999999999999986,41.39999999999999,20.4,32.4 mark=0 flags=-
+glyph 2 ch=2 cp=U+006C id=77 x=41.39999999999999 y=30 size=12 face=F1 adv=8.4 trail=0 base=30 rotate=0 squeeze=0 cell=41.39999999999999,49.8,20.4,32.4 mark=0 flags=-
+glyph 3 ch=3 cp=U+0064 id=69 x=49.8 y=30 size=12 face=F1 adv=8.4 trail=0 base=30 rotate=0 squeeze=0 cell=49.8,58.2,20.4,32.4 mark=0 flags=-
+glyph 4 ch=4 cp=U+0020 id=1 x=58.2 y=30 size=12 face=F1 adv=3.6 trail=0 base=30 rotate=0 squeeze=0 cell=58.2,61.8,20.4,32.4 mark=0 flags=-
+glyph 5 ch=5 cp=U+006C id=77 x=61.8 y=30 size=12 face=F1 adv=8.4 trail=0 base=30 rotate=0 squeeze=0 cell=61.8,70.2,20.4,32.4 mark=0 flags=-
+glyph 6 ch=6 cp=U+0069 id=74 x=70.2 y=30 size=12 face=F1 adv=8.4 trail=0 base=30 rotate=0 squeeze=0 cell=70.2,78.60000000000001,20.4,32.4 mark=0 flags=-
+glyph 7 ch=7 cp=U+006E id=79 x=78.60000000000001 y=30 size=12 face=F1 adv=8.4 trail=0 base=30 rotate=0 squeeze=0 cell=78.60000000000001,87.00000000000001,20.4,32.4 mark=0 flags=-
+glyph 8 ch=8 cp=U+0065 id=70 x=87.00000000000001 y=30 size=12 face=F1 adv=8.4 trail=0 base=30 rotate=0 squeeze=0 cell=87.00000000000001,95.40000000000002,20.4,32.4 mark=0 flags=-
+piece 0 kind=run owner=text#2 map=1,0,0,1,0,0 embolden=0 own_color=0 box=24.59999999999998,20.4,95.40000000000002,32.4 face=F1 size=12 glyphs=9
+pg 0.0 id=35 x=24.59999999999998 y=30
+pg 0.1 id=80 x=32.999999999999986 y=30
+pg 0.2 id=77 x=41.39999999999999 y=30
+pg 0.3 id=69 x=49.8 y=30
+pg 0.4 id=1 x=58.2 y=30
+pg 0.5 id=77 x=61.8 y=30
+pg 0.6 id=74 x=70.2 y=30
+pg 0.7 id=79 x=78.60000000000001 y=30
+pg 0.8 id=70 x=87.00000000000001 y=30
+text 2 element=text#3 layout=0 characters=10 lines=0 glyphs=10 pieces=yes
+glyph 0 ch=0 cp=U+0045 id=38 x=70.39999999999992 y=46 size=8 face=F0 adv=4.8 trail=0 base=46 rotate=0 squeeze=0 cell=70.39999999999992,75.19999999999992,39.6,47.6 mark=0 flags=-
+glyph 1 ch=1 cp=U+006E id=79 x=75.19999999999992 y=46 size=8 face=F0 adv=4.8 trail=0 base=46 rotate=0 squeeze=0 cell=75.19999999999992,79.99999999999991,39.6,47.6 mark=0 flags=-
+glyph 2 ch=2 cp=U+0064 id=69 x=79.99999999999991 y=46 size=8 face=F0 adv=4.8 trail=0 base=46 rotate=0 squeeze=0 cell=79.99999999999991,84.79999999999993,39.6,47.6 mark=0 flags=-
+glyph 3 ch=3 cp=U+0020 id=1 x=84.79999999999993 y=46 size=8 face=F0 adv=2.4 trail=0 base=46 rotate=0 squeeze=0 cell=84.79999999999993,87.19999999999993,39.6,47.6 mark=0 flags=-
+glyph 4 ch=4 cp=U+0061 id=66 x=87.19999999999993 y=46 size=8 face=F0 adv=4.8 trail=0 base=46 rotate=0 squeeze=0 cell=87.19999999999993,91.99999999999994,39.6,47.6 mark=0 flags=-
+glyph 5 ch=5 cp=U+006E id=79 x=91.99999999999994 y=46 size=8 face=F0 adv=4.8 trail=0 base=46 rotate=0 squeeze=0 cell=91.99999999999994,96.79999999999995,39.6,47.6 mark=0 flags=-
+glyph 6 ch=6 cp=U+0063 id=68 x=96.79999999999995 y=46 size=8 face=F0 adv=4.8 trail=0 base=46 rotate=0 squeeze=0 cell=96.79999999999995,101.59999999999997,39.6,47.6 mark=0 flags=-
+glyph 7 ch=7 cp=U+0068 id=73 x=101.59999999999997 y=46 size=8 face=F0 adv=4.8 trail=0 base=46 rotate=0 squeeze=0 cell=101.59999999999997,106.39999999999998,39.6,47.6 mark=0 flags=-
+glyph 8 ch=8 cp=U+006F id=80 x=106.39999999999998 y=46 size=8 face=F0 adv=4.8 trail=0 base=46 rotate=0 squeeze=0 cell=106.39999999999998,111.19999999999999,39.6,47.6 mark=0 flags=-
+glyph 9 ch=9 cp=U+0072 id=83 x=111.19999999999999 y=46 size=8 face=F0 adv=4.8 trail=0 base=46 rotate=0 squeeze=0 cell=111.19999999999999,116,39.6,47.6 mark=0 flags=-
+piece 0 kind=run owner=text#3 map=1,0,0,1,0,0 embolden=0 own_color=0 box=70.39999999999992,39.6,116,47.6 face=F0 size=8 glyphs=10
+pg 0.0 id=38 x=70.39999999999992 y=46
+pg 0.1 id=79 x=75.19999999999992 y=46
+pg 0.2 id=69 x=79.99999999999991 y=46
+pg 0.3 id=1 x=84.79999999999993 y=46
+pg 0.4 id=66 x=87.19999999999993 y=46
+pg 0.5 id=79 x=91.99999999999994 y=46
+pg 0.6 id=68 x=96.79999999999995 y=46
+pg 0.7 id=73 x=101.59999999999997 y=46
+pg 0.8 id=80 x=106.39999999999998 y=46
+pg 0.9 id=83 x=111.19999999999999 y=46
+text 3 element=text#4 layout=0 characters=21 lines=0 glyphs=21 pieces=yes
+glyph 0 ch=0 cp=U+0063 id=68 x=4 y=62 size=12 face=F0 adv=7.2 trail=0 base=62 rotate=0 squeeze=0 cell=4,11.2,52.4,64.4 mark=0 flags=-
+glyph 1 ch=1 cp=U+006F id=80 x=11.2 y=62 size=12 face=F0 adv=7.2 trail=0 base=62 rotate=0 squeeze=0 cell=11.2,18.4,52.4,64.4 mark=0 flags=-
+glyph 2 ch=2 cp=U+006C id=77 x=18.4 y=62 size=12 face=F0 adv=7.2 trail=0 base=62 rotate=0 squeeze=0 cell=18.4,25.599999999999998,52.4,64.4 mark=0 flags=-
+glyph 3 ch=3 cp=U+006C id=77 x=25.599999999999998 y=62 size=12 face=F0 adv=7.2 trail=0 base=62 rotate=0 squeeze=0 cell=25.599999999999998,32.8,52.4,64.4 mark=0 flags=-
+glyph 4 ch=4 cp=U+0061 id=66 x=32.8 y=62 size=12 face=F0 adv=7.2 trail=0 base=62 rotate=0 squeeze=0 cell=32.8,40,52.4,64.4 mark=0 flags=-
+glyph 5 ch=5 cp=U+0070 id=81 x=40 y=62 size=12 face=F0 adv=7.2 trail=0 base=62 rotate=0 squeeze=0 cell=40,47.2,52.4,64.4 mark=0 flags=-
+glyph 6 ch=6 cp=U+0073 id=84 x=47.2 y=62 size=12 face=F0 adv=7.2 trail=0 base=62 rotate=0 squeeze=0 cell=47.2,54.400000000000006,52.4,64.4 mark=0 flags=-
+glyph 7 ch=7 cp=U+0065 id=70 x=54.400000000000006 y=62 size=12 face=F0 adv=7.2 trail=0 base=62 rotate=0 squeeze=0 cell=54.400000000000006,61.60000000000001,52.4,64.4 mark=0 flags=-
+glyph 8 ch=8 cp=U+0064 id=69 x=61.60000000000001 y=62 size=12 face=F0 adv=7.2 trail=0 base=62 rotate=0 squeeze=0 cell=61.60000000000001,68.80000000000001,52.4,64.4 mark=0 flags=-
+glyph 9 ch=9 cp=U+0020 id=1 x=68.80000000000001 y=62 size=12 face=F0 adv=3.6 trail=0 base=62 rotate=0 squeeze=0 cell=68.80000000000001,72.4,52.4,64.4 mark=0 flags=-
+glyph 10 ch=10 cp=U+0077 id=88 x=72.4 y=62 size=12 face=F0 adv=7.2 trail=0 base=62 rotate=0 squeeze=0 cell=72.4,79.60000000000001,52.4,64.4 mark=0 flags=-
+glyph 11 ch=11 cp=U+0068 id=73 x=79.60000000000001 y=62 size=12 face=F0 adv=7.2 trail=0 base=62 rotate=0 squeeze=0 cell=79.60000000000001,86.80000000000001,52.4,64.4 mark=0 flags=-
+glyph 12 ch=12 cp=U+0069 id=74 x=86.80000000000001 y=62 size=12 face=F0 adv=7.2 trail=0 base=62 rotate=0 squeeze=0 cell=86.80000000000001,94.00000000000001,52.4,64.4 mark=0 flags=-
+glyph 13 ch=13 cp=U+0074 id=85 x=94.00000000000001 y=62 size=12 face=F0 adv=7.2 trail=0 base=62 rotate=0 squeeze=0 cell=94.00000000000001,101.20000000000002,52.4,64.4 mark=0 flags=-
+glyph 14 ch=14 cp=U+0065 id=70 x=101.20000000000002 y=62 size=12 face=F0 adv=7.2 trail=0 base=62 rotate=0 squeeze=0 cell=101.20000000000002,108.40000000000002,52.4,64.4 mark=0 flags=-
+glyph 15 ch=15 cp=U+0020 id=1 x=108.40000000000002 y=62 size=12 face=F0 adv=3.6 trail=0 base=62 rotate=0 squeeze=0 cell=108.40000000000002,112.00000000000001,52.4,64.4 mark=0 flags=-
+glyph 16 ch=16 cp=U+0073 id=84 x=112.00000000000001 y=62 size=12 face=F0 adv=7.2 trail=0 base=62 rotate=0 squeeze=0 cell=112.00000000000001,119.20000000000002,52.4,64.4 mark=0 flags=-
+glyph 17 ch=17 cp=U+0070 id=81 x=119.20000000000002 y=62 size=12 face=F0 adv=7.2 trail=0 base=62 rotate=0 squeeze=0 cell=119.20000000000002,126.40000000000002,52.4,64.4 mark=0 flags=-
+glyph 18 ch=18 cp=U+0061 id=66 x=126.40000000000002 y=62 size=12 face=F0 adv=7.2 trail=0 base=62 rotate=0 squeeze=0 cell=126.40000000000002,133.60000000000002,52.4,64.4 mark=0 flags=-
+glyph 19 ch=19 cp=U+0063 id=68 x=133.60000000000002 y=62 size=12 face=F0 adv=7.2 trail=0 base=62 rotate=0 squeeze=0 cell=133.60000000000002,140.8,52.4,64.4 mark=0 flags=-
+glyph 20 ch=20 cp=U+0065 id=70 x=140.8 y=62 size=12 face=F0 adv=7.2 trail=0 base=62 rotate=0 squeeze=0 cell=140.8,148,52.4,64.4 mark=0 flags=-
+piece 0 kind=run owner=text#4 map=1,0,0,1,0,0 embolden=0 own_color=0 box=4,52.4,148,64.4 face=F0 size=12 glyphs=21
+pg 0.0 id=68 x=4 y=62
+pg 0.1 id=80 x=11.2 y=62
+pg 0.2 id=77 x=18.4 y=62
+pg 0.3 id=77 x=25.599999999999998 y=62
+pg 0.4 id=66 x=32.8 y=62
+pg 0.5 id=81 x=40 y=62
+pg 0.6 id=84 x=47.2 y=62
+pg 0.7 id=70 x=54.400000000000006 y=62
+pg 0.8 id=69 x=61.60000000000001 y=62
+pg 0.9 id=1 x=68.80000000000001 y=62
+pg 0.10 id=88 x=72.4 y=62
+pg 0.11 id=73 x=79.60000000000001 y=62
+pg 0.12 id=74 x=86.80000000000001 y=62
+pg 0.13 id=85 x=94.00000000000001 y=62
+pg 0.14 id=70 x=101.20000000000002 y=62
+pg 0.15 id=1 x=108.40000000000002 y=62
+pg 0.16 id=84 x=112.00000000000001 y=62
+pg 0.17 id=81 x=119.20000000000002 y=62
+pg 0.18 id=66 x=126.40000000000002 y=62
+pg 0.19 id=68 x=133.60000000000002 y=62
+pg 0.20 id=70 x=140.8 y=62
+text 4 element=text#5 layout=0 characters=13 lines=0 glyphs=13 pieces=yes
+glyph 0 ch=0 cp=U+004F id=48 x=4 y=76 size=9 face=F0 adv=5.3999999999999995 trail=0 base=76 rotate=0 squeeze=0 cell=4,9.399999999999999,68.8,77.8 mark=0 flags=-
+glyph 1 ch=1 cp=U+006E id=79 x=9.399999999999999 y=76 size=9 face=F0 adv=5.3999999999999995 trail=0 base=76 rotate=0 squeeze=0 cell=9.399999999999999,14.799999999999997,68.8,77.8 mark=0 flags=-
+glyph 2 ch=2 cp=U+0065 id=70 x=14.799999999999997 y=76 size=9 face=F0 adv=5.3999999999999995 trail=0 base=76 rotate=0 squeeze=0 cell=14.799999999999997,20.199999999999996,68.8,77.8 mark=0 flags=-
+glyph 3 ch=3 cp=U+0020 id=1 x=20.199999999999996 y=76 size=9 face=F0 adv=2.6999999999999997 trail=0 base=76 rotate=0 squeeze=0 cell=20.199999999999996,22.899999999999995,68.8,77.8 mark=0 flags=-
+glyph 4 ch=4 cp=U+0074 id=85 x=22.899999999999995 y=76 size=9 face=F1 adv=6.3 trail=0 base=76 rotate=0 squeeze=0 cell=22.899999999999995,29.199999999999996,68.8,77.8 mark=0 flags=-
+glyph 5 ch=5 cp=U+0077 id=88 x=29.199999999999996 y=76 size=9 face=F1 adv=6.3 trail=0 base=76 rotate=0 squeeze=0 cell=29.199999999999996,35.49999999999999,68.8,77.8 mark=0 flags=-
+glyph 6 ch=6 cp=U+006F id=80 x=35.49999999999999 y=76 size=9 face=F1 adv=6.3 trail=0 base=76 rotate=0 squeeze=0 cell=35.49999999999999,41.79999999999999,68.8,77.8 mark=0 flags=-
+glyph 7 ch=7 cp=U+0020 id=1 x=41.79999999999999 y=76 size=9 face=F0 adv=2.6999999999999997 trail=0 base=76 rotate=0 squeeze=0 cell=41.79999999999999,44.49999999999999,68.8,77.8 mark=0 flags=-
+glyph 8 ch=8 cp=U+0074 id=85 x=70 y=72 size=9 face=F0 adv=5.3999999999999995 trail=0 base=72 rotate=0 squeeze=0 cell=70,75.4,64.8,73.8 mark=0 flags=-
+glyph 9 ch=9 cp=U+0068 id=73 x=75.4 y=72 size=9 face=F0 adv=5.3999999999999995 trail=0 base=72 rotate=0 squeeze=0 cell=75.4,80.80000000000001,64.8,73.8 mark=0 flags=-
+glyph 10 ch=10 cp=U+0072 id=83 x=80.80000000000001 y=72 size=9 face=F0 adv=5.3999999999999995 trail=0 base=72 rotate=0 squeeze=0 cell=80.80000000000001,86.20000000000002,64.8,73.8 mark=0 flags=-
+glyph 11 ch=11 cp=U+0065 id=70 x=86.20000000000002 y=72 size=9 face=F0 adv=5.3999999999999995 trail=0 base=72 rotate=0 squeeze=0 cell=86.20000000000002,91.60000000000002,64.8,73.8 mark=0 flags=-
+glyph 12 ch=12 cp=U+0065 id=70 x=91.60000000000002 y=72 size=9 face=F0 adv=5.3999999999999995 trail=0 base=72 rotate=0 squeeze=0 cell=91.60000000000002,97.00000000000003,64.8,73.8 mark=0 flags=-
+piece 0 kind=run owner=text#5 map=1,0,0,1,0,0 embolden=0 own_color=0 box=4,68.8,22.899999999999995,77.8 face=F0 size=9 glyphs=4
+pg 0.0 id=48 x=4 y=76
+pg 0.1 id=79 x=9.399999999999999 y=76
+pg 0.2 id=70 x=14.799999999999997 y=76
+pg 0.3 id=1 x=20.199999999999996 y=76
+piece 1 kind=run owner=tspan#6 map=1,0,0,1,0,0 embolden=0 own_color=0 box=22.899999999999995,68.8,41.79999999999999,77.8 face=F1 size=9 glyphs=3
+pg 1.0 id=85 x=22.899999999999995 y=76
+pg 1.1 id=88 x=29.199999999999996 y=76
+pg 1.2 id=80 x=35.49999999999999 y=76
+piece 2 kind=run owner=text#5 map=1,0,0,1,0,0 embolden=0 own_color=0 box=41.79999999999999,68.8,44.49999999999999,77.8 face=F0 size=9 glyphs=1
+pg 2.0 id=1 x=41.79999999999999 y=76
+piece 3 kind=run owner=tspan#7 map=1,0,0,1,0,0 embolden=0 own_color=0 box=70,64.8,97.00000000000003,73.8 face=F0 size=9 glyphs=5
+pg 3.0 id=85 x=70 y=72
+pg 3.1 id=73 x=75.4 y=72
+pg 3.2 id=83 x=80.80000000000001 y=72
+pg 3.3 id=70 x=86.20000000000002 y=72
+pg 3.4 id=70 x=91.60000000000002 y=72
+text 5 element=text#11 layout=0 characters=5 lines=0 glyphs=5 pieces=yes
+glyph 0 ch=0 cp=U+0050 id=49 x=4 y=40 size=14 face=F0 adv=8.4 trail=0 base=40 rotate=0 squeeze=0 cell=4,12.4,28.799999999999997,42.8 mark=0 flags=-
+glyph 1 ch=1 cp=U+0061 id=66 x=12.4 y=40 size=14 face=F0 adv=8.4 trail=0 base=40 rotate=0 squeeze=0 cell=12.4,20.8,28.799999999999997,42.8 mark=0 flags=-
+glyph 2 ch=2 cp=U+0069 id=74 x=20.8 y=40 size=14 face=F0 adv=8.4 trail=0 base=40 rotate=0 squeeze=0 cell=20.8,29.200000000000003,28.799999999999997,42.8 mark=0 flags=-
+glyph 3 ch=3 cp=U+006E id=79 x=29.200000000000003 y=40 size=14 face=F0 adv=8.4 trail=0 base=40 rotate=0 squeeze=0 cell=29.200000000000003,37.6,28.799999999999997,42.8 mark=0 flags=-
+glyph 4 ch=4 cp=U+0074 id=85 x=37.6 y=40 size=14 face=F0 adv=8.4 trail=0 base=40 rotate=0 squeeze=0 cell=37.6,46,28.799999999999997,42.8 mark=0 flags=-
+piece 0 kind=run owner=text#11 map=1,0,0,1,0,0 embolden=0 own_color=0 box=4,28.799999999999997,46,42.8 face=F0 size=14 glyphs=5
+pg 0.0 id=49 x=4 y=40
+pg 0.1 id=66 x=12.4 y=40
+pg 0.2 id=74 x=20.8 y=40
+pg 0.3 id=79 x=29.200000000000003 y=40
+pg 0.4 id=85 x=37.6 y=40
+text 6 element=text#12 layout=0 characters=10 lines=0 glyphs=10 pieces=yes
+glyph 0 ch=0 cp=U+0043 id=36 x=70 y=40 size=10 face=F0 adv=6 trail=0 base=40 rotate=0 squeeze=0 cell=70,76,32,42 mark=0 flags=-
+glyph 1 ch=1 cp=U+0072 id=83 x=76 y=40 size=10 face=F0 adv=6 trail=0 base=40 rotate=0 squeeze=0 cell=76,82,32,42 mark=0 flags=-
+glyph 2 ch=2 cp=U+0069 id=74 x=82 y=40 size=10 face=F0 adv=6 trail=0 base=40 rotate=0 squeeze=0 cell=82,88,32,42 mark=0 flags=-
+glyph 3 ch=3 cp=U+0073 id=84 x=88 y=40 size=10 face=F0 adv=6 trail=0 base=40 rotate=0 squeeze=0 cell=88,94,32,42 mark=0 flags=-
+glyph 4 ch=4 cp=U+0070 id=81 x=94 y=40 size=10 face=F0 adv=6 trail=0 base=40 rotate=0 squeeze=0 cell=94,100,32,42 mark=0 flags=-
+glyph 5 ch=5 cp=U+0020 id=1 x=100 y=40 size=10 face=F0 adv=3 trail=0 base=40 rotate=0 squeeze=0 cell=100,103,32,42 mark=0 flags=-
+glyph 6 ch=6 cp=U+0066 id=71 x=103 y=40 size=10 face=F0 adv=6 trail=0 base=40 rotate=0 squeeze=0 cell=103,109,32,42 mark=0 flags=-
+glyph 7 ch=7 cp=U+0061 id=66 x=109 y=40 size=10 face=F0 adv=6 trail=0 base=40 rotate=0 squeeze=0 cell=109,115,32,42 mark=0 flags=-
+glyph 8 ch=8 cp=U+0064 id=69 x=115 y=40 size=10 face=F0 adv=6 trail=0 base=40 rotate=0 squeeze=0 cell=115,121,32,42 mark=0 flags=-
+glyph 9 ch=9 cp=U+0065 id=70 x=121 y=40 size=10 face=F0 adv=6 trail=0 base=40 rotate=0 squeeze=0 cell=121,127,32,42 mark=0 flags=-
+piece 0 kind=run owner=text#12 map=1,0,0,1,0,0 embolden=0 own_color=0 box=70,32,103,42 face=F0 size=10 glyphs=6
+pg 0.0 id=36 x=70 y=40
+pg 0.1 id=83 x=76 y=40
+pg 0.2 id=74 x=82 y=40
+pg 0.3 id=84 x=88 y=40
+pg 0.4 id=81 x=94 y=40
+pg 0.5 id=1 x=100 y=40
+piece 1 kind=run owner=tspan#13 map=1,0,0,1,0,0 embolden=0 own_color=0 box=103,32,127,42 face=F0 size=10 glyphs=4
+pg 1.0 id=71 x=103 y=40
+pg 1.1 id=66 x=109 y=40
+pg 1.2 id=69 x=115 y=40
+pg 1.3 id=70 x=121 y=40
+text 7 element=text#14 layout=0 characters=16 lines=0 glyphs=16 pieces=yes
+glyph 0 ch=0 cp=U+0073 id=84 x=4 y=30 size=6 face=F0 adv=3.6 trail=1 base=30 rotate=0 squeeze=0 cell=4,8.6,25.2,31.2 mark=0 flags=-
+glyph 1 ch=1 cp=U+0070 id=81 x=8.6 y=30 size=6 face=F0 adv=3.6 trail=1 base=30 rotate=0 squeeze=0 cell=8.6,13.2,25.2,31.2 mark=0 flags=-
+glyph 2 ch=2 cp=U+0061 id=66 x=13.2 y=30 size=6 face=F0 adv=3.6 trail=1 base=30 rotate=0 squeeze=0 cell=13.2,17.8,25.2,31.2 mark=0 flags=-
+glyph 3 ch=3 cp=U+0063 id=68 x=17.8 y=30 size=6 face=F0 adv=3.6 trail=1 base=30 rotate=0 squeeze=0 cell=17.8,22.400000000000002,25.2,31.2 mark=0 flags=-
+glyph 4 ch=4 cp=U+0065 id=70 x=22.400000000000002 y=30 size=6 face=F0 adv=3.6 trail=1 base=30 rotate=0 squeeze=0 cell=22.400000000000002,27.000000000000004,25.2,31.2 mark=0 flags=-
+glyph 5 ch=5 cp=U+0064 id=69 x=27.000000000000004 y=30 size=6 face=F0 adv=3.6 trail=1 base=30 rotate=0 squeeze=0 cell=27.000000000000004,31.600000000000005,25.2,31.2 mark=0 flags=-
+glyph 6 ch=6 cp=U+0020 id=1 x=31.600000000000005 y=30 size=6 face=F0 adv=1.8 trail=4 base=30 rotate=0 squeeze=0 cell=31.600000000000005,37.400000000000006,25.2,31.2 mark=0 flags=-
+glyph 7 ch=7 cp=U+006F id=80 x=37.400000000000006 y=30 size=6 face=F0 adv=3.6 trail=1 base=30 rotate=0 squeeze=0 cell=37.400000000000006,42.00000000000001,25.2,31.2 mark=0 flags=-
+glyph 8 ch=8 cp=U+0075 id=86 x=42.00000000000001 y=30 size=6 face=F0 adv=3.6 trail=1 base=30 rotate=0 squeeze=0 cell=42.00000000000001,46.60000000000001,25.2,31.2 mark=0 flags=-
+glyph 9 ch=9 cp=U+0074 id=85 x=46.60000000000001 y=30 size=6 face=F0 adv=3.6 trail=1 base=30 rotate=0 squeeze=0 cell=46.60000000000001,51.20000000000001,25.2,31.2 mark=0 flags=-
+glyph 10 ch=10 cp=U+0020 id=1 x=51.20000000000001 y=30 size=6 face=F0 adv=1.8 trail=4 base=30 rotate=0 squeeze=0 cell=51.20000000000001,57.00000000000001,25.2,31.2 mark=0 flags=-
+glyph 11 ch=11 cp=U+0077 id=88 x=57.00000000000001 y=30 size=6 face=F0 adv=3.6 trail=1 base=30 rotate=0 squeeze=0 cell=57.00000000000001,61.60000000000001,25.2,31.2 mark=0 flags=-
+glyph 12 ch=12 cp=U+006F id=80 x=61.60000000000001 y=30 size=6 face=F0 adv=3.6 trail=1 base=30 rotate=0 squeeze=0 cell=61.60000000000001,66.2,25.2,31.2 mark=0 flags=-
+glyph 13 ch=13 cp=U+0072 id=83 x=66.2 y=30 size=6 face=F0 adv=3.6 trail=1 base=30 rotate=0 squeeze=0 cell=66.2,70.8,25.2,31.2 mark=0 flags=-
+glyph 14 ch=14 cp=U+0064 id=69 x=70.8 y=30 size=6 face=F0 adv=3.6 trail=1 base=30 rotate=0 squeeze=0 cell=70.8,75.39999999999999,25.2,31.2 mark=0 flags=-
+glyph 15 ch=15 cp=U+0073 id=84 x=75.39999999999999 y=30 size=6 face=F0 adv=3.6 trail=1 base=30 rotate=0 squeeze=0 cell=75.39999999999999,79.99999999999999,25.2,31.2 mark=0 flags=-
+piece 0 kind=run owner=text#14 map=1,0,0,1,0,0 embolden=0 own_color=0 box=4,25.2,78.99999999999999,31.2 face=F0 size=6 glyphs=16
+pg 0.0 id=84 x=4 y=30
+pg 0.1 id=81 x=8.6 y=30
+pg 0.2 id=66 x=13.2 y=30
+pg 0.3 id=68 x=17.8 y=30
+pg 0.4 id=70 x=22.400000000000002 y=30
+pg 0.5 id=69 x=27.000000000000004 y=30
+pg 0.6 id=1 x=31.600000000000005 y=30
+pg 0.7 id=80 x=37.400000000000006 y=30
+pg 0.8 id=86 x=42.00000000000001 y=30
+pg 0.9 id=85 x=46.60000000000001 y=30
+pg 0.10 id=1 x=51.20000000000001 y=30
+pg 0.11 id=88 x=57.00000000000001 y=30
+pg 0.12 id=80 x=61.60000000000001 y=30
+pg 0.13 id=83 x=66.2 y=30
+pg 0.14 id=69 x=70.8 y=30
+pg 0.15 id=84 x=75.39999999999999 y=30
+text 8 element=text#15 layout=0 characters=6 lines=0 glyphs=6 pieces=yes
+glyph 0 ch=0 cp=U+006C id=77 x=70 y=56 size=6 face=F0 adv=3.6 trail=0 base=56 rotate=0 squeeze=0 cell=70,73.6,51.2,57.2 mark=0 flags=-
+glyph 1 ch=1 cp=U+0065 id=70 x=77.28 y=56 size=6 face=F0 adv=3.6 trail=0 base=56 rotate=0 squeeze=0 cell=77.28,80.88,51.2,57.2 mark=0 flags=-
+glyph 2 ch=2 cp=U+006E id=79 x=84.56 y=56 size=6 face=F0 adv=3.6 trail=0 base=56 rotate=0 squeeze=0 cell=84.56,88.16,51.2,57.2 mark=0 flags=-
+glyph 3 ch=3 cp=U+0067 id=72 x=91.84 y=56 size=6 face=F0 adv=3.6 trail=0 base=56 rotate=0 squeeze=0 cell=91.84,95.44,51.2,57.2 mark=0 flags=-
+glyph 4 ch=4 cp=U+0074 id=85 x=99.12 y=56 size=6 face=F0 adv=3.6 trail=0 base=56 rotate=0 squeeze=0 cell=99.12,102.72,51.2,57.2 mark=0 flags=-
+glyph 5 ch=5 cp=U+0068 id=73 x=106.4 y=56 size=6 face=F0 adv=3.6 trail=0 base=56 rotate=0 squeeze=0 cell=106.4,110,51.2,57.2 mark=0 flags=-
+piece 0 kind=run owner=text#15 map=1,0,0,1,0,0 embolden=0 own_color=0 box=70,51.2,110,57.2 face=F0 size=6 glyphs=6
+pg 0.0 id=77 x=70 y=56
+pg 0.1 id=70 x=77.28 y=56
+pg 0.2 id=79 x=84.56 y=56
+pg 0.3 id=72 x=91.84 y=56
+pg 0.4 id=85 x=99.12 y=56
+pg 0.5 id=73 x=106.4 y=56
+text 9 element=text#16 layout=0 characters=7 lines=0 glyphs=7 pieces=yes
+glyph 0 ch=0 cp=U+0073 id=84 x=70 y=64 size=6 face=F0 adv=3.6 trail=0 base=64 rotate=0 squeeze=0 cell=70,77.14285714285714,59.2,65.2 mark=0 flags=textlength
+glyph 1 ch=1 cp=U+0074 id=85 x=73.6 y=64 size=6 face=F0 adv=3.6 trail=0 base=64 rotate=0 squeeze=0 cell=77.14285714285714,84.28571428571429,59.2,65.2 mark=0 flags=textlength
+glyph 2 ch=2 cp=U+0072 id=83 x=77.19999999999999 y=64 size=6 face=F0 adv=3.6 trail=0 base=64 rotate=0 squeeze=0 cell=84.28571428571429,91.42857142857143,59.2,65.2 mark=0 flags=textlength
+glyph 3 ch=3 cp=U+0065 id=70 x=80.79999999999998 y=64 size=6 face=F0 adv=3.6 trail=0 base=64 rotate=0 squeeze=0 cell=91.42857142857143,98.57142857142857,59.2,65.2 mark=0 flags=textlength
+glyph 4 ch=4 cp=U+0074 id=85 x=84.39999999999998 y=64 size=6 face=F0 adv=3.6 trail=0 base=64 rotate=0 squeeze=0 cell=98.57142857142857,105.71428571428572,59.2,65.2 mark=0 flags=textlength
+glyph 5 ch=5 cp=U+0063 id=68 x=87.99999999999997 y=64 size=6 face=F0 adv=3.6 trail=0 base=64 rotate=0 squeeze=0 cell=105.71428571428572,112.85714285714286,59.2,65.2 mark=0 flags=textlength
+glyph 6 ch=6 cp=U+0068 id=73 x=91.59999999999997 y=64 size=6 face=F0 adv=3.6 trail=0 base=64 rotate=0 squeeze=0 cell=112.85714285714286,120,59.2,65.2 mark=0 flags=textlength
+piece 0 kind=run owner=text#16 map=1.9841269841269877,0,0,1,-68.88888888888911,0 embolden=0 own_color=0 box=70,59.2,120,65.2 face=F0 size=6 glyphs=7
+pg 0.0 id=84 x=70 y=64
+pg 0.1 id=85 x=73.6 y=64
+pg 0.2 id=83 x=77.19999999999999 y=64
+pg 0.3 id=70 x=80.79999999999998 y=64
+pg 0.4 id=85 x=84.39999999999998 y=64
+pg 0.5 id=68 x=87.99999999999997 y=64
+pg 0.6 id=73 x=91.59999999999997 y=64
+text 10 element=text#17 layout=0 characters=10 lines=0 glyphs=10 pieces=yes
+glyph 0 ch=0 cp=U+0053 id=52 x=70 y=72 size=6 face=F0 adv=3.6 trail=0 base=72 rotate=0 squeeze=0 cell=70,73.6,67.2,73.2 mark=0 flags=-
+glyph 1 ch=1 cp=U+006D id=46 x=73.6 y=72 size=4.2857666015625 face=F0 adv=2.574 trail=0 base=72 rotate=0 squeeze=0 cell=73.6,76.17399999999999,67.2,73.2 mark=0 flags=-
+glyph 2 ch=2 cp=U+0061 id=34 x=76.17399999999999 y=72 size=4.2857666015625 face=F0 adv=2.574 trail=0 base=72 rotate=0 squeeze=0 cell=76.17399999999999,78.74799999999999,67.2,73.2 mark=0 flags=-
+glyph 3 ch=3 cp=U+006C id=45 x=78.74799999999999 y=72 size=4.2857666015625 face=F0 adv=2.574 trail=0 base=72 rotate=0 squeeze=0 cell=78.74799999999999,81.32199999999999,67.2,73.2 mark=0 flags=-
+glyph 4 ch=4 cp=U+006C id=45 x=81.32199999999999 y=72 size=4.2857666015625 face=F0 adv=2.574 trail=0 base=72 rotate=0 squeeze=0 cell=81.32199999999999,83.89599999999999,67.2,73.2 mark=0 flags=-
+glyph 5 ch=5 cp=U+0020 id=1 x=83.89599999999999 y=72 size=6 face=F0 adv=1.8 trail=0 base=72 rotate=0 squeeze=0 cell=83.89599999999999,85.69599999999998,67.2,73.2 mark=0 flags=-
+glyph 6 ch=6 cp=U+0043 id=36 x=85.69599999999998 y=72 size=6 face=F0 adv=3.6 trail=0 base=72 rotate=0 squeeze=0 cell=85.69599999999998,89.29599999999998,67.2,73.2 mark=0 flags=-
+glyph 7 ch=7 cp=U+0061 id=34 x=89.29599999999998 y=72 size=4.2857666015625 face=F0 adv=2.574 trail=0 base=72 rotate=0 squeeze=0 cell=89.29599999999998,91.86999999999998,67.2,73.2 mark=0 flags=-
+glyph 8 ch=8 cp=U+0070 id=49 x=91.86999999999998 y=72 size=4.2857666015625 face=F0 adv=2.574 trail=0 base=72 rotate=0 squeeze=0 cell=91.86999999999998,94.44399999999997,67.2,73.2 mark=0 flags=-
+glyph 9 ch=9 cp=U+0073 id=52 x=94.44399999999997 y=72 size=4.2857666015625 face=F0 adv=2.574 trail=0 base=72 rotate=0 squeeze=0 cell=94.44399999999997,97.01799999999997,67.2,73.2 mark=0 flags=-
+piece 0 kind=run owner=text#17 map=1,0,0,1,0,0 embolden=0 own_color=0 box=70,67.2,73.6,73.2 face=F0 size=6 glyphs=1
+pg 0.0 id=52 x=70 y=72
+piece 1 kind=run owner=text#17 map=1,0,0,1,0,0 embolden=0 own_color=0 box=73.6,67.2,83.89599999999999,73.2 face=F0 size=4.2857666015625 glyphs=4
+pg 1.0 id=46 x=73.6 y=72
+pg 1.1 id=34 x=76.17399999999999 y=72
+pg 1.2 id=45 x=78.74799999999999 y=72
+pg 1.3 id=45 x=81.32199999999999 y=72
+piece 2 kind=run owner=text#17 map=1,0,0,1,0,0 embolden=0 own_color=0 box=83.89599999999999,67.2,89.29599999999998,73.2 face=F0 size=6 glyphs=2
+pg 2.0 id=1 x=83.89599999999999 y=72
+pg 2.1 id=36 x=85.69599999999998 y=72
+piece 3 kind=run owner=text#17 map=1,0,0,1,0,0 embolden=0 own_color=0 box=89.29599999999998,67.2,97.01799999999997,73.2 face=F0 size=4.2857666015625 glyphs=3
+pg 3.0 id=34 x=89.29599999999998 y=72
+pg 3.1 id=49 x=91.86999999999998 y=72
+pg 3.2 id=52 x=94.44399999999997 y=72
+text 11 element=text#18 layout=0 characters=15 lines=0 glyphs=15 pieces=yes
+glyph 0 ch=0 cp=U+0042 id=35 x=4 y=78 size=8 face=F0 adv=4.8 trail=0 base=78 rotate=0 squeeze=0 cell=4,8.8,71.6,79.6 mark=0 flags=-
+glyph 1 ch=1 cp=U+0061 id=66 x=8.8 y=78 size=8 face=F0 adv=4.8 trail=0 base=78 rotate=0 squeeze=0 cell=8.8,13.600000000000001,71.6,79.6 mark=0 flags=-
+glyph 2 ch=2 cp=U+0073 id=84 x=13.600000000000001 y=78 size=8 face=F0 adv=4.8 trail=0 base=78 rotate=0 squeeze=0 cell=13.600000000000001,18.400000000000002,71.6,79.6 mark=0 flags=-
+glyph 3 ch=3 cp=U+0065 id=70 x=18.400000000000002 y=78 size=8 face=F0 adv=4.8 trail=0 base=78 rotate=0 squeeze=0 cell=18.400000000000002,23.200000000000003,71.6,79.6 mark=0 flags=-
+glyph 4 ch=4 cp=U+0075 id=86 x=23.200000000000003 y=76.33333333333333 size=5 face=F0 adv=3 trail=0 base=76.33333333333333 rotate=0 squeeze=0 cell=23.200000000000003,26.200000000000003,72.33333333333333,77.33333333333333 mark=0 flags=-
+glyph 5 ch=5 cp=U+0070 id=81 x=26.200000000000003 y=76.33333333333333 size=5 face=F0 adv=3 trail=0 base=76.33333333333333 rotate=0 squeeze=0 cell=26.200000000000003,29.200000000000003,72.33333333333333,77.33333333333333 mark=0 flags=-
+glyph 6 ch=6 cp=U+0064 id=69 x=29.200000000000003 y=79 size=5 face=F0 adv=3 trail=0 base=79 rotate=0 squeeze=0 cell=29.200000000000003,32.2,75,80 mark=0 flags=-
+glyph 7 ch=7 cp=U+006F id=80 x=32.2 y=79 size=5 face=F0 adv=3 trail=0 base=79 rotate=0 squeeze=0 cell=32.2,35.2,75,80 mark=0 flags=-
+glyph 8 ch=8 cp=U+0077 id=88 x=35.2 y=79 size=5 face=F0 adv=3 trail=0 base=79 rotate=0 squeeze=0 cell=35.2,38.2,75,80 mark=0 flags=-
+glyph 9 ch=9 cp=U+006E id=79 x=38.2 y=79 size=5 face=F0 adv=3 trail=0 base=79 rotate=0 squeeze=0 cell=38.2,41.2,75,80 mark=0 flags=-
+glyph 10 ch=10 cp=U+0020 id=1 x=41.2 y=78 size=8 face=F0 adv=2.4 trail=0 base=78 rotate=0 squeeze=0 cell=41.2,43.6,71.6,79.6 mark=0 flags=-
+glyph 11 ch=11 cp=U+0068 id=73 x=43.6 y=83.12 size=8 face=F0 adv=4.8 trail=0 base=83.12 rotate=0 squeeze=0 cell=43.6,48.4,76.72,84.72 mark=0 flags=-
+glyph 12 ch=12 cp=U+0061 id=66 x=48.4 y=83.12 size=8 face=F0 adv=4.8 trail=0 base=83.12 rotate=0 squeeze=0 cell=48.4,53.199999999999996,76.72,84.72 mark=0 flags=-
+glyph 13 ch=13 cp=U+006E id=79 x=53.199999999999996 y=83.12 size=8 face=F0 adv=4.8 trail=0 base=83.12 rotate=0 squeeze=0 cell=53.199999999999996,57.99999999999999,76.72,84.72 mark=0 flags=-
+glyph 14 ch=14 cp=U+0067 id=72 x=57.99999999999999 y=83.12 size=8 face=F0 adv=4.8 trail=0 base=83.12 rotate=0 squeeze=0 cell=57.99999999999999,62.79999999999999,76.72,84.72 mark=0 flags=-
+piece 0 kind=run owner=text#18 map=1,0,0,1,0,0 embolden=0 own_color=0 box=4,71.6,23.200000000000003,79.6 face=F0 size=8 glyphs=4
+pg 0.0 id=35 x=4 y=78
+pg 0.1 id=66 x=8.8 y=78
+pg 0.2 id=84 x=13.600000000000001 y=78
+pg 0.3 id=70 x=18.400000000000002 y=78
+piece 1 kind=run owner=tspan#19 map=1,0,0,1,0,0 embolden=0 own_color=0 box=23.200000000000003,72.33333333333333,29.200000000000003,77.33333333333333 face=F0 size=5 glyphs=2
+pg 1.0 id=86 x=23.200000000000003 y=76.33333333333333
+pg 1.1 id=81 x=26.200000000000003 y=76.33333333333333
+piece 2 kind=run owner=tspan#20 map=1,0,0,1,0,0 embolden=0 own_color=0 box=29.200000000000003,75,41.2,80 face=F0 size=5 glyphs=4
+pg 2.0 id=69 x=29.200000000000003 y=79
+pg 2.1 id=80 x=32.2 y=79
+pg 2.2 id=88 x=35.2 y=79
+pg 2.3 id=79 x=38.2 y=79
+piece 3 kind=run owner=text#18 map=1,0,0,1,0,0 embolden=0 own_color=0 box=41.2,71.6,43.6,79.6 face=F0 size=8 glyphs=1
+pg 3.0 id=1 x=41.2 y=78
+piece 4 kind=run owner=tspan#21 map=1,0,0,1,0,0 embolden=0 own_color=0 box=43.6,76.72,62.79999999999999,84.72 face=F0 size=8 glyphs=4
+pg 4.0 id=73 x=43.6 y=83.12
+pg 4.1 id=66 x=48.4 y=83.12
+pg 4.2 id=79 x=53.199999999999996 y=83.12
+pg 4.3 id=72 x=57.99999999999999 y=83.12
+text 12 element=text#22 layout=0 characters=7 lines=0 glyphs=7 pieces=yes
+glyph 0 ch=0 cp=U+0063 id=68 x=83.2 y=14.4 size=8 face=F0 adv=4.8 trail=0 base=14.4 rotate=0 squeeze=0 cell=83.2,88,8,16 mark=0 flags=-
+glyph 1 ch=1 cp=U+0065 id=70 x=88 y=14.4 size=8 face=F0 adv=4.8 trail=0 base=14.4 rotate=0 squeeze=0 cell=88,92.8,8,16 mark=0 flags=-
+glyph 2 ch=2 cp=U+006E id=79 x=92.8 y=14.4 size=8 face=F0 adv=4.8 trail=0 base=14.4 rotate=0 squeeze=0 cell=92.8,97.6,8,16 mark=0 flags=-
+glyph 3 ch=3 cp=U+0074 id=85 x=97.6 y=14.4 size=8 face=F0 adv=4.8 trail=0 base=14.4 rotate=0 squeeze=0 cell=97.6,102.39999999999999,8,16 mark=0 flags=-
+glyph 4 ch=4 cp=U+0072 id=83 x=102.39999999999999 y=14.4 size=8 face=F0 adv=4.8 trail=0 base=14.4 rotate=0 squeeze=0 cell=102.39999999999999,107.19999999999999,8,16 mark=0 flags=-
+glyph 5 ch=5 cp=U+0061 id=66 x=107.19999999999999 y=14.4 size=8 face=F0 adv=4.8 trail=0 base=14.4 rotate=0 squeeze=0 cell=107.19999999999999,111.99999999999999,8,16 mark=0 flags=-
+glyph 6 ch=6 cp=U+006C id=77 x=111.99999999999999 y=14.4 size=8 face=F0 adv=4.8 trail=0 base=14.4 rotate=0 squeeze=0 cell=111.99999999999999,116.8,8,16 mark=0 flags=-
+piece 0 kind=run owner=text#22 map=1,0,0,1,0,0 embolden=0 own_color=0 box=83.2,8,116.8,16 face=F0 size=8 glyphs=7
+pg 0.0 id=68 x=83.2 y=14.4
+pg 0.1 id=70 x=88 y=14.4
+pg 0.2 id=79 x=92.8 y=14.4
+pg 0.3 id=85 x=97.6 y=14.4
+pg 0.4 id=83 x=102.39999999999999 y=14.4
+pg 0.5 id=66 x=107.19999999999999 y=14.4
+pg 0.6 id=77 x=111.99999999999999 y=14.4
+text 13 element=text#23 layout=0 characters=7 lines=0 glyphs=7 pieces=yes
+glyph 0 ch=0 cp=U+0054 id=53 x=4 y=90 size=8 face=F0 adv=4.8 trail=0 base=90 rotate=0 squeeze=0 cell=4,8.8,83.6,91.6 mark=0 flags=-
+glyph 1 ch=1 cp=U+0075 id=86 x=8.8 y=90 size=8 face=F0 adv=4.8 trail=0 base=90 rotate=10 squeeze=0 cell=8.8,13.600000000000001,83.6,91.6 mark=0 flags=-
+glyph 2 ch=2 cp=U+0072 id=83 x=13.600000000000001 y=90 size=8 face=F0 adv=4.8 trail=0 base=90 rotate=20 squeeze=0 cell=13.600000000000001,18.400000000000002,83.6,91.6 mark=0 flags=-
+glyph 3 ch=3 cp=U+006E id=79 x=18.400000000000002 y=90 size=8 face=F0 adv=4.8 trail=0 base=90 rotate=30 squeeze=0 cell=18.400000000000002,23.200000000000003,83.6,91.6 mark=0 flags=-
+glyph 4 ch=4 cp=U+0020 id=1 x=23.200000000000003 y=90 size=8 face=F0 adv=2.4 trail=0 base=90 rotate=40 squeeze=0 cell=23.200000000000003,25.6,83.6,91.6 mark=0 flags=-
+glyph 5 ch=5 cp=U+006D id=78 x=25.6 y=90 size=8 face=F0 adv=4.8 trail=0 base=90 rotate=40 squeeze=0 cell=25.6,30.400000000000002,83.6,91.6 mark=0 flags=-
+glyph 6 ch=6 cp=U+0065 id=70 x=30.400000000000002 y=90 size=8 face=F0 adv=4.8 trail=0 base=90 rotate=40 squeeze=0 cell=30.400000000000002,35.2,83.6,91.6 mark=0 flags=-
+piece 0 kind=run owner=text#23 map=1,0,0,1,0,0 embolden=0 own_color=0 box=4,83.6,8.8,91.6 face=F0 size=8 glyphs=1
+pg 0.0 id=53 x=4 y=90
+piece 1 kind=run owner=text#23 map=0.984807753012209,0.17364817766693033,-0.17364817766693008,0.984807753012208,15.7620277635163,-0.16080173456771263 embolden=0 own_color=0 box=8.8,83.6,13.600000000000001,91.6 face=F0 size=8 glyphs=1
+pg 1.0 id=86 x=8.8 y=90
+piece 2 kind=run owner=text#23 map=0.9396926207859053,0.34202014332566866,-0.3420201433256693,0.9396926207859084,31.60199325662183,0.7761901800391371 embolden=0 own_color=0 box=13.600000000000001,83.6,18.400000000000002,91.6 face=F0 size=8 glyphs=1
+pg 2.0 id=83 x=13.600000000000001 y=90
+piece 3 kind=run owner=text#23 map=0.866025403784441,0.5,-0.5,0.8660254037844388,47.46513257036632,2.857713659400517 embolden=0 own_color=0 box=18.400000000000002,83.6,23.200000000000003,91.6 face=F0 size=8 glyphs=1
+pg 3.0 id=79 x=18.400000000000002 y=90
+piece 4 kind=run owner=text#23 map=0.7660444431189717,0.6427876096865397,-0.6427876096865361,0.7660444431189779,63.27865379142824,6.1433275745642675 embolden=0 own_color=0 box=23.200000000000003,83.6,25.6,91.6 face=F0 size=8 glyphs=1
+pg 4.0 id=1 x=23.200000000000003 y=90
+piece 5 kind=run owner=text#23 map=0.7660444431189788,0.6427876096865397,-0.6427876096865361,0.7660444431189779,63.84014712794269,4.600637311316575 embolden=0 own_color=0 box=25.6,83.6,30.400000000000002,91.6 face=F0 size=8 glyphs=1
+pg 5.0 id=78 x=25.6 y=90
+piece 6 kind=run owner=text#23 map=0.7660444431189717,0.6427876096865393,-0.6427876096865361,0.7660444431189779,64.9631338009716,1.5152567848211902 embolden=0 own_color=0 box=30.400000000000002,83.6,35.2,91.6 face=F0 size=8 glyphs=1
+pg 6.0 id=70 x=30.400000000000002 y=90
+text 14 element=text#25 layout=0 characters=11 lines=0 glyphs=11 pieces=yes
+glyph 0 ch=0 cp=U+0053 id=52 x=70 y=90 size=8 face=F0 adv=4.8 trail=0 base=90 rotate=0 squeeze=0 cell=70,74.8,83.6,91.6 mark=0 flags=-
+glyph 1 ch=1 cp=U+0074 id=85 x=74.8 y=90 size=8 face=F0 adv=4.8 trail=0 base=90 rotate=0 squeeze=0 cell=74.8,79.6,83.6,91.6 mark=0 flags=-
+glyph 2 ch=2 cp=U+0072 id=83 x=79.6 y=90 size=8 face=F0 adv=4.8 trail=0 base=90 rotate=0 squeeze=0 cell=79.6,84.39999999999999,83.6,91.6 mark=0 flags=-
+glyph 3 ch=3 cp=U+0069 id=74 x=84.39999999999999 y=90 size=8 face=F0 adv=4.8 trail=0 base=90 rotate=0 squeeze=0 cell=84.39999999999999,89.19999999999999,83.6,91.6 mark=0 flags=-
+glyph 4 ch=4 cp=U+006B id=76 x=89.19999999999999 y=90 size=8 face=F0 adv=4.8 trail=0 base=90 rotate=0 squeeze=0 cell=89.19999999999999,93.99999999999999,83.6,91.6 mark=0 flags=-
+glyph 5 ch=5 cp=U+0065 id=70 x=93.99999999999999 y=90 size=8 face=F0 adv=4.8 trail=0 base=90 rotate=0 squeeze=0 cell=93.99999999999999,98.79999999999998,83.6,91.6 mark=0 flags=-
+glyph 6 ch=6 cp=U+0020 id=1 x=98.79999999999998 y=90 size=8 face=F0 adv=2.4 trail=0 base=90 rotate=0 squeeze=0 cell=98.79999999999998,101.19999999999999,83.6,91.6 mark=0 flags=-
+glyph 7 ch=7 cp=U+006F id=80 x=101.19999999999999 y=90 size=8 face=F0 adv=4.8 trail=0 base=90 rotate=0 squeeze=0 cell=101.19999999999999,105.99999999999999,83.6,91.6 mark=0 flags=-
+glyph 8 ch=8 cp=U+0076 id=87 x=105.99999999999999 y=90 size=8 face=F0 adv=4.8 trail=0 base=90 rotate=0 squeeze=0 cell=105.99999999999999,110.79999999999998,83.6,91.6 mark=0 flags=-
+glyph 9 ch=9 cp=U+0065 id=70 x=110.79999999999998 y=90 size=8 face=F0 adv=4.8 trail=0 base=90 rotate=0 squeeze=0 cell=110.79999999999998,115.59999999999998,83.6,91.6 mark=0 flags=-
+glyph 10 ch=10 cp=U+0072 id=83 x=115.59999999999998 y=90 size=8 face=F0 adv=4.8 trail=0 base=90 rotate=0 squeeze=0 cell=115.59999999999998,120.39999999999998,83.6,91.6 mark=0 flags=-
+piece 0 kind=decoration owner=tspan#26 map=1,0,0,1,0,0 embolden=0 own_color=0 box=-
+piece 1 kind=run owner=text#25 map=1,0,0,1,0,0 embolden=0 own_color=0 box=70,83.6,101.19999999999999,91.6 face=F0 size=8 glyphs=7
+pg 1.0 id=52 x=70 y=90
+pg 1.1 id=85 x=74.8 y=90
+pg 1.2 id=83 x=79.6 y=90
+pg 1.3 id=74 x=84.39999999999999 y=90
+pg 1.4 id=76 x=89.19999999999999 y=90
+pg 1.5 id=70 x=93.99999999999999 y=90
+pg 1.6 id=1 x=98.79999999999998 y=90
+piece 2 kind=run owner=tspan#26 map=1,0,0,1,0,0 embolden=0 own_color=0 box=101.19999999999999,83.6,120.39999999999998,91.6 face=F0 size=8 glyphs=4
+pg 2.0 id=80 x=101.19999999999999 y=90
+pg 2.1 id=87 x=105.99999999999999 y=90
+pg 2.2 id=70 x=110.79999999999998 y=90
+pg 2.3 id=83 x=115.59999999999998 y=90
+piece 3 kind=decoration owner=g#24 map=1,0,0,1,0,0 embolden=0 own_color=0 box=-
+piece 4 kind=decoration owner=g#24 map=1,0,0,1,0,0 embolden=0 own_color=0 box=-
+text 15 element=text#27 layout=0 characters=5 lines=0 glyphs=5 pieces=yes
+glyph 0 ch=0 cp=U+0052 id=51 x=165.99999999999994 y=100 size=8 face=F0 adv=4.8 trail=0 base=100 rotate=0 squeeze=0 cell=165.99999999999994,170.79999999999995,93.6,101.6 mark=0 flags=-
+glyph 1 ch=1 cp=U+0069 id=74 x=170.79999999999995 y=100 size=8 face=F0 adv=4.8 trail=0 base=100 rotate=0 squeeze=0 cell=170.79999999999995,175.59999999999997,93.6,101.6 mark=0 flags=-
+glyph 2 ch=2 cp=U+0067 id=72 x=175.59999999999997 y=100 size=8 face=F0 adv=4.8 trail=0 base=100 rotate=0 squeeze=0 cell=175.59999999999997,180.39999999999998,93.6,101.6 mark=0 flags=-
+glyph 3 ch=3 cp=U+0068 id=73 x=180.39999999999998 y=100 size=8 face=F0 adv=4.8 trail=0 base=100 rotate=0 squeeze=0 cell=180.39999999999998,185.2,93.6,101.6 mark=0 flags=-
+glyph 4 ch=4 cp=U+0074 id=85 x=185.2 y=100 size=8 face=F0 adv=4.8 trail=0 base=100 rotate=0 squeeze=0 cell=185.2,190,93.6,101.6 mark=0 flags=-
+piece 0 kind=run owner=text#27 map=1,0,0,1,0,0 embolden=0 own_color=0 box=165.99999999999994,93.6,190,101.6 face=F0 size=8 glyphs=5
+pg 0.0 id=51 x=165.99999999999994 y=100
+pg 0.1 id=74 x=170.79999999999995 y=100
+pg 0.2 id=72 x=175.59999999999997 y=100
+pg 0.3 id=73 x=180.39999999999998 y=100
+pg 0.4 id=85 x=185.2 y=100
+text 16 element=text#28 layout=0 characters=4 lines=0 glyphs=4 pieces=yes
+glyph 0 ch=3 cp=U+0072 id=83 x=90.4 y=100 size=8 face=F0 adv=4.8 trail=0 base=100 rotate=0 squeeze=0 cell=90.4,95.2,93.6,101.6 mark=0 flags=-
+glyph 1 ch=2 cp=U+0065 id=70 x=95.2 y=100 size=8 face=F0 adv=4.8 trail=0 base=100 rotate=0 squeeze=0 cell=95.2,100,93.6,101.6 mark=0 flags=-
+glyph 2 ch=1 cp=U+0076 id=87 x=100 y=100 size=8 face=F0 adv=4.8 trail=0 base=100 rotate=0 squeeze=0 cell=100,104.8,93.6,101.6 mark=0 flags=-
+glyph 3 ch=0 cp=U+004F id=48 x=104.8 y=100 size=8 face=F0 adv=4.8 trail=0 base=100 rotate=0 squeeze=0 cell=104.8,109.6,93.6,101.6 mark=0 flags=-
+piece 0 kind=run owner=text#28 map=1,0,0,1,0,0 embolden=0 own_color=0 box=90.4,93.6,109.6,101.6 face=F0 size=8 glyphs=4
+pg 0.0 id=83 x=90.4 y=100
+pg 0.1 id=70 x=95.2 y=100
+pg 0.2 id=87 x=100 y=100
+pg 0.3 id=48 x=104.8 y=100
+text 17 element=text#29 layout=0 characters=4 lines=0 glyphs=4 pieces=yes
+glyph 0 ch=0 cp=U+0044 id=37 x=147.6 y=110 size=8 face=F0 adv=4.8 trail=0 base=-147.6 rotate=90 squeeze=0 cell=146,154,110,114.8 mark=0 flags=sideways
+glyph 1 ch=1 cp=U+006F id=80 x=147.6 y=114.8 size=8 face=F0 adv=4.8 trail=0 base=-147.6 rotate=90 squeeze=0 cell=146,154,114.8,119.6 mark=0 flags=sideways
+glyph 2 ch=2 cp=U+0077 id=88 x=147.6 y=119.6 size=8 face=F0 adv=4.8 trail=0 base=-147.6 rotate=90 squeeze=0 cell=146,154,119.6,124.39999999999999 mark=0 flags=sideways
+glyph 3 ch=3 cp=U+006E id=79 x=147.6 y=124.39999999999999 size=8 face=F0 adv=4.8 trail=0 base=-147.6 rotate=90 squeeze=0 cell=146,154,124.39999999999999,129.2 mark=0 flags=sideways
+piece 0 kind=run owner=text#29 map=0,1,-1,0,257.6,-37.599999999999994 embolden=0 own_color=0 box=146,110,154,114.8 face=F0 size=8 glyphs=1
+pg 0.0 id=37 x=147.6 y=110
+piece 1 kind=run owner=text#29 map=0,1,-1,0,262.4,-32.8 embolden=0 own_color=0 box=146,114.8,154,119.6 face=F0 size=8 glyphs=1
+pg 1.0 id=80 x=147.6 y=114.8
+piece 2 kind=run owner=text#29 map=0,1,-1,0,267.2,-28 embolden=0 own_color=0 box=146,119.6,154,124.39999999999999 face=F0 size=8 glyphs=1
+pg 2.0 id=88 x=147.6 y=119.6
+piece 3 kind=run owner=text#29 map=0,1,-1,0,272,-23.200000000000003 embolden=0 own_color=0 box=146,124.39999999999999,154,129.2 face=F0 size=8 glyphs=1
+pg 3.0 id=79 x=147.6 y=124.39999999999999
+text 18 element=text#31 layout=0 characters=13 lines=0 glyphs=13 pieces=yes
+glyph 0 ch=0 cp=U+0041 id=34 x=22.291884877552782 y=153.2818233292072 size=8 face=F0 adv=4.8 trail=0 base=0 rotate=49.81404029203909 squeeze=0 cell=4,8.8,-6.4,1.6 mark=0 flags=on_path|placed
+glyph 1 ch=1 cp=U+006C id=77 x=25.390155232447107 y=156.95233590932796 size=8 face=F0 adv=4.8 trail=0 base=0 rotate=44.645923434069616 squeeze=0 cell=8.8,13.600000000000001,-6.4,1.6 mark=0 flags=on_path|placed
+glyph 2 ch=2 cp=U+006F id=80 x=28.806814777104762 y=160.32889390014176 size=8 face=F0 adv=4.8 trail=0 base=0 rotate=39.2493783194103 squeeze=0 cell=13.600000000000001,18.400000000000002,-6.4,1.6 mark=0 flags=on_path|placed
+glyph 3 ch=3 cp=U+006E id=79 x=32.52624221586944 y=163.36913043065547 size=8 face=F0 adv=4.8 trail=0 base=0 rotate=33.6539409401386 squeeze=0 cell=18.400000000000002,23.200000000000003,-6.4,1.6 mark=0 flags=on_path|placed
+glyph 4 ch=4 cp=U+0067 id=72 x=36.52470561557619 y=166.03212960086907 size=8 face=F0 adv=4.8 trail=0 base=0 rotate=27.892983520253857 squeeze=0 cell=23.200000000000003,28.000000000000004,-6.4,1.6 mark=0 flags=on_path|placed
+glyph 5 ch=5 cp=U+0020 id=1 x=40.788512266226896 y=168.23716354456624 size=8 face=F0 adv=2.4 trail=0 base=0 rotate=23.484492375247168 squeeze=0 cell=28.000000000000004,30.400000000000002,-6.4,1.6 mark=0 flags=on_path|placed
+glyph 6 ch=6 cp=U+0061 id=66 x=42.97436213923157 y=169.2380771209648 size=8 face=F0 adv=4.8 trail=0 base=0 rotate=19.01665970276225 squeeze=0 cell=30.400000000000002,35.2,-6.4,1.6 mark=0 flags=on_path|placed
+glyph 7 ch=7 cp=U+0020 id=1 x=47.52774607350118 y=170.7576104878063 size=8 face=F0 adv=2.4 trail=0 base=0 rotate=14.502937934239197 squeeze=0 cell=35.2,37.6,-6.4,1.6 mark=0 flags=on_path|placed
+glyph 8 ch=8 cp=U+0063 id=68 x=49.84300119595896 y=171.40570859717891 size=8 face=F0 adv=4.8 trail=0 base=0 rotate=9.955733298048065 squeeze=0 cell=37.6,42.4,-6.4,1.6 mark=0 flags=on_path|placed
+glyph 9 ch=9 cp=U+0075 id=86 x=54.57519137306433 y=172.23629723982586 size=8 face=F0 adv=4.8 trail=0 base=0 rotate=3.8601836884124934 squeeze=0 cell=42.4,47.199999999999996,-6.4,1.6 mark=0 flags=on_path|placed
+glyph 10 ch=10 cp=U+0072 id=83 x=59.36884866955942 y=172.5595278986202 size=8 face=F0 adv=4.8 trail=0 base=0 rotate=-2.250197283910858 squeeze=0 cell=47.199999999999996,51.99999999999999,-6.4,1.6 mark=0 flags=on_path|placed
+glyph 11 ch=11 cp=U+0076 id=87 x=64.16964982373682 y=172.37050362621127 size=8 face=F0 adv=4.8 trail=0 base=0 rotate=-8.351965705721314 squeeze=0 cell=51.99999999999999,56.79999999999999,-6.4,1.6 mark=0 flags=on_path|placed
+glyph 12 ch=12 cp=U+0065 id=70 x=68.92307864826935 y=171.6720895231724 size=8 face=F0 adv=4.8 trail=0 base=0 rotate=-14.42097686994986 squeeze=0 cell=56.79999999999999,61.59999999999999,-6.4,1.6 mark=0 flags=on_path|placed
+piece 0 kind=run owner=textPath#32 map=0.6452705006457222,0.7639541746704595,-0.7639541746704595,0.6452705006457151,125.0078779957258,37.34360593620177 embolden=0 own_color=0 box=21.069558198080042,149.15209212507463,30.27848999854318,157.98123616865857 face=F0 size=8 glyphs=1
+pg 0.0 id=34 x=22.291884877552782 y=153.2818233292072
+piece 1 kind=run owner=textPath#32 map=0.711463031044687,0.7027235270408383,-0.7027235270408312,0.7114630310446834,117.62009749957639,27.44429183667475 embolden=0 own_color=0 box=24.26579758918177,152.39897251064198,33.30260835452293,161.46374968879547 face=F0 size=8 glyphs=1
+pg 1.0 id=77 x=25.390155232447107 y=156.95233590932796
+piece 2 kind=run owner=textPath#32 map=0.77439950912553,0.6326969260760897,-0.6326969260760933,0.7743995091255336,107.93842988604415,17.94429400571491 embolden=0 own_color=0 box=27.794499695383017,155.37273704173836,36.573192747794295,164.60487835990784 face=F0 size=8 glyphs=1
+pg 2.0 id=80 x=28.806814777104762 y=160.32889390014176
+piece 3 kind=run owner=textPath#32 map=0.8323998828509218,0.5541754550950113,-0.554175455095006,0.8323998828509271,95.98656421068367,9.355440316210064 embolden=0 own_color=0 box=31.63956148771742,158.04177118040954,40.06848456616196,167.36101242767302 face=F0 size=8 glyphs=1
+pg 3.0 id=79 x=32.52624221586944 y=163.36913043065547
+piece 4 kind=run owner=textPath#32 map=0.8838229264619883,0.4678215842179121,-0.46782158421791564,0.8838229264619941,81.91674731120705,2.202081286140185 embolden=0 own_color=0 box=35.77619108082753,160.3756628715123,43.7611138015884,169.69178988745426 face=F0 size=8 glyphs=1
+pg 4.0 id=72 x=36.52470561557619 y=166.03212960086907
+piece 5 kind=run owner=textPath#32 map=0.9171679658621201,0.3985008436582662,-0.3985008436582689,0.9171679658621152,70.421247047653,-2.318830075672537 embolden=0 own_color=0 box=40.15091091637367,162.3672885630487,45.54012078370887,170.66103431472547 face=F0 size=8 glyphs=1
+pg 5.0 id=1 x=40.788512266226896 y=168.23716354456624
+piece 6 kind=run owner=textPath#32 map=0.9454238712643956,0.3258430659741558,-0.3258430659741549,0.9454238712643983,57.49042824910693,-4.766538833811467 embolden=0 own_color=0 box=42.45301323367293,163.18736434487263,49.59779234353529,172.31480203166376 face=F0 size=8 glyphs=1
+pg 6.0 id=66 x=42.97436213923157 y=169.2380771209648
+piece 7 kind=run owner=textPath#32 map=0.968134800463595,0.25042964706941806,-0.25042964706941717,0.9681348004635959,44.27724924102618,-6.461131344638318 embolden=0 own_color=0 box=47.12705863819011,164.56154776483928,51.45401933585808,172.90765732151462 face=F0 size=8 glyphs=1
+pg 7.0 id=1 x=47.52774607350118 y=170.7576104878063
+piece 8 kind=run owner=textPath#32 map=0.984941619607568,0.17288726374381014,-0.17288726374381014,0.9849416196075671,30.384418821344394,-6.036127732058048 embolden=0 own_color=0 box=49.56638157396887,165.10208223169047,55.67719945803567,173.81147405452128 face=F0 size=8 glyphs=1
+pg 8.0 id=68 x=49.84300119595896 y=171.40570859717891
+piece 9 kind=run owner=textPath#32 map=0.9977313035058142,0.0673219578190456,-0.06732195781904515,0.9977313035058142,11.719099283025727,-3.2833568478641837 embolden=0 own_color=0 box=54.46747624055386,165.85081689738865,59.79516215993413,174.15581272296654 face=F0 size=8 glyphs=1
+pg 9.0 id=86 x=54.57519137306433 y=172.23629723982586
+piece 10 kind=run owner=textPath#32 map=0.9992289010532893,-0.03926325635801753,0.03926325635801753,0.9992289010532893,-6.729469724225503,2.464074795200787 embolden=0 own_color=0 box=59.11756382886811,165.97599930136067,64.22796860478803,174.15829414030546 face=F0 size=8 glyphs=1
+pg 10.0 id=83 x=59.36884866955942 y=172.5595278986202
+piece 11 kind=run owner=textPath#32 map=0.9893944549672469,-0.14525361434425044,0.14525361434424866,0.9893944549672451,-24.356884547104045,11.148956706629065 embolden=0 own_color=0 box=63.24002669193362,165.3411617655685,69.15114899053039,173.95353475415885 face=F0 size=8 glyphs=1
+pg 11.0 id=87 x=64.16964982373682 y=172.37050362621127
+piece 12 kind=run owner=textPath#32 map=0.96849204700667,-0.24904448374704202,0.24904448374704202,0.96849204700667,-40.58236178686897,22.573948667177774 embolden=0 own_color=0 box=67.32919395228829,164.2783269003439,73.97031164789664,173.22167679838307 face=F0 size=8 glyphs=1
+pg 12.0 id=70 x=68.92307864826935 y=171.6720895231724
+text 19 element=text#35 layout=0 characters=4 lines=0 glyphs=4 pieces=yes
+glyph 0 ch=0 cp=U+0053 id=52 x=120 y=150 size=8 face=F0 adv=4.8 trail=0 base=150 rotate=0 squeeze=0 cell=120,124.8,143.6,151.6 mark=0 flags=-
+glyph 1 ch=1 cp=U+0061 id=66 x=124.8 y=150 size=8 face=F0 adv=4.8 trail=0 base=150 rotate=0 squeeze=0 cell=124.8,129.6,143.6,151.6 mark=0 flags=-
+glyph 2 ch=2 cp=U+0069 id=74 x=129.6 y=150 size=8 face=F0 adv=4.8 trail=0 base=150 rotate=0 squeeze=0 cell=129.6,134.4,143.6,151.6 mark=0 flags=-
+glyph 3 ch=3 cp=U+0064 id=69 x=134.4 y=150 size=8 face=F0 adv=4.8 trail=0 base=150 rotate=0 squeeze=0 cell=134.4,139.20000000000002,143.6,151.6 mark=0 flags=-
+piece 0 kind=run owner=tref#36 map=1,0,0,1,0,0 embolden=0 own_color=0 box=120,143.6,139.20000000000002,151.6 face=F0 size=8 glyphs=4
+pg 0.0 id=52 x=120 y=150
+pg 0.1 id=66 x=124.8 y=150
+pg 0.2 id=74 x=129.6 y=150
+pg 0.3 id=69 x=134.4 y=150
+text 20 element=text#38 layout=0 characters=4 lines=0 glyphs=4 pieces=yes
+glyph 0 ch=0 cp=U+0043 id=36 x=120 y=190 size=30 face=F0 adv=18 trail=0 base=190 rotate=0 squeeze=0 cell=120,138,166,196 mark=0 flags=-
+glyph 1 ch=1 cp=U+006C id=77 x=138 y=190 size=30 face=F0 adv=18 trail=0 base=190 rotate=0 squeeze=0 cell=138,156,166,196 mark=0 flags=-
+glyph 2 ch=2 cp=U+0069 id=74 x=156 y=190 size=30 face=F0 adv=18 trail=0 base=190 rotate=0 squeeze=0 cell=156,174,166,196 mark=0 flags=-
+glyph 3 ch=3 cp=U+0070 id=81 x=174 y=190 size=30 face=F0 adv=18 trail=0 base=190 rotate=0 squeeze=0 cell=174,192,166,196 mark=0 flags=-
+piece 0 kind=run owner=text#38 map=1,0,0,1,0,0 embolden=0 own_color=0 box=120,166,192,196 face=F0 size=30 glyphs=4
+pg 0.0 id=36 x=120 y=190
+pg 0.1 id=77 x=138 y=190
+pg 0.2 id=74 x=156 y=190
+pg 0.3 id=81 x=174 y=190

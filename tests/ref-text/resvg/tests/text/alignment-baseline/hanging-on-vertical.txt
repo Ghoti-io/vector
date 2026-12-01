@@ -1,0 +1,34 @@
+text-diff 1
+case tests/text/alignment-baseline/hanging-on-vertical
+set resvg
+load ok
+lower ok
+diagnostics 1 dropped=0
+diag 0 severity=1 code=17 detail=0 line=8 column=55 element=text message="a declaration or presentation attribute is not a value of its property and was dropped"
+faces 1
+face F0 name="Mplus 1p/Regular" coords=-
+texts 1
+text 0 element=text#3 layout=0 characters=8 lines=0 glyphs=8 pieces=yes
+glyph 0 ch=0 cp=U+65E5 id=4868 x=88 y=40.64 size=24 face=F0 adv=24 trail=0 base=-79.36 rotate=0 squeeze=0 cell=88,112,20,44 mark=0 flags=-
+glyph 1 ch=1 cp=U+672C id=4977 x=88 y=64.64 size=24 face=F0 adv=24 trail=0 base=-79.36 rotate=0 squeeze=0 cell=88,112,44,68 mark=0 flags=-
+glyph 2 ch=2 cp=U+0020 id=1 x=79.36 y=68 size=24 face=F0 adv=6.96 trail=0 base=-79.36 rotate=90 squeeze=0 cell=71.68,105.16,68,74.96 mark=0 flags=sideways
+glyph 3 ch=3 cp=U+004A id=43 x=79.36 y=74.96 size=24 face=F0 adv=12.408 trail=0 base=-79.36 rotate=90 squeeze=0 cell=71.68,105.16,74.96,87.368 mark=0 flags=sideways
+glyph 4 ch=4 cp=U+0061 id=66 x=79.36 y=87.368 size=24 face=F0 adv=13.152000000000001 trail=0 base=-79.36 rotate=90 squeeze=0 cell=71.68,105.16,87.368,100.52 mark=0 flags=sideways
+glyph 5 ch=5 cp=U+0070 id=81 x=79.36 y=100.52 size=24 face=F0 adv=13.752 trail=0 base=-79.36 rotate=90 squeeze=0 cell=71.68,105.16,100.52,114.27199999999999 mark=0 flags=sideways
+glyph 6 ch=6 cp=U+0061 id=66 x=79.36 y=114.27199999999999 size=24 face=F0 adv=13.152000000000001 trail=0 base=-79.36 rotate=90 squeeze=0 cell=71.68,105.16,114.27199999999999,127.42399999999999 mark=0 flags=sideways
+glyph 7 ch=7 cp=U+006E id=79 x=79.36 y=127.42399999999999 size=24 face=F0 adv=13.632 trail=0 base=-79.36 rotate=90 squeeze=0 cell=71.68,105.16,127.42399999999999,141.05599999999998 mark=0 flags=sideways
+piece 0 kind=run owner=text#3 map=1,0,0,1,0,0 embolden=0 own_color=0 box=88,20,112,68 face=F0 size=24 glyphs=2
+pg 0.0 id=4868 x=88 y=40.64
+pg 0.1 id=4977 x=88 y=64.64
+piece 1 kind=run owner=text#3 map=0,1,-1,0,147.36,-11.36 embolden=0 own_color=0 box=71.68,68,105.16,74.96 face=F0 size=24 glyphs=1
+pg 1.0 id=1 x=79.36 y=68
+piece 2 kind=run owner=text#3 map=0,1,-1,0,154.32,-4.400000000000006 embolden=0 own_color=0 box=71.68,74.96,105.16,87.368 face=F0 size=24 glyphs=1
+pg 2.0 id=43 x=79.36 y=74.96
+piece 3 kind=run owner=text#3 map=0,1,-1,0,166.728,8.007999999999996 embolden=0 own_color=0 box=71.68,87.368,105.16,100.52 face=F0 size=24 glyphs=1
+pg 3.0 id=66 x=79.36 y=87.368
+piece 4 kind=run owner=text#3 map=0,1,-1,0,179.88,21.159999999999997 embolden=0 own_color=0 box=71.68,100.52,105.16,114.27199999999999 face=F0 size=24 glyphs=1
+pg 4.0 id=81 x=79.36 y=100.52
+piece 5 kind=run owner=text#3 map=0,1,-1,0,193.632,34.91199999999999 embolden=0 own_color=0 box=71.68,114.27199999999999,105.16,127.42399999999999 face=F0 size=24 glyphs=1
+pg 5.0 id=66 x=79.36 y=114.27199999999999
+piece 6 kind=run owner=text#3 map=0,1,-1,0,206.784,48.06399999999999 embolden=0 own_color=0 box=71.68,127.42399999999999,105.16,141.05599999999998 face=F0 size=24 glyphs=1
+pg 6.0 id=79 x=79.36 y=127.42399999999999

@@ -1,0 +1,17 @@
+text-diff 1
+case tests/text/font/font-shorthand
+set resvg
+load ok
+lower ok
+diagnostics 0 dropped=0
+faces 1
+face F0 name="Noto Sans/Regular" coords=-
+texts 1
+text 0 element=text#4 layout=0 characters=3 lines=0 glyphs=3 pieces=yes
+glyph 0 ch=0 cp=U+0041 id=36 x=55 y=100 size=50 face=F0 adv=29.950000000000003 trail=0 base=100 rotate=0 squeeze=0 cell=55,84.95,46.55,114.65 mark=0 flags=-
+glyph 1 ch=1 cp=U+0056 id=57 x=84.95 y=100 size=50 face=F0 adv=28 trail=0 base=100 rotate=0 squeeze=0 cell=84.95,112.95,46.55,114.65 mark=0 flags=-
+glyph 2 ch=2 cp=U+0041 id=36 x=112.95 y=100 size=50 face=F0 adv=31.950000000000003 trail=0 base=100 rotate=0 squeeze=0 cell=112.95,144.9,46.55,114.65 mark=0 flags=-
+piece 0 kind=run owner=text#4 map=1,0,0,1,0,0 embolden=0 own_color=0 box=55,46.55,144.9,114.65 face=F0 size=50 glyphs=3
+pg 0.0 id=36 x=55 y=100
+pg 0.1 id=57 x=84.95 y=100
+pg 0.2 id=36 x=112.95 y=100

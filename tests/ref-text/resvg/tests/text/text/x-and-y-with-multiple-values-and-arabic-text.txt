@@ -1,0 +1,33 @@
+text-diff 1
+case tests/text/text/x-and-y-with-multiple-values-and-arabic-text
+set resvg
+load ok
+lower ok
+diagnostics 0 dropped=0
+faces 1
+face F0 name="Amiri/Regular" coords=-
+texts 2
+text 0 element=text#3 layout=0 characters=5 lines=0 glyphs=5 pieces=yes
+glyph 0 ch=4 cp=U+0628 id=3732 x=50 y=60 size=48 face=F0 adv=37.1015625 trail=0 base=60 rotate=0 squeeze=0 cell=50,87.1015625,6.09375,90.46875 mark=0 flags=-
+glyph 1 ch=3 cp=U+064A id=3687 x=87.1015625 y=60 size=48 face=F0 adv=14.203125 trail=0 base=60 rotate=0 squeeze=0 cell=87.1015625,101.3046875,6.09375,90.46875 mark=0 flags=-
+glyph 2 ch=2 cp=U+0648 id=2383 x=105.2890625 y=60 size=48 face=F0 adv=20.578125 trail=0 base=60 rotate=0 squeeze=0 cell=101.3046875,121.8828125,6.09375,90.46875 mark=0 flags=-
+glyph 3 ch=1 cp=U+0644 id=2264 x=121.8828125 y=60 size=48 face=F0 adv=8.4375 trail=0 base=60 rotate=0 squeeze=0 cell=121.8828125,130.3203125,6.09375,90.46875 mark=0 flags=-
+glyph 4 ch=0 cp=U+0627 id=388 x=130.3203125 y=60 size=48 face=F0 adv=10.453125 trail=0 base=60 rotate=0 squeeze=0 cell=130.3203125,140.7734375,6.09375,90.46875 mark=0 flags=-
+piece 0 kind=run owner=text#3 map=1,0,0,1,0,0 embolden=0 own_color=0 box=50,6.09375,140.7734375,90.46875 face=F0 size=48 glyphs=5
+pg 0.0 id=3732 x=50 y=60
+pg 0.1 id=3687 x=87.1015625 y=60
+pg 0.2 id=2383 x=105.2890625 y=60
+pg 0.3 id=2264 x=121.8828125 y=60
+pg 0.4 id=388 x=130.3203125 y=60
+text 1 element=text#4 layout=0 characters=5 lines=0 glyphs=5 pieces=yes
+glyph 0 ch=0 cp=U+0627 id=388 x=50 y=140 size=48 face=F0 adv=10.453125 trail=0 base=140 rotate=0 squeeze=0 cell=50,60.453125,86.09375,170.46875 mark=0 flags=-
+glyph 1 ch=1 cp=U+0644 id=417 x=60.453125 y=150 size=48 face=F0 adv=28.96875 trail=0 base=150 rotate=0 squeeze=0 cell=60.453125,89.421875,96.09375,180.46875 mark=0 flags=-
+glyph 2 ch=2 cp=U+0648 id=421 x=89.421875 y=160 size=48 face=F0 adv=19.2421875 trail=0 base=160 rotate=0 squeeze=0 cell=89.421875,108.6640625,106.09375,190.46875 mark=0 flags=-
+glyph 3 ch=4 cp=U+0628 id=3732 x=108.6640625 y=170 size=48 face=F0 adv=37.1015625 trail=0 base=170 rotate=0 squeeze=0 cell=108.6640625,145.765625,116.09375,200.46875 mark=0 flags=-
+glyph 4 ch=3 cp=U+064A id=3687 x=145.765625 y=170 size=48 face=F0 adv=14.203125 trail=0 base=170 rotate=0 squeeze=0 cell=145.765625,159.96875,116.09375,200.46875 mark=0 flags=-
+piece 0 kind=run owner=text#4 map=1,0,0,1,0,0 embolden=0 own_color=0 box=50,86.09375,159.96875,200.46875 face=F0 size=48 glyphs=5
+pg 0.0 id=388 x=50 y=140
+pg 0.1 id=417 x=60.453125 y=150
+pg 0.2 id=421 x=89.421875 y=160
+pg 0.3 id=3732 x=108.6640625 y=170
+pg 0.4 id=3687 x=145.765625 y=170

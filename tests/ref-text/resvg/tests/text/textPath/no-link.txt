@@ -1,0 +1,8 @@
+text-diff 1
+case tests/text/textPath/no-link
+set resvg
+load ok
+lower ok
+diagnostics 0 dropped=0
+faces 0
+texts 0

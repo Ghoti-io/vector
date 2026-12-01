@@ -1,0 +1,21 @@
+text-diff 1
+case g03-size-adjust-two-faces
+set cases
+load ok
+lower ok
+diagnostics 0 dropped=0
+faces 2
+face F0 name="Vector Test Variable/Regular" coords=0,0,0,0,-7944
+face F1 name="Vector Test/Regular" coords=-
+texts 1
+text 0 element=text#1 layout=0 characters=4 lines=0 glyphs=4 pieces=yes
+glyph 0 ch=0 cp=U+0041 id=1 x=10 y=60 size=44 face=F0 adv=24.288 trail=0 base=60 rotate=0 squeeze=0 cell=10,34.288,24.800000000000004,68.8 mark=0 flags=-
+glyph 1 ch=1 cp=U+0062 id=67 x=34.288 y=60 size=44 face=F1 adv=26.4 trail=0 base=60 rotate=0 squeeze=0 cell=34.288,60.687999999999995,24.800000000000004,68.8 mark=0 flags=-
+glyph 2 ch=2 cp=U+0078 id=89 x=60.687999999999995 y=60 size=44 face=F1 adv=26.4 trail=0 base=60 rotate=0 squeeze=0 cell=60.687999999999995,87.088,24.800000000000004,68.8 mark=0 flags=-
+glyph 3 ch=3 cp=U+0079 id=90 x=87.088 y=60 size=44 face=F1 adv=26.4 trail=0 base=60 rotate=0 squeeze=0 cell=87.088,113.488,24.800000000000004,68.8 mark=0 flags=-
+piece 0 kind=run owner=text#1 map=1,0,0,1,0,0 embolden=0 own_color=0 box=10,24.800000000000004,34.288,68.8 face=F0 size=44 glyphs=1
+pg 0.0 id=1 x=10 y=60
+piece 1 kind=run owner=text#1 map=1,0,0,1,0,0 embolden=0 own_color=0 box=34.288,24.800000000000004,113.488,68.8 face=F1 size=44 glyphs=3
+pg 1.0 id=67 x=34.288 y=60
+pg 1.1 id=89 x=60.687999999999995 y=60
+pg 1.2 id=90 x=87.088 y=60

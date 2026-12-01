@@ -1,0 +1,46 @@
+text-diff 1
+case tests/text/text-anchor/on-tspan
+set resvg
+load ok
+lower ok
+diagnostics 0 dropped=0
+faces 1
+face F0 name="Noto Sans/Regular" coords=-
+texts 1
+text 0 element=text#3 layout=0 characters=16 lines=0 glyphs=16 pieces=yes
+glyph 0 ch=0 cp=U+0053 id=54 x=28.159999999999997 y=60 size=32 face=F0 adv=17.568 trail=0 base=60 rotate=0 squeeze=0 cell=28.159999999999997,45.727999999999994,25.792,69.376 mark=0 flags=-
+glyph 1 ch=1 cp=U+0074 id=87 x=45.727999999999994 y=60 size=32 face=F0 adv=11.552 trail=0 base=60 rotate=0 squeeze=0 cell=45.727999999999994,57.28,25.792,69.376 mark=0 flags=-
+glyph 2 ch=2 cp=U+0061 id=68 x=57.28 y=60 size=32 face=F0 adv=17.952 trail=0 base=60 rotate=0 squeeze=0 cell=57.28,75.232,25.792,69.376 mark=0 flags=-
+glyph 3 ch=3 cp=U+0072 id=85 x=75.232 y=60 size=32 face=F0 adv=13.216000000000001 trail=0 base=60 rotate=0 squeeze=0 cell=75.232,88.44800000000001,25.792,69.376 mark=0 flags=-
+glyph 4 ch=4 cp=U+0074 id=87 x=88.44800000000001 y=60 size=32 face=F0 adv=11.552 trail=0 base=60 rotate=0 squeeze=0 cell=88.44800000000001,100,25.792,69.376 mark=0 flags=-
+glyph 5 ch=5 cp=U+006D id=80 x=43.91999999999999 y=100 size=32 face=F0 adv=29.92 trail=0 base=100 rotate=0 squeeze=0 cell=43.91999999999999,73.84,65.792,109.376 mark=0 flags=-
+glyph 6 ch=6 cp=U+0069 id=76 x=73.84 y=100 size=32 face=F0 adv=8.256 trail=0 base=100 rotate=0 squeeze=0 cell=73.84,82.096,65.792,109.376 mark=0 flags=-
+glyph 7 ch=7 cp=U+0064 id=71 x=82.096 y=100 size=32 face=F0 adv=19.68 trail=0 base=100 rotate=0 squeeze=0 cell=82.096,101.77600000000001,65.792,109.376 mark=0 flags=-
+glyph 8 ch=8 cp=U+0064 id=71 x=101.77600000000001 y=100 size=32 face=F0 adv=19.68 trail=0 base=100 rotate=0 squeeze=0 cell=101.77600000000001,121.45600000000002,65.792,109.376 mark=0 flags=-
+glyph 9 ch=9 cp=U+006C id=79 x=121.45600000000002 y=100 size=32 face=F0 adv=8.256 trail=0 base=100 rotate=0 squeeze=0 cell=121.45600000000002,129.71200000000002,65.792,109.376 mark=0 flags=-
+glyph 10 ch=10 cp=U+0065 id=72 x=129.71200000000002 y=100 size=32 face=F0 adv=18.048000000000002 trail=0 base=100 rotate=0 squeeze=0 cell=129.71200000000002,147.76000000000002,65.792,109.376 mark=0 flags=-
+glyph 11 ch=11 cp=U+0020 id=3 x=147.76000000000002 y=100 size=32 face=F0 adv=8.32 trail=0 base=100 rotate=0 squeeze=0 cell=147.76000000000002,156.08,65.792,109.376 mark=0 flags=-
+glyph 12 ch=12 cp=U+0065 id=72 x=100 y=140 size=32 face=F0 adv=18.048000000000002 trail=0 base=140 rotate=0 squeeze=0 cell=100,118.048,105.792,149.376 mark=0 flags=-
+glyph 13 ch=13 cp=U+006E id=81 x=118.048 y=140 size=32 face=F0 adv=19.776 trail=0 base=140 rotate=0 squeeze=0 cell=118.048,137.824,105.792,149.376 mark=0 flags=-
+glyph 14 ch=14 cp=U+0064 id=71 x=137.824 y=140 size=32 face=F0 adv=19.68 trail=0 base=140 rotate=0 squeeze=0 cell=137.824,157.50400000000002,105.792,149.376 mark=0 flags=-
+glyph 15 ch=15 cp=U+002E id=17 x=157.50400000000002 y=140 size=32 face=F0 adv=8.576 trail=0 base=140 rotate=0 squeeze=0 cell=157.50400000000002,166.08,105.792,149.376 mark=0 flags=-
+piece 0 kind=run owner=text#3 map=1,0,0,1,0,0 embolden=0 own_color=0 box=28.159999999999997,25.792,100,69.376 face=F0 size=32 glyphs=5
+pg 0.0 id=54 x=28.159999999999997 y=60
+pg 0.1 id=87 x=45.727999999999994 y=60
+pg 0.2 id=68 x=57.28 y=60
+pg 0.3 id=85 x=75.232 y=60
+pg 0.4 id=87 x=88.44800000000001 y=60
+piece 1 kind=run owner=tspan#4 map=1,0,0,1,0,0 embolden=0 own_color=0 box=43.91999999999999,65.792,147.76000000000002,109.376 face=F0 size=32 glyphs=6
+pg 1.0 id=80 x=43.91999999999999 y=100
+pg 1.1 id=76 x=73.84 y=100
+pg 1.2 id=71 x=82.096 y=100
+pg 1.3 id=71 x=101.77600000000001 y=100
+pg 1.4 id=79 x=121.45600000000002 y=100
+pg 1.5 id=72 x=129.71200000000002 y=100
+piece 2 kind=run owner=text#3 map=1,0,0,1,0,0 embolden=0 own_color=0 box=147.76000000000002,65.792,156.08,109.376 face=F0 size=32 glyphs=1
+pg 2.0 id=3 x=147.76000000000002 y=100
+piece 3 kind=run owner=tspan#5 map=1,0,0,1,0,0 embolden=0 own_color=0 box=100,105.792,166.08,149.376 face=F0 size=32 glyphs=4
+pg 3.0 id=72 x=100 y=140
+pg 3.1 id=81 x=118.048 y=140
+pg 3.2 id=71 x=137.824 y=140
+pg 3.3 id=17 x=157.50400000000002 y=140

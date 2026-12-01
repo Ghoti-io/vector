@@ -1,0 +1,27 @@
+text-diff 1
+case tests/painting/display/none-on-tspan-2
+set resvg
+load ok
+lower ok
+diagnostics 0 dropped=0
+faces 1
+face F0 name="Noto Sans/Regular" coords=-
+texts 1
+text 0 element=text#2 layout=0 characters=8 lines=0 glyphs=8 pieces=yes
+glyph 0 ch=0 cp=U+0054 id=55 x=28 y=100 size=26 face=F0 adv=12.636 trail=0 base=100 rotate=0 squeeze=0 cell=28,40.635999999999996,72.206,107.618 mark=0 flags=-
+glyph 1 ch=1 cp=U+0065 id=72 x=40.635999999999996 y=100 size=26 face=F0 adv=14.144 trail=0 base=100 rotate=0 squeeze=0 cell=40.635999999999996,54.779999999999994,72.206,107.618 mark=0 flags=-
+glyph 2 ch=2 cp=U+0078 id=91 x=54.779999999999994 y=100 size=26 face=F0 adv=13.754 trail=0 base=100 rotate=0 squeeze=0 cell=54.779999999999994,68.53399999999999,72.206,107.618 mark=0 flags=-
+glyph 3 ch=3 cp=U+0074 id=87 x=68.53399999999999 y=100 size=26 face=F0 adv=9.386 trail=0 base=100 rotate=0 squeeze=0 cell=68.53399999999999,77.91999999999999,72.206,107.618 mark=0 flags=-
+glyph 4 ch=4 cp=U+0054 id=55 x=77.91999999999999 y=100 size=26 face=F0 adv=12.636 trail=0 base=100 rotate=0 squeeze=0 cell=77.91999999999999,90.55599999999998,72.206,107.618 mark=0 flags=-
+glyph 5 ch=5 cp=U+0065 id=72 x=90.55599999999998 y=100 size=26 face=F0 adv=14.144 trail=0 base=100 rotate=0 squeeze=0 cell=90.55599999999998,104.69999999999999,72.206,107.618 mark=0 flags=-
+glyph 6 ch=6 cp=U+0078 id=91 x=104.69999999999999 y=100 size=26 face=F0 adv=13.754 trail=0 base=100 rotate=0 squeeze=0 cell=104.69999999999999,118.454,72.206,107.618 mark=0 flags=-
+glyph 7 ch=7 cp=U+0074 id=87 x=118.454 y=100 size=26 face=F0 adv=9.386 trail=0 base=100 rotate=0 squeeze=0 cell=118.454,127.83999999999999,72.206,107.618 mark=0 flags=-
+piece 0 kind=run owner=text#2 map=1,0,0,1,0,0 embolden=0 own_color=0 box=28,72.206,127.83999999999999,107.618 face=F0 size=26 glyphs=8
+pg 0.0 id=55 x=28 y=100
+pg 0.1 id=72 x=40.635999999999996 y=100
+pg 0.2 id=91 x=54.779999999999994 y=100
+pg 0.3 id=87 x=68.53399999999999 y=100
+pg 0.4 id=55 x=77.91999999999999 y=100
+pg 0.5 id=72 x=90.55599999999998 y=100
+pg 0.6 id=91 x=104.69999999999999 y=100
+pg 0.7 id=87 x=118.454 y=100

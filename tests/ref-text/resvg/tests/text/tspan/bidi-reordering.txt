@@ -1,0 +1,39 @@
+text-diff 1
+case tests/text/tspan/bidi-reordering
+set resvg
+load ok
+lower ok
+diagnostics 0 dropped=0
+faces 1
+face F0 name="Amiri/Regular" coords=-
+texts 1
+text 0 element=text#6 layout=0 characters=12 lines=0 glyphs=12 pieces=yes
+glyph 0 ch=0 cp=U+0048 id=43 x=26 y=100 size=32 face=F0 adv=22.0625 trail=0 base=100 rotate=0 squeeze=0 cell=26,48.0625,64.0625,120.3125 mark=0 flags=-
+glyph 1 ch=1 cp=U+0065 id=72 x=48.0625 y=100 size=32 face=F0 adv=13.4375 trail=0 base=100 rotate=0 squeeze=0 cell=48.0625,61.5,64.0625,120.3125 mark=0 flags=-
+glyph 2 ch=2 cp=U+006C id=79 x=61.5 y=100 size=32 face=F0 adv=7.96875 trail=0 base=100 rotate=0 squeeze=0 cell=61.5,69.46875,64.0625,120.3125 mark=0 flags=-
+glyph 3 ch=3 cp=U+006C id=79 x=69.46875 y=100 size=32 face=F0 adv=7.96875 trail=0 base=100 rotate=0 squeeze=0 cell=69.46875,77.4375,64.0625,120.3125 mark=0 flags=-
+glyph 4 ch=4 cp=U+006F id=82 x=77.4375 y=100 size=32 face=F0 adv=15.90625 trail=0 base=100 rotate=0 squeeze=0 cell=77.4375,93.34375,64.0625,120.3125 mark=0 flags=-
+glyph 5 ch=5 cp=U+0020 id=3 x=93.34375 y=100 size=32 face=F0 adv=9.375 trail=0 base=100 rotate=0 squeeze=0 cell=93.34375,102.71875,64.0625,120.3125 mark=0 flags=-
+glyph 6 ch=10 cp=U+0627 id=1962 x=102.71875 y=100 size=32 face=F0 adv=7.34375 trail=0 base=100 rotate=0 squeeze=0 cell=102.71875,110.0625,64.0625,120.3125 mark=0 flags=-
+glyph 7 ch=9 cp=U+0628 id=2072 x=110.0625 y=100 size=32 face=F0 adv=7.8125 trail=0 base=100 rotate=0 squeeze=0 cell=110.0625,117.875,64.0625,120.3125 mark=0 flags=-
+glyph 8 ch=8 cp=U+062D id=2160 x=117.875 y=100 size=32 face=F0 adv=20.984375 trail=0 base=100 rotate=0 squeeze=0 cell=117.875,138.859375,64.0625,120.3125 mark=0 flags=-
+glyph 9 ch=7 cp=U+0631 id=3046 x=138.859375 y=100 size=32 face=F0 adv=15.15625 trail=0 base=100 rotate=0 squeeze=0 cell=138.859375,154.015625,64.0625,120.3125 mark=0 flags=-
+glyph 10 ch=6 cp=U+0645 id=3032 x=154.015625 y=100 size=32 face=F0 adv=11.09375 trail=0 base=100 rotate=0 squeeze=0 cell=154.015625,165.109375,64.0625,120.3125 mark=0 flags=-
+glyph 11 ch=11 cp=U+002E id=17 x=165.109375 y=100 size=32 face=F0 adv=6.46875 trail=0 base=100 rotate=0 squeeze=0 cell=165.109375,171.578125,64.0625,120.3125 mark=0 flags=-
+piece 0 kind=run owner=text#6 map=1,0,0,1,0,0 embolden=0 own_color=0 box=26,64.0625,69.46875,120.3125 face=F0 size=32 glyphs=3
+pg 0.0 id=43 x=26 y=100
+pg 0.1 id=72 x=48.0625 y=100
+pg 0.2 id=79 x=61.5 y=100
+piece 1 kind=run owner=tspan#7 map=1,0,0,1,0,0 embolden=0 own_color=0 box=69.46875,64.0625,102.71875,120.3125 face=F0 size=32 glyphs=3
+pg 1.0 id=79 x=69.46875 y=100
+pg 1.1 id=82 x=77.4375 y=100
+pg 1.2 id=3 x=93.34375 y=100
+piece 2 kind=run owner=text#6 map=1,0,0,1,0,0 embolden=0 own_color=0 box=102.71875,64.0625,117.875,120.3125 face=F0 size=32 glyphs=2
+pg 2.0 id=1962 x=102.71875 y=100
+pg 2.1 id=2072 x=110.0625 y=100
+piece 3 kind=run owner=tspan#7 map=1,0,0,1,0,0 embolden=0 own_color=0 box=117.875,64.0625,165.109375,120.3125 face=F0 size=32 glyphs=3
+pg 3.0 id=2160 x=117.875 y=100
+pg 3.1 id=3046 x=138.859375 y=100
+pg 3.2 id=3032 x=154.015625 y=100
+piece 4 kind=run owner=text#6 map=1,0,0,1,0,0 embolden=0 own_color=0 box=165.109375,64.0625,171.578125,120.3125 face=F0 size=32 glyphs=1
+pg 4.0 id=17 x=165.109375 y=100

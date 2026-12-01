@@ -1,0 +1,35 @@
+text-diff 1
+case svg/doc-text
+set lower
+load ok
+lower ok
+diagnostics 0 dropped=0
+faces 1
+face F0 name="Vector Test/Regular" coords=-
+texts 1
+text 0 element=text#1 layout=0 characters=11 lines=0 glyphs=11 pieces=yes
+glyph 0 ch=0 cp=U+006F id=80 x=0 y=0 size=16 face=F0 adv=9.6 trail=0 base=0 rotate=0 squeeze=0 cell=0,9.6,-12.8,3.2 mark=0 flags=-
+glyph 1 ch=1 cp=U+006E id=79 x=9.6 y=0 size=16 face=F0 adv=9.6 trail=0 base=0 rotate=0 squeeze=0 cell=9.6,19.2,-12.8,3.2 mark=0 flags=-
+glyph 2 ch=2 cp=U+0065 id=70 x=19.2 y=0 size=16 face=F0 adv=9.6 trail=0 base=0 rotate=0 squeeze=0 cell=19.2,28.799999999999997,-12.8,3.2 mark=0 flags=-
+glyph 3 ch=3 cp=U+0074 id=85 x=28.799999999999997 y=0 size=16 face=F0 adv=9.6 trail=0 base=0 rotate=0 squeeze=0 cell=28.799999999999997,38.4,-12.8,3.2 mark=0 flags=-
+glyph 4 ch=4 cp=U+0077 id=88 x=38.4 y=0 size=16 face=F0 adv=9.6 trail=0 base=0 rotate=0 squeeze=0 cell=38.4,48,-12.8,3.2 mark=0 flags=-
+glyph 5 ch=5 cp=U+006F id=80 x=48 y=0 size=16 face=F0 adv=9.6 trail=0 base=0 rotate=0 squeeze=0 cell=48,57.6,-12.8,3.2 mark=0 flags=-
+glyph 6 ch=6 cp=U+0074 id=85 x=57.6 y=0 size=16 face=F0 adv=9.6 trail=0 base=0 rotate=0 squeeze=0 cell=57.6,67.2,-12.8,3.2 mark=0 flags=-
+glyph 7 ch=7 cp=U+0068 id=73 x=67.2 y=0 size=16 face=F0 adv=9.6 trail=0 base=0 rotate=0 squeeze=0 cell=67.2,76.8,-12.8,3.2 mark=0 flags=-
+glyph 8 ch=8 cp=U+0072 id=83 x=76.8 y=0 size=16 face=F0 adv=9.6 trail=0 base=0 rotate=0 squeeze=0 cell=76.8,86.39999999999999,-12.8,3.2 mark=0 flags=-
+glyph 9 ch=9 cp=U+0065 id=70 x=86.39999999999999 y=0 size=16 face=F0 adv=9.6 trail=0 base=0 rotate=0 squeeze=0 cell=86.39999999999999,95.99999999999999,-12.8,3.2 mark=0 flags=-
+glyph 10 ch=10 cp=U+0065 id=70 x=95.99999999999999 y=0 size=16 face=F0 adv=9.6 trail=0 base=0 rotate=0 squeeze=0 cell=95.99999999999999,105.59999999999998,-12.8,3.2 mark=0 flags=-
+piece 0 kind=run owner=text#1 map=1,0,0,1,0,0 embolden=0 own_color=0 box=0,-12.8,28.799999999999997,3.2 face=F0 size=16 glyphs=3
+pg 0.0 id=80 x=0 y=0
+pg 0.1 id=79 x=9.6 y=0
+pg 0.2 id=70 x=19.2 y=0
+piece 1 kind=run owner=tspan#2 map=1,0,0,1,0,0 embolden=0 own_color=0 box=28.799999999999997,-12.8,57.6,3.2 face=F0 size=16 glyphs=3
+pg 1.0 id=85 x=28.799999999999997 y=0
+pg 1.1 id=88 x=38.4 y=0
+pg 1.2 id=80 x=48 y=0
+piece 2 kind=run owner=text#1 map=1,0,0,1,0,0 embolden=0 own_color=0 box=57.6,-12.8,105.59999999999998,3.2 face=F0 size=16 glyphs=5
+pg 2.0 id=85 x=57.6 y=0
+pg 2.1 id=73 x=67.2 y=0
+pg 2.2 id=83 x=76.8 y=0
+pg 2.3 id=70 x=86.39999999999999 y=0
+pg 2.4 id=70 x=95.99999999999999 y=0

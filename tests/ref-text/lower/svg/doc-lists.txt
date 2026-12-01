@@ -1,0 +1,13 @@
+text-diff 1
+case svg/doc-lists
+set lower
+load ok
+lower ok
+diagnostics 0 dropped=0
+faces 1
+face F0 name="Vector Test/Regular" coords=-
+texts 1
+text 0 element=text#1 layout=0 characters=1 lines=0 glyphs=1 pieces=yes
+glyph 0 ch=0 cp=U+0078 id=89 x=16 y=4 size=16 face=F0 adv=9.6 trail=0 base=4 rotate=1 squeeze=0 cell=16,25.6,-8.8,7.2 mark=0 flags=-
+piece 0 kind=run owner=text#1 map=0.9998476951563913,0.01745240643728352,-0.01745240643728351,0.9998476951563913,0.07224650324687332,-0.2786292836221014 embolden=0 own_color=0 box=16,-8.8,25.6,7.2 face=F0 size=16 glyphs=1
+pg 0.0 id=89 x=16 y=4

@@ -1,0 +1,42 @@
+text-diff 1
+case g39-shape-long-word-two-stretches
+set cases
+load ok
+lower ok
+diagnostics 0 dropped=0
+faces 1
+face F0 name="Vector Test/Regular" coords=-
+texts 1
+text 0 element=text#4 layout=0 characters=14 lines=3 glyphs=14 pieces=yes
+line 0 from=0 to=10 dropped=1 left=100 width=120 baseline=36 last=0
+line 1 from=10 to=12 dropped=1 left=20 width=40 baseline=56 last=0
+line 2 from=12 to=14 dropped=0 left=100 width=120 baseline=56 last=1
+glyph 0 ch=0 cp=U+0041 id=34 x=100 y=36 size=20 face=F0 adv=12 trail=0 base=36 rotate=0 squeeze=0 cell=100,112,20,40 mark=0 flags=-
+glyph 1 ch=1 cp=U+0041 id=34 x=112 y=36 size=20 face=F0 adv=12 trail=0 base=36 rotate=0 squeeze=0 cell=112,124,20,40 mark=0 flags=-
+glyph 2 ch=2 cp=U+0041 id=34 x=124 y=36 size=20 face=F0 adv=12 trail=0 base=36 rotate=0 squeeze=0 cell=124,136,20,40 mark=0 flags=-
+glyph 3 ch=3 cp=U+0041 id=34 x=136 y=36 size=20 face=F0 adv=12 trail=0 base=36 rotate=0 squeeze=0 cell=136,148,20,40 mark=0 flags=-
+glyph 4 ch=4 cp=U+0041 id=34 x=148 y=36 size=20 face=F0 adv=12 trail=0 base=36 rotate=0 squeeze=0 cell=148,160,20,40 mark=0 flags=-
+glyph 5 ch=5 cp=U+0041 id=34 x=160 y=36 size=20 face=F0 adv=12 trail=0 base=36 rotate=0 squeeze=0 cell=160,172,20,40 mark=0 flags=-
+glyph 6 ch=6 cp=U+0041 id=34 x=172 y=36 size=20 face=F0 adv=12 trail=0 base=36 rotate=0 squeeze=0 cell=172,184,20,40 mark=0 flags=-
+glyph 7 ch=7 cp=U+0020 id=1 x=184 y=36 size=20 face=F0 adv=6 trail=0 base=36 rotate=0 squeeze=0 cell=184,190,20,40 mark=0 flags=-
+glyph 8 ch=8 cp=U+0042 id=35 x=190 y=36 size=20 face=F0 adv=12 trail=0 base=36 rotate=0 squeeze=0 cell=190,202,20,40 mark=0 flags=-
+glyph 9 ch=9 cp=U+0042 id=35 x=202 y=36 size=20 face=F0 adv=12 trail=0 base=36 rotate=0 squeeze=0 cell=202,214,20,40 mark=0 flags=-
+glyph 10 ch=10 cp=U+0043 id=36 x=20 y=56 size=20 face=F0 adv=12 trail=0 base=56 rotate=0 squeeze=0 cell=20,32,40,60 mark=0 flags=-
+glyph 11 ch=11 cp=U+0043 id=36 x=32 y=56 size=20 face=F0 adv=12 trail=0 base=56 rotate=0 squeeze=0 cell=32,44,40,60 mark=0 flags=-
+glyph 12 ch=12 cp=U+0044 id=37 x=100 y=56 size=20 face=F0 adv=12 trail=0 base=56 rotate=0 squeeze=0 cell=100,112,40,60 mark=0 flags=-
+glyph 13 ch=13 cp=U+0044 id=37 x=112 y=56 size=20 face=F0 adv=12 trail=0 base=56 rotate=0 squeeze=0 cell=112,124,40,60 mark=0 flags=-
+piece 0 kind=run owner=text#4 map=1,0,0,1,0,0 embolden=0 own_color=0 box=20,20,214,60 face=F0 size=20 glyphs=14
+pg 0.0 id=34 x=100 y=36
+pg 0.1 id=34 x=112 y=36
+pg 0.2 id=34 x=124 y=36
+pg 0.3 id=34 x=136 y=36
+pg 0.4 id=34 x=148 y=36
+pg 0.5 id=34 x=160 y=36
+pg 0.6 id=34 x=172 y=36
+pg 0.7 id=1 x=184 y=36
+pg 0.8 id=35 x=190 y=36
+pg 0.9 id=35 x=202 y=36
+pg 0.10 id=36 x=20 y=56
+pg 0.11 id=36 x=32 y=56
+pg 0.12 id=37 x=100 y=56
+pg 0.13 id=37 x=112 y=56

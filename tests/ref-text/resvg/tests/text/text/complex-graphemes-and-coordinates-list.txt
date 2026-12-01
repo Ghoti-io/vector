@@ -1,0 +1,15 @@
+text-diff 1
+case tests/text/text/complex-graphemes-and-coordinates-list
+set resvg
+load ok
+lower ok
+diagnostics 0 dropped=0
+faces 1
+face F0 name="Noto Sans/Regular" coords=-
+texts 1
+text 0 element=text#4 layout=0 characters=2 lines=0 glyphs=2 pieces=yes
+glyph 0 ch=0 cp=U+0438 id=465 x=87 y=100 size=48 face=F0 adv=30.864 trail=0 base=100 rotate=0 squeeze=0 cell=87,117.864,48.688,114.064 mark=0 flags=-
+glyph 1 ch=1 cp=U+0306 id=2952 x=117.864 y=120 size=48 face=F0 adv=0 trail=0 base=120 rotate=0 squeeze=0 cell=117.864,117.864,68.688,134.064 mark=0 flags=-
+piece 0 kind=run owner=text#4 map=1,0,0,1,0,0 embolden=0 own_color=0 box=87,48.688,117.864,134.064 face=F0 size=48 glyphs=2
+pg 0.0 id=465 x=87 y=100
+pg 0.1 id=2952 x=117.864 y=120

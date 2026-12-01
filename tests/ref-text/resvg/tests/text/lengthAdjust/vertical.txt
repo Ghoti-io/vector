@@ -1,0 +1,23 @@
+text-diff 1
+case tests/text/lengthAdjust/vertical
+set resvg
+load ok
+lower ok
+diagnostics 1 dropped=0
+diag 0 severity=1 code=17 detail=0 line=9 column=11 element=text message="a declaration or presentation attribute is not a value of its property and was dropped"
+faces 1
+face F0 name="Noto Sans/Regular" coords=-
+texts 1
+text 0 element=text#3 layout=0 characters=4 lines=0 glyphs=4 pieces=yes
+glyph 0 ch=0 cp=U+0054 id=55 x=101.376 y=30 size=48 face=F0 adv=23.328 trail=0 base=-101.376 rotate=90 squeeze=0 cell=87.31200000000001,152.688,30,67.96875 mark=0 flags=sideways|textlength
+glyph 1 ch=1 cp=U+0065 id=72 x=101.376 y=53.328 size=48 face=F0 adv=26.112000000000002 trail=0 base=-101.376 rotate=90 squeeze=0 cell=87.31200000000001,152.688,67.96875,110.46875 mark=0 flags=sideways|textlength
+glyph 2 ch=2 cp=U+0078 id=91 x=101.376 y=79.44 size=48 face=F0 adv=25.392 trail=0 base=-101.376 rotate=90 squeeze=0 cell=87.31200000000001,152.688,110.46875,151.796875 mark=0 flags=sideways|textlength
+glyph 3 ch=3 cp=U+0074 id=87 x=101.376 y=104.832 size=48 face=F0 adv=17.328 trail=0 base=-101.376 rotate=90 squeeze=0 cell=87.31200000000001,152.688,151.796875,180 mark=0 flags=sideways|textlength
+piece 0 kind=run owner=text#3 map=0,1.6276041666666572,-1,0,131.376,-135 embolden=0 own_color=0 box=87.31200000000001,30,152.688,67.96875 face=F0 size=48 glyphs=1
+pg 0.0 id=55 x=101.376 y=30
+piece 1 kind=run owner=text#3 map=0,1.6276041666666714,-1,0,154.704,-97.03125 embolden=0 own_color=0 box=87.31200000000001,67.96875,152.688,110.46875 face=F0 size=48 glyphs=1
+pg 1.0 id=72 x=101.376 y=53.328
+piece 2 kind=run owner=text#3 map=0,1.6276041666666643,-1,0,180.816,-54.531250000000014 embolden=0 own_color=0 box=87.31200000000001,110.46875,152.688,151.796875 face=F0 size=48 glyphs=1
+pg 2.0 id=91 x=101.376 y=79.44
+piece 3 kind=run owner=text#3 map=0,1.627604166666666,-1,0,206.208,-13.203125000000018 embolden=0 own_color=0 box=87.31200000000001,151.796875,152.688,180 face=F0 size=48 glyphs=1
+pg 3.0 id=87 x=101.376 y=104.832

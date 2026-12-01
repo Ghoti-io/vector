@@ -1,0 +1,29 @@
+text-diff 1
+case g03-size-adjust-number
+set cases
+load ok
+lower ok
+diagnostics 0 dropped=0
+faces 1
+face F0 name="Vector Test/Regular" coords=-
+texts 2
+text 0 element=text#1 layout=0 characters=4 lines=0 glyphs=4 pieces=yes
+glyph 0 ch=0 cp=U+0061 id=66 x=10 y=60 size=48 face=F0 adv=28.8 trail=0 base=60 rotate=0 squeeze=0 cell=10,38.8,21.6,69.6 mark=0 flags=-
+glyph 1 ch=1 cp=U+0062 id=67 x=38.8 y=60 size=48 face=F0 adv=28.8 trail=0 base=60 rotate=0 squeeze=0 cell=38.8,67.6,21.6,69.6 mark=0 flags=-
+glyph 2 ch=2 cp=U+0078 id=89 x=67.6 y=60 size=48 face=F0 adv=28.8 trail=0 base=60 rotate=0 squeeze=0 cell=67.6,96.39999999999999,21.6,69.6 mark=0 flags=-
+glyph 3 ch=3 cp=U+0079 id=90 x=96.39999999999999 y=60 size=48 face=F0 adv=28.8 trail=0 base=60 rotate=0 squeeze=0 cell=96.39999999999999,125.19999999999999,21.6,69.6 mark=0 flags=-
+piece 0 kind=run owner=text#1 map=1,0,0,1,0,0 embolden=0 own_color=0 box=10,21.6,125.19999999999999,69.6 face=F0 size=48 glyphs=4
+pg 0.0 id=66 x=10 y=60
+pg 0.1 id=67 x=38.8 y=60
+pg 0.2 id=89 x=67.6 y=60
+pg 0.3 id=90 x=96.39999999999999 y=60
+text 1 element=text#2 layout=0 characters=4 lines=0 glyphs=4 pieces=yes
+glyph 0 ch=0 cp=U+0061 id=66 x=10 y=120 size=24 face=F0 adv=14.4 trail=0 base=120 rotate=0 squeeze=0 cell=10,24.4,100.8,124.8 mark=0 flags=-
+glyph 1 ch=1 cp=U+0062 id=67 x=24.4 y=120 size=24 face=F0 adv=14.4 trail=0 base=120 rotate=0 squeeze=0 cell=24.4,38.8,100.8,124.8 mark=0 flags=-
+glyph 2 ch=2 cp=U+0078 id=89 x=38.8 y=120 size=24 face=F0 adv=14.4 trail=0 base=120 rotate=0 squeeze=0 cell=38.8,53.199999999999996,100.8,124.8 mark=0 flags=-
+glyph 3 ch=3 cp=U+0079 id=90 x=53.199999999999996 y=120 size=24 face=F0 adv=14.4 trail=0 base=120 rotate=0 squeeze=0 cell=53.199999999999996,67.6,100.8,124.8 mark=0 flags=-
+piece 0 kind=run owner=text#2 map=1,0,0,1,0,0 embolden=0 own_color=0 box=10,100.8,67.6,124.8 face=F0 size=24 glyphs=4
+pg 0.0 id=66 x=10 y=120
+pg 0.1 id=67 x=24.4 y=120
+pg 0.2 id=89 x=38.8 y=120
+pg 0.3 id=90 x=53.199999999999996 y=120

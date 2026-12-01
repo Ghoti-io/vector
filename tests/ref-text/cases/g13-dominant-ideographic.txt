@@ -1,0 +1,17 @@
+text-diff 1
+case g13-dominant-ideographic
+set cases
+load ok
+lower ok
+diagnostics 0 dropped=0
+faces 1
+face F0 name="Vector Test/Regular" coords=-
+texts 1
+text 0 element=text#1 layout=0 characters=3 lines=0 glyphs=3 pieces=yes
+glyph 0 ch=0 cp=U+0041 id=34 x=10 y=92 size=40 face=F0 adv=24 trail=0 base=92 rotate=0 squeeze=0 cell=10,34,60,100 mark=0 flags=-
+glyph 1 ch=1 cp=U+0042 id=35 x=34 y=92 size=40 face=F0 adv=24 trail=0 base=92 rotate=0 squeeze=0 cell=34,58,60,100 mark=0 flags=-
+glyph 2 ch=2 cp=U+0043 id=36 x=58 y=92 size=40 face=F0 adv=24 trail=0 base=92 rotate=0 squeeze=0 cell=58,82,60,100 mark=0 flags=-
+piece 0 kind=run owner=text#1 map=1,0,0,1,0,0 embolden=0 own_color=0 box=10,60,82,100 face=F0 size=40 glyphs=3
+pg 0.0 id=34 x=10 y=92
+pg 0.1 id=35 x=34 y=92
+pg 0.2 id=36 x=58 y=92

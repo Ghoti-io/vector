@@ -1,0 +1,26 @@
+text-diff 1
+case tests/text/text-decoration/underline-with-rotate-list-3
+set resvg
+load ok
+lower ok
+diagnostics 0 dropped=0
+faces 1
+face F0 name="Noto Sans/Regular" coords=-
+texts 1
+text 0 element=text#3 layout=0 characters=4 lines=0 glyphs=4 pieces=yes
+glyph 0 ch=0 cp=U+0054 id=55 x=49 y=100 size=48 face=F0 adv=23.328 trail=0 base=100 rotate=15 squeeze=0 cell=49,72.328,48.688,114.064 mark=0 flags=-
+glyph 1 ch=1 cp=U+0065 id=72 x=72.328 y=100 size=48 face=F0 adv=26.112000000000002 trail=0 base=100 rotate=15 squeeze=0 cell=72.328,98.44,48.688,114.064 mark=0 flags=-
+glyph 2 ch=2 cp=U+0078 id=91 x=98.44 y=100 size=48 face=F0 adv=25.392 trail=0 base=100 rotate=15 squeeze=0 cell=98.44,123.832,48.688,114.064 mark=0 flags=-
+glyph 3 ch=3 cp=U+0074 id=87 x=123.832 y=100 size=48 face=F0 adv=17.328 trail=0 base=100 rotate=15 squeeze=0 cell=123.832,141.16,48.688,114.064 mark=0 flags=-
+piece 0 kind=decoration owner=text#3 map=1,0,0,1,0,0 embolden=0 own_color=0 box=-
+piece 1 kind=decoration owner=text#3 map=1,0,0,1,0,0 embolden=0 own_color=0 box=-
+piece 2 kind=decoration owner=text#3 map=1,0,0,1,0,0 embolden=0 own_color=0 box=-
+piece 3 kind=decoration owner=text#3 map=1,0,0,1,0,0 embolden=0 own_color=0 box=-
+piece 4 kind=run owner=text#3 map=0.9659258262890695,0.25881904510251985,-0.25881904510251985,0.9659258262890678,27.551539022087727,-9.274715838930348 embolden=0 own_color=0 box=49,48.688,72.328,114.064 face=F0 size=48 glyphs=1
+pg 4.0 id=55 x=49 y=100
+piece 5 kind=run owner=text#3 map=0.9659258262890695,0.25881904510251985,-0.25881904510251985,0.9659258262890678,28.346421346416335,-15.312446523081945 embolden=0 own_color=0 box=72.328,48.688,98.44,114.064 face=F0 size=48 glyphs=1
+pg 5.0 id=72 x=72.328 y=100
+piece 6 kind=run owner=text#3 map=0.9659258262890695,0.25881904510251985,-0.25881904510251985,0.9659258262890695,29.236166170356185,-22.07072942879897 embolden=0 own_color=0 box=98.44,48.688,123.832,114.064 face=F0 size=48 glyphs=1
+pg 6.0 id=91 x=98.44 y=100
+piece 7 kind=run owner=text#3 map=0.9659258262890695,0.25881904510251985,-0.25881904510251985,0.9659258262890695,30.101377589224157,-28.642662622042167 embolden=0 own_color=0 box=123.832,48.688,141.16,114.064 face=F0 size=48 glyphs=1
+pg 7.0 id=87 x=123.832 y=100

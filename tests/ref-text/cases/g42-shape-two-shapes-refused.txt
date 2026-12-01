@@ -1,0 +1,22 @@
+text-diff 1
+case g42-shape-two-shapes-refused
+set cases
+load ok
+lower ok
+diagnostics 1 dropped=0
+diag 0 severity=1 code=17 detail=0 line=2 column=106 element=text message="a declaration or presentation attribute is not a value of its property and was dropped"
+faces 1
+face F0 name="Vector Test/Regular" coords=-
+texts 1
+text 0 element=text#4 layout=0 characters=5 lines=0 glyphs=5 pieces=yes
+glyph 0 ch=0 cp=U+0041 id=34 x=0 y=0 size=40 face=F0 adv=24 trail=0 base=0 rotate=0 squeeze=0 cell=0,24,-32,8 mark=0 flags=-
+glyph 1 ch=1 cp=U+0041 id=34 x=24 y=0 size=40 face=F0 adv=24 trail=0 base=0 rotate=0 squeeze=0 cell=24,48,-32,8 mark=0 flags=-
+glyph 2 ch=2 cp=U+0020 id=1 x=48 y=0 size=40 face=F0 adv=12 trail=0 base=0 rotate=0 squeeze=0 cell=48,60,-32,8 mark=0 flags=-
+glyph 3 ch=3 cp=U+0042 id=35 x=60 y=0 size=40 face=F0 adv=24 trail=0 base=0 rotate=0 squeeze=0 cell=60,84,-32,8 mark=0 flags=-
+glyph 4 ch=4 cp=U+0042 id=35 x=84 y=0 size=40 face=F0 adv=24 trail=0 base=0 rotate=0 squeeze=0 cell=84,108,-32,8 mark=0 flags=-
+piece 0 kind=run owner=text#4 map=1,0,0,1,0,0 embolden=0 own_color=0 box=0,-32,108,8 face=F0 size=40 glyphs=5
+pg 0.0 id=34 x=0 y=0
+pg 0.1 id=34 x=24 y=0
+pg 0.2 id=1 x=48 y=0
+pg 0.3 id=35 x=60 y=0
+pg 0.4 id=35 x=84 y=0

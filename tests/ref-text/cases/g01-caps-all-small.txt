@@ -1,0 +1,35 @@
+text-diff 1
+case g01-caps-all-small
+set cases
+load ok
+lower ok
+diagnostics 0 dropped=0
+faces 1
+face F0 name="Vector Test/Regular" coords=-
+texts 1
+text 0 element=text#1 layout=0 characters=10 lines=0 glyphs=10 pieces=yes
+glyph 0 ch=0 cp=U+0041 id=34 x=10 y=60 size=28.57177734375 face=F0 adv=17.16 trail=0 base=60 rotate=0 squeeze=0 cell=10,27.16,28,68 mark=0 flags=-
+glyph 1 ch=1 cp=U+0062 id=35 x=27.16 y=60 size=28.57177734375 face=F0 adv=17.16 trail=0 base=60 rotate=0 squeeze=0 cell=27.16,44.32,28,68 mark=0 flags=-
+glyph 2 ch=2 cp=U+0043 id=36 x=44.32 y=60 size=28.57177734375 face=F0 adv=17.16 trail=0 base=60 rotate=0 squeeze=0 cell=44.32,61.480000000000004,28,68 mark=0 flags=-
+glyph 3 ch=3 cp=U+0064 id=37 x=61.480000000000004 y=60 size=28.57177734375 face=F0 adv=17.16 trail=0 base=60 rotate=0 squeeze=0 cell=61.480000000000004,78.64,28,68 mark=0 flags=-
+glyph 4 ch=4 cp=U+0020 id=1 x=78.64 y=60 size=40 face=F0 adv=12 trail=0 base=60 rotate=0 squeeze=0 cell=78.64,90.64,28,68 mark=0 flags=-
+glyph 5 ch=5 cp=U+0065 id=38 x=90.64 y=60 size=28.57177734375 face=F0 adv=17.16 trail=0 base=60 rotate=0 squeeze=0 cell=90.64,107.8,28,68 mark=0 flags=-
+glyph 6 ch=6 cp=U+0046 id=39 x=107.8 y=60 size=28.57177734375 face=F0 adv=17.16 trail=0 base=60 rotate=0 squeeze=0 cell=107.8,124.96,28,68 mark=0 flags=-
+glyph 7 ch=7 cp=U+0020 id=1 x=124.96 y=60 size=40 face=F0 adv=12 trail=0 base=60 rotate=0 squeeze=0 cell=124.96,136.95999999999998,28,68 mark=0 flags=-
+glyph 8 ch=8 cp=U+0067 id=40 x=136.95999999999998 y=60 size=28.57177734375 face=F0 adv=17.16 trail=0 base=60 rotate=0 squeeze=0 cell=136.95999999999998,154.11999999999998,28,68 mark=0 flags=-
+glyph 9 ch=9 cp=U+0048 id=41 x=154.11999999999998 y=60 size=28.57177734375 face=F0 adv=17.16 trail=0 base=60 rotate=0 squeeze=0 cell=154.11999999999998,171.27999999999997,28,68 mark=0 flags=-
+piece 0 kind=run owner=text#1 map=1,0,0,1,0,0 embolden=0 own_color=0 box=10,28,78.64,68 face=F0 size=28.57177734375 glyphs=4
+pg 0.0 id=34 x=10 y=60
+pg 0.1 id=35 x=27.16 y=60
+pg 0.2 id=36 x=44.32 y=60
+pg 0.3 id=37 x=61.480000000000004 y=60
+piece 1 kind=run owner=text#1 map=1,0,0,1,0,0 embolden=0 own_color=0 box=78.64,28,90.64,68 face=F0 size=40 glyphs=1
+pg 1.0 id=1 x=78.64 y=60
+piece 2 kind=run owner=text#1 map=1,0,0,1,0,0 embolden=0 own_color=0 box=90.64,28,124.96,68 face=F0 size=28.57177734375 glyphs=2
+pg 2.0 id=38 x=90.64 y=60
+pg 2.1 id=39 x=107.8 y=60
+piece 3 kind=run owner=text#1 map=1,0,0,1,0,0 embolden=0 own_color=0 box=124.96,28,136.95999999999998,68 face=F0 size=40 glyphs=1
+pg 3.0 id=1 x=124.96 y=60
+piece 4 kind=run owner=text#1 map=1,0,0,1,0,0 embolden=0 own_color=0 box=136.95999999999998,28,171.27999999999997,68 face=F0 size=28.57177734375 glyphs=2
+pg 4.0 id=40 x=136.95999999999998 y=60
+pg 4.1 id=41 x=154.11999999999998 y=60

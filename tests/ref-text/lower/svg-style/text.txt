@@ -1,0 +1,40 @@
+text-diff 1
+case svg-style/text
+set lower
+load ok
+lower ok
+diagnostics 1 dropped=0
+diag 0 severity=1 code=17 detail=0 line=7 column=17 element=text message="a declaration or presentation attribute is not a value of its property and was dropped"
+faces 2
+face F0 name="Vector Test/Bold" coords=-
+face F1 name="Vector Test/Regular" coords=-
+texts 7
+text 0 element=text#1 layout=0 characters=1 lines=0 glyphs=1 pieces=yes
+glyph 0 ch=0 cp=U+0078 id=57 x=-4.5 y=0 size=11.4287109375 face=F0 adv=8 trail=1 base=0 rotate=0 squeeze=0 cell=-4.5,4.5,-12.8,3.2 mark=0 flags=-
+piece 0 kind=run owner=text#1 map=1,0,-0.24932800284318068,1,0,0 embolden=0 own_color=0 box=-4.5,-12.8,3.5,3.2 face=F0 size=11.4287109375 glyphs=1
+pg 0.0 id=57 x=-4.5 y=0
+text 1 element=text#2 layout=0 characters=1 lines=0 glyphs=1 pieces=yes
+glyph 0 ch=0 cp=U+0078 id=89 x=0 y=0 size=20 face=F0 adv=14 trail=0 base=0 rotate=0 squeeze=0 cell=0,14,-16,4 mark=0 flags=-
+piece 0 kind=run owner=text#2 map=1,0,0,1,0,0 embolden=0 own_color=0 box=0,-16,14,4 face=F0 size=20 glyphs=1
+pg 0.0 id=89 x=0 y=0
+text 2 element=text#3 layout=0 characters=1 lines=0 glyphs=1 pieces=yes
+glyph 0 ch=0 cp=U+0078 id=89 x=0 y=0 size=13.333333333333334 face=F1 adv=8 trail=0 base=0 rotate=0 squeeze=0 cell=0,8,-10.666666666666668,2.666666666666667 mark=0 flags=-
+piece 0 kind=run owner=text#3 map=1,0,0,1,0,0 embolden=0 own_color=0 box=0,-10.666666666666668,8,2.666666666666667 face=F1 size=13.333333333333334 glyphs=1
+pg 0.0 id=89 x=0 y=0
+piece 1 kind=decoration owner=text#3 map=1,0,0,1,0,0 embolden=0 own_color=0 box=-
+text 3 element=text#4 layout=0 characters=1 lines=0 glyphs=1 pieces=yes
+glyph 0 ch=0 cp=U+0078 id=89 x=0 y=0 size=12 face=F0 adv=8.4 trail=0 base=0 rotate=0 squeeze=0 cell=0,8.4,-9.6,2.4 mark=0 flags=-
+piece 0 kind=run owner=text#4 map=1,0,-0.24932800284318068,1,0,0 embolden=0 own_color=0 box=0,-9.6,8.4,2.4 face=F0 size=12 glyphs=1
+pg 0.0 id=89 x=0 y=0
+text 4 element=text#5 layout=0 characters=1 lines=0 glyphs=1 pieces=yes
+glyph 0 ch=0 cp=U+0078 id=89 x=0 y=10.240000000000002 size=16 face=F1 adv=9.6 trail=0 base=10.240000000000002 rotate=0 squeeze=0 cell=0,9.6,-2.5599999999999987,13.440000000000001 mark=0 flags=-
+piece 0 kind=run owner=text#5 map=1,0,0,1,0,0 embolden=0 own_color=0 box=0,-2.5599999999999987,9.6,13.440000000000001 face=F1 size=16 glyphs=1
+pg 0.0 id=89 x=0 y=10.240000000000002
+text 5 element=text#6 layout=0 characters=1 lines=0 glyphs=1 pieces=yes
+glyph 0 ch=0 cp=U+0078 id=89 x=-4.800000000000001 y=-9.6 size=16 face=F1 adv=9.6 trail=0 base=4.800000000000001 rotate=90 squeeze=0 cell=-8,8,-9.6,0 mark=0 flags=sideways
+piece 0 kind=run owner=text#6 map=0,1,-1,0,-14.4,-4.799999999999999 embolden=0 own_color=0 box=-8,-9.6,8,0 face=F1 size=16 glyphs=1
+pg 0.0 id=89 x=-4.800000000000001 y=-9.6
+text 6 element=text#7 layout=0 characters=1 lines=0 glyphs=1 pieces=yes
+glyph 0 ch=0 cp=U+0078 id=89 x=0 y=0 size=16 face=F1 adv=9.6 trail=0 base=0 rotate=0 squeeze=0 cell=0,9.6,-12.8,3.2 mark=0 flags=-
+piece 0 kind=run owner=text#7 map=1,0,0,1,0,0 embolden=0 own_color=0 box=0,-12.8,9.6,3.2 face=F1 size=16 glyphs=1
+pg 0.0 id=89 x=0 y=0

@@ -1,0 +1,31 @@
+text-diff 1
+case tests/text/textPath/invalid-textPath-in-the-middle
+set resvg
+load ok
+lower ok
+diagnostics 0 dropped=0
+faces 1
+face F0 name="Noto Sans/Regular" coords=-
+texts 1
+text 0 element=text#2 layout=0 characters=10 lines=0 glyphs=10 pieces=yes
+glyph 0 ch=0 cp=U+0053 id=54 x=40.384 y=100 size=24 face=F0 adv=13.176 trail=0 base=100 rotate=0 squeeze=0 cell=40.384,53.56,74.344,107.032 mark=0 flags=-
+glyph 1 ch=1 cp=U+006F id=82 x=53.56 y=100 size=24 face=F0 adv=14.52 trail=0 base=100 rotate=0 squeeze=0 cell=53.56,68.08,74.344,107.032 mark=0 flags=-
+glyph 2 ch=2 cp=U+006D id=80 x=68.08 y=100 size=24 face=F0 adv=22.44 trail=0 base=100 rotate=0 squeeze=0 cell=68.08,90.52,74.344,107.032 mark=0 flags=-
+glyph 3 ch=3 cp=U+0065 id=72 x=90.52 y=100 size=24 face=F0 adv=13.536 trail=0 base=100 rotate=0 squeeze=0 cell=90.52,104.056,74.344,107.032 mark=0 flags=-
+glyph 4 ch=4 cp=U+0020 id=3 x=104.056 y=100 size=24 face=F0 adv=6.24 trail=0 base=100 rotate=0 squeeze=0 cell=104.056,110.296,74.344,107.032 mark=0 flags=-
+glyph 5 ch=5 cp=U+0020 id=3 x=110.296 y=100 size=24 face=F0 adv=6.24 trail=0 base=100 rotate=0 squeeze=0 cell=110.296,116.53600000000002,74.344,107.032 mark=0 flags=-
+glyph 6 ch=6 cp=U+0074 id=87 x=116.53600000000002 y=100 size=24 face=F0 adv=8.664 trail=0 base=100 rotate=0 squeeze=0 cell=116.53600000000002,125.2,74.344,107.032 mark=0 flags=-
+glyph 7 ch=7 cp=U+0065 id=72 x=125.2 y=100 size=24 face=F0 adv=13.056000000000001 trail=0 base=100 rotate=0 squeeze=0 cell=125.2,138.25600000000003,74.344,107.032 mark=0 flags=-
+glyph 8 ch=8 cp=U+0078 id=91 x=138.25600000000003 y=100 size=24 face=F0 adv=12.696 trail=0 base=100 rotate=0 squeeze=0 cell=138.25600000000003,150.952,74.344,107.032 mark=0 flags=-
+glyph 9 ch=9 cp=U+0074 id=87 x=150.952 y=100 size=24 face=F0 adv=8.664 trail=0 base=100 rotate=0 squeeze=0 cell=150.952,159.61599999999999,74.344,107.032 mark=0 flags=-
+piece 0 kind=run owner=text#2 map=1,0,0,1,0,0 embolden=0 own_color=0 box=40.384,74.344,159.61599999999999,107.032 face=F0 size=24 glyphs=10
+pg 0.0 id=54 x=40.384 y=100
+pg 0.1 id=82 x=53.56 y=100
+pg 0.2 id=80 x=68.08 y=100
+pg 0.3 id=72 x=90.52 y=100
+pg 0.4 id=3 x=104.056 y=100
+pg 0.5 id=3 x=110.296 y=100
+pg 0.6 id=87 x=116.53600000000002 y=100
+pg 0.7 id=72 x=125.2 y=100
+pg 0.8 id=91 x=138.25600000000003 y=100
+pg 0.9 id=87 x=150.952 y=100

@@ -1,0 +1,20 @@
+text-diff 1
+case tests/text/text/compound-emojis-and-coordinates-list
+set resvg
+load ok
+lower ok
+diagnostics 0 dropped=0
+faces 1
+face F0 name="Noto Color Emoji/Regular" coords=-
+texts 1
+text 0 element=text#3 layout=0 characters=6 lines=0 glyphs=6 pieces=yes
+glyph 0 ch=0 cp=U+1F601 id=878 x=52 y=90 size=32 face=F0 adv=39.84375 trail=0 base=90 rotate=0 squeeze=0 cell=52,91.84375,60.3125,97.8125 mark=0 flags=-
+glyph 1 ch=1 cp=U+1F980 id=1137 x=91.84375 y=111 size=32 face=F0 adv=39.84375 trail=0 base=111 rotate=0 squeeze=0 cell=91.84375,131.6875,81.3125,118.8125 mark=0 flags=-
+glyph 2 ch=2 cp=U+1F3F3 id=477 x=131.6875 y=130 size=32 face=F0 adv=39.84375 trail=0 base=130 rotate=0 squeeze=0 cell=131.6875,171.53125,100.3125,137.8125 mark=0 flags=-
+glyph 3 ch=3 cp=U+FE0F id=3 x=171.53125 y=150 size=32 face=F0 adv=0 trail=0 base=150 rotate=0 squeeze=0 cell=171.53125,171.53125,120.3125,157.8125 mark=0 flags=-
+glyph 4 ch=3 cp=U+FE0F id=3 x=171.53125 y=150 size=32 face=F0 adv=0 trail=0 base=150 rotate=0 squeeze=0 cell=171.53125,171.53125,120.3125,157.8125 mark=0 flags=-
+glyph 5 ch=3 cp=U+FE0F id=251 x=171.53125 y=150 size=32 face=F0 adv=39.84375 trail=0 base=150 rotate=0 squeeze=0 cell=171.53125,211.375,120.3125,157.8125 mark=0 flags=-
+piece 0 kind=image owner=text#3 map=1,0,0,1,0,0 embolden=0 own_color=0 box=52,60.3125,91.84375,97.8125
+piece 1 kind=image owner=text#3 map=1,0,0,1,0,0 embolden=0 own_color=0 box=91.84375,81.3125,131.6875,118.8125
+piece 2 kind=image owner=text#3 map=1,0,0,1,0,0 embolden=0 own_color=0 box=131.6875,100.3125,171.53125,137.8125
+piece 3 kind=image owner=text#3 map=1,0,0,1,0,0 embolden=0 own_color=0 box=171.53125,120.3125,211.375,157.8125

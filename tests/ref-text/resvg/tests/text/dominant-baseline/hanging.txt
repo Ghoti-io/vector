@@ -1,0 +1,13 @@
+text-diff 1
+case tests/text/dominant-baseline/hanging
+set resvg
+load ok
+lower ok
+diagnostics 0 dropped=0
+faces 1
+face F0 name="Noto Sans Devanagari/Regular" coords=-
+texts 1
+text 0 element=text#3 layout=0 characters=1 lines=0 glyphs=1 pieces=yes
+glyph 0 ch=0 cp=U+0915 id=25 x=86.28399999999999 y=125.8048 size=36 face=F0 adv=27.432 trail=0 base=125.8048 rotate=0 squeeze=0 cell=86.28399999999999,113.71600000000001,93.5488,140.4928 mark=0 flags=-
+piece 0 kind=run owner=text#3 map=1,0,0,1,0,0 embolden=0 own_color=0 box=86.28399999999999,93.5488,113.71600000000001,140.4928 face=F0 size=36 glyphs=1
+pg 0.0 id=25 x=86.28399999999999 y=125.8048

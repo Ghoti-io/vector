@@ -1,0 +1,21 @@
+text-diff 1
+case tests/text/word-spacing/large-negative
+set resvg
+load ok
+lower ok
+diagnostics 0 dropped=0
+faces 1
+face F0 name="Noto Sans/Regular" coords=-
+texts 1
+text 0 element=text#3 layout=0 characters=5 lines=0 glyphs=5 pieces=yes
+glyph 0 ch=0 cp=U+0054 id=55 x=5073.599999999999 y=100 size=24 face=F0 adv=11.664 trail=0 base=100 rotate=0 squeeze=0 cell=5073.599999999999,5085.263999999999,74.344,107.032 mark=0 flags=-
+glyph 1 ch=1 cp=U+0065 id=72 x=5085.263999999999 y=100 size=24 face=F0 adv=13.536 trail=0 base=100 rotate=0 squeeze=0 cell=5085.263999999999,5098.799999999999,74.344,107.032 mark=0 flags=-
+glyph 2 ch=2 cp=U+0020 id=3 x=5098.799999999999 y=100 size=24 face=F0 adv=6.24 trail=-10000 base=100 rotate=0 squeeze=0 cell=5098.799999999999,-4894.96,74.344,107.032 mark=0 flags=-
+glyph 3 ch=3 cp=U+0078 id=91 x=-4894.96 y=100 size=24 face=F0 adv=12.696 trail=0 base=100 rotate=0 squeeze=0 cell=-4894.96,-4882.264,74.344,107.032 mark=0 flags=-
+glyph 4 ch=4 cp=U+0074 id=87 x=-4882.264 y=100 size=24 face=F0 adv=8.664 trail=0 base=100 rotate=0 squeeze=0 cell=-4882.264,-4873.599999999999,74.344,107.032 mark=0 flags=-
+piece 0 kind=run owner=text#3 map=1,0,0,1,0,0 embolden=0 own_color=0 box=-4894.96,74.344,5105.04,107.032 face=F0 size=24 glyphs=5
+pg 0.0 id=55 x=5073.599999999999 y=100
+pg 0.1 id=72 x=5085.263999999999 y=100
+pg 0.2 id=3 x=5098.799999999999 y=100
+pg 0.3 id=91 x=-4894.96 y=100
+pg 0.4 id=87 x=-4882.264 y=100

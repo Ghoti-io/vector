@@ -1,0 +1,25 @@
+text-diff 1
+case x02-spacing-trim-vertical
+set cases
+load ok
+lower ok
+diagnostics 0 dropped=0
+faces 1
+face F0 name="Ghoti Fixture Vertical Text/Regular" coords=-
+texts 1
+text 0 element=text#1 layout=0 characters=7 lines=0 glyphs=7 pieces=yes
+glyph 0 ch=0 cp=U+65E5 id=1 x=180 y=55.2 size=40 face=F0 adv=40 trail=0 base=-184.8 rotate=0 squeeze=0 cell=180,220,20,60 mark=0 flags=-
+glyph 1 ch=1 cp=U+672C id=2 x=180 y=95.2 size=40 face=F0 adv=40 trail=0 base=-184.8 rotate=0 squeeze=0 cell=180,220,60,100 mark=0 flags=-
+glyph 2 ch=2 cp=U+3001 id=47 x=180 y=135.2 size=40 face=F0 adv=40 trail=0 base=-184.8 rotate=0 squeeze=0 cell=180,220,100,140 mark=0 flags=-
+glyph 3 ch=3 cp=U+3002 id=48 x=180 y=175.2 size=40 face=F0 adv=40 trail=0 base=-184.8 rotate=0 squeeze=0 cell=180,220,140,180 mark=0 flags=-
+glyph 4 ch=4 cp=U+300C id=49 x=180 y=215.2 size=40 face=F0 adv=40 trail=0 base=-184.8 rotate=0 squeeze=0 cell=180,220,180,220 mark=0 flags=-
+glyph 5 ch=5 cp=U+65E5 id=1 x=180 y=255.2 size=40 face=F0 adv=40 trail=0 base=-184.8 rotate=0 squeeze=0 cell=180,220,220,260 mark=0 flags=-
+glyph 6 ch=6 cp=U+300D id=50 x=180 y=295.2 size=40 face=F0 adv=40 trail=0 base=-184.8 rotate=0 squeeze=0 cell=180,220,260,300 mark=0 flags=-
+piece 0 kind=run owner=text#1 map=1,0,0,1,0,0 embolden=0 own_color=0 box=180,20,220,300 face=F0 size=40 glyphs=7
+pg 0.0 id=1 x=180 y=55.2
+pg 0.1 id=2 x=180 y=95.2
+pg 0.2 id=47 x=180 y=135.2
+pg 0.3 id=48 x=180 y=175.2
+pg 0.4 id=49 x=180 y=215.2
+pg 0.5 id=1 x=180 y=255.2
+pg 0.6 id=50 x=180 y=295.2

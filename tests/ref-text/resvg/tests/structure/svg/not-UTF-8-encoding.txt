@@ -1,0 +1,31 @@
+text-diff 1
+case tests/structure/svg/not-UTF-8-encoding
+set resvg
+load ok
+lower ok
+diagnostics 0 dropped=0
+faces 1
+face F0 name="Noto Sans/Regular" coords=-
+texts 1
+text 0 element=text#2 layout=0 characters=10 lines=0 glyphs=10 pieces=yes
+glyph 0 ch=0 cp=U+041F id=440 x=40 y=100 size=24 face=F0 adv=17.544 trail=0 base=100 rotate=0 squeeze=0 cell=40,57.544,74.344,107.032 mark=0 flags=-
+glyph 1 ch=1 cp=U+0440 id=473 x=57.544 y=100 size=24 face=F0 adv=14.76 trail=0 base=100 rotate=0 squeeze=0 cell=57.544,72.304,74.344,107.032 mark=0 flags=-
+glyph 2 ch=2 cp=U+0438 id=465 x=72.304 y=100 size=24 face=F0 adv=15.432 trail=0 base=100 rotate=0 squeeze=0 cell=72.304,87.736,74.344,107.032 mark=0 flags=-
+glyph 3 ch=3 cp=U+0432 id=459 x=87.736 y=100 size=24 face=F0 adv=13.824 trail=0 base=100 rotate=0 squeeze=0 cell=87.736,101.56,74.344,107.032 mark=0 flags=-
+glyph 4 ch=4 cp=U+0435 id=462 x=101.56 y=100 size=24 face=F0 adv=13.536 trail=0 base=100 rotate=0 squeeze=0 cell=101.56,115.096,74.344,107.032 mark=0 flags=-
+glyph 5 ch=5 cp=U+0442 id=475 x=115.096 y=100 size=24 face=F0 adv=11.424 trail=0 base=100 rotate=0 squeeze=0 cell=115.096,126.52000000000001,74.344,107.032 mark=0 flags=-
+glyph 6 ch=6 cp=U+0020 id=3 x=126.52000000000001 y=100 size=24 face=F0 adv=6.24 trail=0 base=100 rotate=0 squeeze=0 cell=126.52000000000001,132.76000000000002,74.344,107.032 mark=0 flags=-
+glyph 7 ch=7 cp=U+043C id=469 x=132.76000000000002 y=100 size=24 face=F0 adv=17.904 trail=0 base=100 rotate=0 squeeze=0 cell=132.76000000000002,150.66400000000002,74.344,107.032 mark=0 flags=-
+glyph 8 ch=8 cp=U+0438 id=465 x=150.66400000000002 y=100 size=24 face=F0 adv=15.432 trail=0 base=100 rotate=0 squeeze=0 cell=150.66400000000002,166.096,74.344,107.032 mark=0 flags=-
+glyph 9 ch=9 cp=U+0440 id=473 x=166.096 y=100 size=24 face=F0 adv=14.76 trail=0 base=100 rotate=0 squeeze=0 cell=166.096,180.856,74.344,107.032 mark=0 flags=-
+piece 0 kind=run owner=text#2 map=1,0,0,1,0,0 embolden=0 own_color=0 box=40,74.344,180.856,107.032 face=F0 size=24 glyphs=10
+pg 0.0 id=440 x=40 y=100
+pg 0.1 id=473 x=57.544 y=100
+pg 0.2 id=465 x=72.304 y=100
+pg 0.3 id=459 x=87.736 y=100
+pg 0.4 id=462 x=101.56 y=100
+pg 0.5 id=475 x=115.096 y=100
+pg 0.6 id=3 x=126.52000000000001 y=100
+pg 0.7 id=469 x=132.76000000000002 y=100
+pg 0.8 id=465 x=150.66400000000002 y=100
+pg 0.9 id=473 x=166.096 y=100

@@ -1,0 +1,39 @@
+text-diff 1
+case g18-xml-space-preserve
+set cases
+load ok
+lower ok
+diagnostics 0 dropped=0
+faces 1
+face F0 name="Vector Test/Regular" coords=-
+texts 1
+text 0 element=text#1 layout=0 characters=14 lines=0 glyphs=14 pieces=yes
+glyph 0 ch=0 cp=U+0020 id=1 x=10 y=60 size=40 face=F0 adv=12 trail=0 base=60 rotate=0 squeeze=0 cell=10,22,28,68 mark=0 flags=-
+glyph 1 ch=1 cp=U+0020 id=1 x=22 y=60 size=40 face=F0 adv=12 trail=0 base=60 rotate=0 squeeze=0 cell=22,34,28,68 mark=0 flags=-
+glyph 2 ch=2 cp=U+0041 id=34 x=34 y=60 size=40 face=F0 adv=24 trail=0 base=60 rotate=0 squeeze=0 cell=34,58,28,68 mark=0 flags=-
+glyph 3 ch=3 cp=U+0020 id=1 x=58 y=60 size=40 face=F0 adv=12 trail=0 base=60 rotate=0 squeeze=0 cell=58,70,28,68 mark=0 flags=-
+glyph 4 ch=4 cp=U+0020 id=1 x=70 y=60 size=40 face=F0 adv=12 trail=0 base=60 rotate=0 squeeze=0 cell=70,82,28,68 mark=0 flags=-
+glyph 5 ch=5 cp=U+0020 id=1 x=82 y=60 size=40 face=F0 adv=12 trail=0 base=60 rotate=0 squeeze=0 cell=82,94,28,68 mark=0 flags=-
+glyph 6 ch=6 cp=U+0042 id=35 x=94 y=60 size=40 face=F0 adv=24 trail=0 base=60 rotate=0 squeeze=0 cell=94,118,28,68 mark=0 flags=-
+glyph 7 ch=7 cp=U+0020 id=1 x=118 y=60 size=40 face=F0 adv=12 trail=0 base=60 rotate=0 squeeze=0 cell=118,130,28,68 mark=0 flags=-
+glyph 8 ch=8 cp=U+0020 id=1 x=130 y=60 size=40 face=F0 adv=12 trail=0 base=60 rotate=0 squeeze=0 cell=130,142,28,68 mark=0 flags=-
+glyph 9 ch=9 cp=U+0020 id=1 x=142 y=60 size=40 face=F0 adv=12 trail=0 base=60 rotate=0 squeeze=0 cell=142,154,28,68 mark=0 flags=-
+glyph 10 ch=10 cp=U+0020 id=1 x=154 y=60 size=40 face=F0 adv=12 trail=0 base=60 rotate=0 squeeze=0 cell=154,166,28,68 mark=0 flags=-
+glyph 11 ch=11 cp=U+0043 id=36 x=166 y=60 size=40 face=F0 adv=24 trail=0 base=60 rotate=0 squeeze=0 cell=166,190,28,68 mark=0 flags=-
+glyph 12 ch=12 cp=U+0020 id=1 x=190 y=60 size=40 face=F0 adv=12 trail=0 base=60 rotate=0 squeeze=0 cell=190,202,28,68 mark=0 flags=-
+glyph 13 ch=13 cp=U+0020 id=1 x=202 y=60 size=40 face=F0 adv=12 trail=0 base=60 rotate=0 squeeze=0 cell=202,214,28,68 mark=0 flags=-
+piece 0 kind=run owner=text#1 map=1,0,0,1,0,0 embolden=0 own_color=0 box=10,28,214,68 face=F0 size=40 glyphs=14
+pg 0.0 id=1 x=10 y=60
+pg 0.1 id=1 x=22 y=60
+pg 0.2 id=34 x=34 y=60
+pg 0.3 id=1 x=58 y=60
+pg 0.4 id=1 x=70 y=60
+pg 0.5 id=1 x=82 y=60
+pg 0.6 id=35 x=94 y=60
+pg 0.7 id=1 x=118 y=60
+pg 0.8 id=1 x=130 y=60
+pg 0.9 id=1 x=142 y=60
+pg 0.10 id=1 x=154 y=60
+pg 0.11 id=36 x=166 y=60
+pg 0.12 id=1 x=190 y=60
+pg 0.13 id=1 x=202 y=60

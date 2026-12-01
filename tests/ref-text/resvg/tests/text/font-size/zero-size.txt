@@ -1,0 +1,9 @@
+text-diff 1
+case tests/text/font-size/zero-size
+set resvg
+load ok
+lower ok
+diagnostics 0 dropped=0
+faces 0
+texts 1
+text 0 element=text#2 layout=0 characters=4 lines=0 glyphs=0 pieces=yes

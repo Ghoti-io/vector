@@ -1,0 +1,17 @@
+text-diff 1
+case tests/text/text/escaped-text-4
+set resvg
+load ok
+lower ok
+diagnostics 0 dropped=0
+faces 1
+face F0 name="Noto Sans/Regular" coords=-
+texts 2
+text 0 element=text#3 layout=0 characters=1 lines=0 glyphs=1 pieces=yes
+glyph 0 ch=0 cp=U+0410 id=425 x=79 y=100 size=64 face=F0 adv=40.896 trail=0 base=100 rotate=0 squeeze=0 cell=79,119.896,31.584000000000003,118.752 mark=0 flags=-
+piece 0 kind=run owner=text#3 map=1,0,0,1,0,0 embolden=0 own_color=0 box=79,31.584000000000003,119.896,118.752 face=F0 size=64 glyphs=1
+pg 0.0 id=425 x=79 y=100
+text 1 element=text#4 layout=0 characters=1 lines=0 glyphs=1 pieces=yes
+glyph 0 ch=0 cp=U+0410 id=425 x=79 y=100 size=64 face=F0 adv=40.896 trail=0 base=100 rotate=0 squeeze=0 cell=79,119.896,31.584000000000003,118.752 mark=0 flags=-
+piece 0 kind=run owner=text#4 map=1,0,0,1,0,0 embolden=0 own_color=0 box=79,31.584000000000003,119.896,118.752 face=F0 size=64 glyphs=1
+pg 0.0 id=425 x=79 y=100

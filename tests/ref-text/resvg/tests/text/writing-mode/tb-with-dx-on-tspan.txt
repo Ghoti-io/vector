@@ -1,0 +1,23 @@
+text-diff 1
+case tests/text/writing-mode/tb-with-dx-on-tspan
+set resvg
+load ok
+lower ok
+diagnostics 1 dropped=0
+diag 0 severity=1 code=17 detail=0 line=8 column=36 element=text message="a declaration or presentation attribute is not a value of its property and was dropped"
+faces 1
+face F0 name="Noto Sans/Regular" coords=-
+texts 1
+text 0 element=text#3 layout=0 characters=4 lines=0 glyphs=4 pieces=yes
+glyph 0 ch=0 cp=U+0054 id=55 x=101.376 y=40 size=48 face=F0 adv=23.328 trail=0 base=-101.376 rotate=90 squeeze=0 cell=87.31200000000001,152.688,40,63.328 mark=0 flags=sideways
+glyph 1 ch=1 cp=U+0065 id=72 x=101.376 y=63.328 size=48 face=F0 adv=26.112000000000002 trail=0 base=-101.376 rotate=90 squeeze=0 cell=87.31200000000001,152.688,63.328,89.44 mark=0 flags=sideways
+glyph 2 ch=2 cp=U+0078 id=91 x=101.376 y=89.44 size=48 face=F0 adv=25.392 trail=0 base=-101.376 rotate=90 squeeze=0 cell=87.31200000000001,152.688,89.44,114.832 mark=0 flags=sideways
+glyph 3 ch=3 cp=U+0074 id=87 x=101.376 y=114.832 size=48 face=F0 adv=17.328 trail=0 base=-101.376 rotate=90 squeeze=0 cell=87.31200000000001,152.688,114.832,132.16 mark=0 flags=sideways
+piece 0 kind=run owner=tspan#4 map=0,1,-1,0,141.376,-61.376000000000005 embolden=0 own_color=0 box=87.31200000000001,40,152.688,63.328 face=F0 size=48 glyphs=1
+pg 0.0 id=55 x=101.376 y=40
+piece 1 kind=run owner=tspan#4 map=0,1,-1,0,164.704,-38.048 embolden=0 own_color=0 box=87.31200000000001,63.328,152.688,89.44 face=F0 size=48 glyphs=1
+pg 1.0 id=72 x=101.376 y=63.328
+piece 2 kind=run owner=tspan#4 map=0,1,-1,0,190.816,-11.936000000000007 embolden=0 own_color=0 box=87.31200000000001,89.44,152.688,114.832 face=F0 size=48 glyphs=1
+pg 2.0 id=91 x=101.376 y=89.44
+piece 3 kind=run owner=tspan#4 map=0,1,-1,0,216.208,13.455999999999989 embolden=0 own_color=0 box=87.31200000000001,114.832,152.688,132.16 face=F0 size=48 glyphs=1
+pg 3.0 id=87 x=101.376 y=114.832

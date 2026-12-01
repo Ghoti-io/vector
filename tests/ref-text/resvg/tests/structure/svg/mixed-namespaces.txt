@@ -1,0 +1,21 @@
+text-diff 1
+case tests/structure/svg/mixed-namespaces
+set resvg
+load ok
+lower ok
+diagnostics 0 dropped=0
+faces 1
+face F0 name="Noto Sans/Regular" coords=-
+texts 1
+text 0 element=text#3 layout=0 characters=5 lines=0 glyphs=5 pieces=yes
+glyph 0 ch=0 cp=U+0056 id=57 x=54.56 y=100 size=40 face=F0 adv=23.2 trail=0 base=100 rotate=0 squeeze=0 cell=54.56,77.76,57.24,111.72 mark=0 flags=-
+glyph 1 ch=1 cp=U+0061 id=68 x=77.76 y=100 size=40 face=F0 adv=22.44 trail=0 base=100 rotate=0 squeeze=0 cell=77.76,100.20000000000002,57.24,111.72 mark=0 flags=-
+glyph 2 ch=2 cp=U+006C id=79 x=100.20000000000002 y=100 size=40 face=F0 adv=10.32 trail=0 base=100 rotate=0 squeeze=0 cell=100.20000000000002,110.52000000000001,57.24,111.72 mark=0 flags=-
+glyph 3 ch=3 cp=U+0069 id=76 x=110.52000000000001 y=100 size=40 face=F0 adv=10.32 trail=0 base=100 rotate=0 squeeze=0 cell=110.52000000000001,120.84,57.24,111.72 mark=0 flags=-
+glyph 4 ch=4 cp=U+0064 id=71 x=120.84 y=100 size=40 face=F0 adv=24.6 trail=0 base=100 rotate=0 squeeze=0 cell=120.84,145.44,57.24,111.72 mark=0 flags=-
+piece 0 kind=run owner=a#4 map=1,0,0,1,0,0 embolden=0 own_color=0 box=54.56,57.24,145.44,111.72 face=F0 size=40 glyphs=5
+pg 0.0 id=57 x=54.56 y=100
+pg 0.1 id=68 x=77.76 y=100
+pg 0.2 id=79 x=100.20000000000002 y=100
+pg 0.3 id=76 x=110.52000000000001 y=100
+pg 0.4 id=71 x=120.84 y=100

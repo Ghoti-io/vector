@@ -1,0 +1,9 @@
+text-diff 1
+case g21-narrower-than-a-letter-shape
+set cases
+load ok
+lower ok
+diagnostics 0 dropped=0
+faces 0
+texts 1
+text 0 element=text#3 layout=0 characters=0 lines=0 glyphs=0 pieces=none

@@ -1,0 +1,32 @@
+text-diff 1
+case g06-arabic-in-latin
+set cases
+load ok
+lower ok
+diagnostics 0 dropped=0
+faces 2
+face F0 name="Vector Test/Regular" coords=-
+face F1 name="Ghoti Fixture Arabic Join/Regular" coords=-
+texts 1
+text 0 element=text#1 layout=0 characters=9 lines=0 glyphs=9 pieces=yes
+glyph 0 ch=0 cp=U+0041 id=34 x=20 y=60 size=40 face=F0 adv=24 trail=0 base=60 rotate=0 squeeze=0 cell=20,44,28,68 mark=0 flags=-
+glyph 1 ch=1 cp=U+0042 id=35 x=44 y=60 size=40 face=F0 adv=24 trail=0 base=60 rotate=0 squeeze=0 cell=44,68,28,68 mark=0 flags=-
+glyph 2 ch=2 cp=U+0020 id=1 x=68 y=60 size=40 face=F0 adv=12 trail=0 base=60 rotate=0 squeeze=0 cell=68,80,28,68 mark=0 flags=-
+glyph 3 ch=5 cp=U+0627 id=54 x=80 y=60 size=40 face=F1 adv=13.6 trail=0 base=60 rotate=0 squeeze=0 cell=80,93.6,28,68 mark=0 flags=-
+glyph 4 ch=4 cp=U+062A id=12 x=93.6 y=60 size=40 face=F1 adv=13.6 trail=0 base=60 rotate=0 squeeze=0 cell=93.6,107.19999999999999,28,68 mark=0 flags=-
+glyph 5 ch=3 cp=U+0628 id=7 x=107.19999999999999 y=60 size=40 face=F1 adv=13.6 trail=0 base=60 rotate=0 squeeze=0 cell=107.19999999999999,120.79999999999998,28,68 mark=0 flags=-
+glyph 6 ch=6 cp=U+0020 id=1 x=120.79999999999998 y=60 size=40 face=F0 adv=12 trail=0 base=60 rotate=0 squeeze=0 cell=120.79999999999998,132.79999999999998,28,68 mark=0 flags=-
+glyph 7 ch=7 cp=U+0043 id=36 x=132.79999999999998 y=60 size=40 face=F0 adv=24 trail=0 base=60 rotate=0 squeeze=0 cell=132.79999999999998,156.79999999999998,28,68 mark=0 flags=-
+glyph 8 ch=8 cp=U+0044 id=37 x=156.79999999999998 y=60 size=40 face=F0 adv=24 trail=0 base=60 rotate=0 squeeze=0 cell=156.79999999999998,180.79999999999998,28,68 mark=0 flags=-
+piece 0 kind=run owner=text#1 map=1,0,0,1,0,0 embolden=0 own_color=0 box=20,28,80,68 face=F0 size=40 glyphs=3
+pg 0.0 id=34 x=20 y=60
+pg 0.1 id=35 x=44 y=60
+pg 0.2 id=1 x=68 y=60
+piece 1 kind=run owner=text#1 map=1,0,0,1,0,0 embolden=0 own_color=0 box=80,28,120.79999999999998,68 face=F1 size=40 glyphs=3
+pg 1.0 id=54 x=80 y=60
+pg 1.1 id=12 x=93.6 y=60
+pg 1.2 id=7 x=107.19999999999999 y=60
+piece 2 kind=run owner=text#1 map=1,0,0,1,0,0 embolden=0 own_color=0 box=120.79999999999998,28,180.79999999999998,68 face=F0 size=40 glyphs=3
+pg 2.0 id=1 x=120.79999999999998 y=60
+pg 2.1 id=36 x=132.79999999999998 y=60
+pg 2.2 id=37 x=156.79999999999998 y=60

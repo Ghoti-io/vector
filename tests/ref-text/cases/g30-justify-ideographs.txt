@@ -1,0 +1,43 @@
+text-diff 1
+case g30-justify-ideographs
+set cases
+load ok
+lower ok
+diagnostics 0 dropped=0
+faces 1
+face F0 name="Vector Test/Regular" coords=-
+texts 1
+text 0 element=text#1 layout=0 characters=15 lines=2 glyphs=15 pieces=yes
+line 0 from=0 to=8 dropped=0 left=10 width=200 baseline=40 last=0
+line 1 from=8 to=15 dropped=0 left=10 width=200 baseline=80 last=1
+glyph 0 ch=0 cp=U+4EBA id=96 x=10 y=40 size=40 face=F0 adv=24 trail=0 base=40 rotate=0 squeeze=0 cell=10,34,8,48 mark=0 flags=-
+glyph 1 ch=1 cp=U+4EBA id=96 x=39 y=40 size=40 face=F0 adv=24 trail=0 base=40 rotate=0 squeeze=0 cell=39,63,8,48 mark=0 flags=-
+glyph 2 ch=2 cp=U+4EBA id=96 x=68 y=40 size=40 face=F0 adv=24 trail=0 base=40 rotate=0 squeeze=0 cell=68,92,8,48 mark=0 flags=-
+glyph 3 ch=3 cp=U+0041 id=34 x=92 y=40 size=40 face=F0 adv=24 trail=0 base=40 rotate=0 squeeze=0 cell=92,116,8,48 mark=0 flags=-
+glyph 4 ch=4 cp=U+4EBA id=96 x=116 y=40 size=40 face=F0 adv=24 trail=0 base=40 rotate=0 squeeze=0 cell=116,140,8,48 mark=0 flags=-
+glyph 5 ch=5 cp=U+4EBA id=96 x=145 y=40 size=40 face=F0 adv=24 trail=0 base=40 rotate=0 squeeze=0 cell=145,169,8,48 mark=0 flags=-
+glyph 6 ch=6 cp=U+0020 id=1 x=169 y=40 size=40 face=F0 adv=12 trail=0 base=40 rotate=0 squeeze=0 cell=169,181,8,48 mark=0 flags=-
+glyph 7 ch=7 cp=U+4EBA id=96 x=186 y=40 size=40 face=F0 adv=24 trail=0 base=40 rotate=0 squeeze=0 cell=186,210,8,48 mark=0 flags=-
+glyph 8 ch=8 cp=U+4EBA id=96 x=10 y=80 size=40 face=F0 adv=24 trail=0 base=80 rotate=0 squeeze=0 cell=10,34,48,88 mark=0 flags=-
+glyph 9 ch=9 cp=U+0042 id=35 x=34 y=80 size=40 face=F0 adv=24 trail=0 base=80 rotate=0 squeeze=0 cell=34,58,48,88 mark=0 flags=-
+glyph 10 ch=10 cp=U+4EBA id=96 x=58 y=80 size=40 face=F0 adv=24 trail=0 base=80 rotate=0 squeeze=0 cell=58,82,48,88 mark=0 flags=-
+glyph 11 ch=11 cp=U+4EBA id=96 x=82 y=80 size=40 face=F0 adv=24 trail=0 base=80 rotate=0 squeeze=0 cell=82,106,48,88 mark=0 flags=-
+glyph 12 ch=12 cp=U+4EBA id=96 x=106 y=80 size=40 face=F0 adv=24 trail=0 base=80 rotate=0 squeeze=0 cell=106,130,48,88 mark=0 flags=-
+glyph 13 ch=13 cp=U+4EBA id=96 x=130 y=80 size=40 face=F0 adv=24 trail=0 base=80 rotate=0 squeeze=0 cell=130,154,48,88 mark=0 flags=-
+glyph 14 ch=14 cp=U+4EBA id=96 x=154 y=80 size=40 face=F0 adv=24 trail=0 base=80 rotate=0 squeeze=0 cell=154,178,48,88 mark=0 flags=-
+piece 0 kind=run owner=text#1 map=1,0,0,1,0,0 embolden=0 own_color=0 box=10,8,210,88 face=F0 size=40 glyphs=15
+pg 0.0 id=96 x=10 y=40
+pg 0.1 id=96 x=39 y=40
+pg 0.2 id=96 x=68 y=40
+pg 0.3 id=34 x=92 y=40
+pg 0.4 id=96 x=116 y=40
+pg 0.5 id=96 x=145 y=40
+pg 0.6 id=1 x=169 y=40
+pg 0.7 id=96 x=186 y=40
+pg 0.8 id=96 x=10 y=80
+pg 0.9 id=35 x=34 y=80
+pg 0.10 id=96 x=58 y=80
+pg 0.11 id=96 x=82 y=80
+pg 0.12 id=96 x=106 y=80
+pg 0.13 id=96 x=130 y=80
+pg 0.14 id=96 x=154 y=80

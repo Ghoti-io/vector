@@ -1,0 +1,21 @@
+text-diff 1
+case g10-letter-spacing-arabic
+set cases
+load ok
+lower ok
+diagnostics 0 dropped=0
+faces 1
+face F0 name="Ghoti Fixture Arabic Join/Regular" coords=-
+texts 1
+text 0 element=text#1 layout=0 characters=5 lines=0 glyphs=5 pieces=yes
+glyph 0 ch=4 cp=U+0643 id=30 x=311.9999999999999 y=60 size=40 face=F0 adv=13.6 trail=0 base=60 rotate=0 squeeze=0 cell=311.9999999999999,325.5999999999999,28,68 mark=0 flags=-
+glyph 1 ch=3 cp=U+0633 id=19 x=325.5999999999999 y=60 size=40 face=F0 adv=13.6 trail=0 base=60 rotate=0 squeeze=0 cell=325.5999999999999,339.19999999999993,28,68 mark=0 flags=-
+glyph 2 ch=2 cp=U+0627 id=54 x=339.19999999999993 y=60 size=40 face=F0 adv=13.6 trail=0 base=60 rotate=0 squeeze=0 cell=339.19999999999993,352.79999999999995,28,68 mark=0 flags=-
+glyph 3 ch=1 cp=U+062A id=12 x=352.79999999999995 y=60 size=40 face=F0 adv=13.6 trail=0 base=60 rotate=0 squeeze=0 cell=352.79999999999995,366.4,28,68 mark=0 flags=-
+glyph 4 ch=0 cp=U+0628 id=7 x=366.4 y=60 size=40 face=F0 adv=13.6 trail=0 base=60 rotate=0 squeeze=0 cell=366.4,380,28,68 mark=0 flags=-
+piece 0 kind=run owner=text#1 map=1,0,0,1,0,0 embolden=0 own_color=0 box=311.9999999999999,28,380,68 face=F0 size=40 glyphs=5
+pg 0.0 id=30 x=311.9999999999999 y=60
+pg 0.1 id=19 x=325.5999999999999 y=60
+pg 0.2 id=54 x=339.19999999999993 y=60
+pg 0.3 id=12 x=352.79999999999995 y=60
+pg 0.4 id=7 x=366.4 y=60

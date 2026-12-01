@@ -1,0 +1,86 @@
+# The frozen reference of the text layout
+
+`cases/`, `lower/` and `resvg/` hold what the text layout of this library made of 683 documents, written by `tools/text-diff/dump.c`:
+
+- `cases/`: the 278 SVGs of `tests/data/text-diff/cases`, one for each behaviour of the text layout that a change of layout engine could
+  move (the manifest, `tests/data/text-diff/MANIFEST.tsv`, names the behaviour and says whether a change is expected; eleven rows are
+  `BLOCKED` and have no case, with the reason);
+- `lower/`: the 7 other SVG documents under `tests/data` that have text in them (the lowering gate's fixtures, the style oracle's, the
+  document oracle's), with the test fonts;
+- `resvg/`: the 398 documents of the pinned conformance corpus (`tools/resvg-tests/VERSIONS`) that have text in them (all of `tests/text`,
+  and 43 from the other categories), with the corpus's fonts and the generic families its reference renderer uses, and the viewport of the
+  reference image beside each, as the conformance runner takes them.
+
+`INDEX.tsv` lists every file here with its SHA-256 and records the commit the reference was made at. `classify.tsv` is the list of
+differences that have been looked at and accepted (empty while the code is the code the reference was made from).
+
+## What was made at which commit
+
+The reference was made at vector commit `23521718bfd55538a11bed7d525e1dd5280d855d`, whose text lowering is that of `9d38496` (the last
+commit before the text layout moves onto the paragraph layout): between the two, the lowering changed only by the test probe that the dump
+reads (`gvec_lw_text_probe`), which only observes and has a test that the list a lowering makes is the same with it and without it.
+The cases were made on the compiler of the pinned build image (GCC 16.2.0); `INDEX.tsv` carries the commit, and the dump was run twice
+and the two outputs compared byte for byte before anything was written.
+
+## What the dump holds, and what it does not
+
+Each file is the dump of one document: the load and lowering results, every diagnostic (a refusal is one), the faces (a face at a
+variation location is one), and for each text laid out (a text laid out twice, as a filter on a span does, is shown once if the two layouts
+are the same):
+
+- `line`: for wrapped text, the characters on each line (indexes into the characters the lowering kept, the ones a glyph's `ch` names),
+  the characters dropped after it, the stretch of the layout's frame it is in, its baseline, and whether it ends a paragraph;
+- `glyph`: for each glyph the layout placed, in the element's space, before runs are made of them: the character it is of (index and code
+  point), glyph id, position, size, face, advance, the spacing after it (`trail`), baseline, rotation, squeeze, its cell, flags (hidden,
+  sideways, on a path, placed, combined, textLength) and, for an emphasis mark, its shape;
+- `piece` and `pg`: each run or decoration the lowering emits, with its owner element, its map (the matrix and shift it is drawn under),
+  the paint flag, its box, its face and size, and the glyphs the scene holds (id and position).
+
+A source byte offset is not recorded: the lowering does not keep one, only the index of the character in its own character sequence
+(after white space is processed, and after the characters no line keeps are dropped). The groups, pivots and path frames that the layout
+keeps for textLength and text on a path are not written; their effects are in the maps and positions. Numbers are written as the shortest
+decimal that reads back as the same double, so a comparison is exact, or by a tolerance of the reader's choosing; a negative zero is
+written `0`. Nothing in a dump is an address or a path.
+
+What the reference does not cover: documents with no text; text in a font other than the fixtures and the corpus's; allocation failure
+(the limits and the out-of-memory behaviour are held by the unit tests); the paint a glyph is drawn with beyond whether a run has one of
+its own (the lowering gate's goldens hold the rendered output); a 1 MiB document. `glyph` and `line` records come from the test probe: when
+the layout is replaced, whoever replaces it keeps the probe fed, or reimplements it from the new layout's own state with the same meaning
+(the dump's field names are the contract). `piece` and `pg` records come from the scene the lowering emits, and need no such care.
+
+## Running the gate
+
+`make check-text-diff` dumps every case and compares with this directory. It fails on:
+
+- a difference that no line of `classify.tsv` accepts (it prints the case, the text, the record, the field, both values and by how much a
+  number differs);
+- a line of `classify.tsv` that accepts no difference (`STALE`): the code no longer differs there, so the line goes;
+- a case with no reference, a reference with no case, a reference file that is not what `INDEX.tsv` recorded (a hand edit), a manifest that
+  does not account for every case, or the dump failing;
+- the conformance corpus not being fetched under `GHOTI_ORACLE_REQUIRED=1`. Without it the corpus's 398 documents are `SKIPPED`, with their
+  number in the summary, and the other 285 are compared.
+
+The summary prints the cases compared, how many are identical, classified (every difference accepted) and unclassified, the number
+blocked in the manifest, the number skipped, and the number of differences, accepted and not, with the number of entries and how many are stale.
+The comparison itself is first shown failing on planted differences (`python3 tools/text-diff/gate.py selftest`), and
+`make check-planted` shows the gate failing on defects planted in the lowering.
+
+## Classifying a difference
+
+When the text layout changes on purpose, run the gate, read each unclassified difference, decide whether the new output is right, and add
+a line to `classify.tsv` for each group of differences that has one cause: the case (a glob may name many), the selector (`*` for the
+whole case, or the record kind and index and field), the rule id (a row of `tests/data/text-diff/GAPS.tsv` or a new one), a tolerance
+(`any`, or a number when the difference is numeric and bounded: a quantization of the layout's grid, say), the justification, and the date.
+Prefer the narrowest selector that covers the cause; a whole-case entry hides a second difference in the same case.
+A difference that is a bug is fixed, not classified.
+
+## Regenerating the reference
+
+Never by hand and never as a side effect: `make update-text-diff-ref REASON="why"` rewrites the files and `INDEX.tsv` (the reason and the
+commit are recorded there). It refuses a tree whose code, tool or cases are not committed, it needs the conformance corpus, and it dumps
+twice and requires the two outputs to be identical. Regenerate it only when the reference itself is wrong or the dump's own format changes,
+and review the diff; a change of the layout's output is classified, not regenerated over. Add a line here saying why.
+
+| Commit | Why |
+| --- | --- |
+| `23521718bfd5` | The first reference: the text layout as it was before it moves onto the paragraph layout. |

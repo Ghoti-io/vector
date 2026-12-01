@@ -1,0 +1,31 @@
+text-diff 1
+case tests/text/text-decoration/style-resolving-4
+set resvg
+load ok
+lower ok
+diagnostics 0 dropped=0
+faces 1
+face F0 name="Noto Sans/Regular" coords=-
+texts 2
+text 0 element=text#4 layout=0 characters=4 lines=0 glyphs=4 pieces=yes
+glyph 0 ch=0 cp=U+0054 id=55 x=50 y=80 size=48 face=F0 adv=23.328 trail=0 base=80 rotate=0 squeeze=0 cell=50,73.328,28.688000000000002,94.064 mark=0 flags=-
+glyph 1 ch=1 cp=U+0065 id=72 x=73.328 y=80 size=48 face=F0 adv=26.112000000000002 trail=0 base=80 rotate=0 squeeze=0 cell=73.328,99.44,28.688000000000002,94.064 mark=0 flags=-
+glyph 2 ch=2 cp=U+0078 id=91 x=99.44 y=80 size=48 face=F0 adv=25.392 trail=0 base=80 rotate=0 squeeze=0 cell=99.44,124.832,28.688000000000002,94.064 mark=0 flags=-
+glyph 3 ch=3 cp=U+0074 id=87 x=124.832 y=80 size=48 face=F0 adv=17.328 trail=0 base=80 rotate=0 squeeze=0 cell=124.832,142.16,28.688000000000002,94.064 mark=0 flags=-
+piece 0 kind=decoration owner=tspan#5 map=1,0,0,1,0,0 embolden=0 own_color=0 box=-
+piece 1 kind=run owner=tspan#6 map=1,0,0,1,0,0 embolden=0 own_color=0 box=50,28.688000000000002,142.16,94.064 face=F0 size=48 glyphs=4
+pg 1.0 id=55 x=50 y=80
+pg 1.1 id=72 x=73.328 y=80
+pg 1.2 id=91 x=99.44 y=80
+pg 1.3 id=87 x=124.832 y=80
+text 1 element=text#7 layout=0 characters=4 lines=0 glyphs=4 pieces=yes
+glyph 0 ch=0 cp=U+0054 id=55 x=50 y=160 size=48 face=F0 adv=23.328 trail=0 base=160 rotate=0 squeeze=0 cell=50,73.328,108.688,174.064 mark=0 flags=-
+glyph 1 ch=1 cp=U+0065 id=72 x=73.328 y=160 size=48 face=F0 adv=26.112000000000002 trail=0 base=160 rotate=0 squeeze=0 cell=73.328,99.44,108.688,174.064 mark=0 flags=-
+glyph 2 ch=2 cp=U+0078 id=91 x=99.44 y=160 size=48 face=F0 adv=25.392 trail=0 base=160 rotate=0 squeeze=0 cell=99.44,124.832,108.688,174.064 mark=0 flags=-
+glyph 3 ch=3 cp=U+0074 id=87 x=124.832 y=160 size=48 face=F0 adv=17.328 trail=0 base=160 rotate=0 squeeze=0 cell=124.832,142.16,108.688,174.064 mark=0 flags=-
+piece 0 kind=decoration owner=tspan#8 map=1,0,0,1,0,0 embolden=0 own_color=0 box=-
+piece 1 kind=run owner=tspan#9 map=1,0,0,1,0,0 embolden=0 own_color=0 box=50,108.688,142.16,174.064 face=F0 size=48 glyphs=4
+pg 1.0 id=55 x=50 y=160
+pg 1.1 id=72 x=73.328 y=160
+pg 1.2 id=91 x=99.44 y=160
+pg 1.3 id=87 x=124.832 y=160

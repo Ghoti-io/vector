@@ -1,0 +1,15 @@
+# The differences between the reference in this directory and the text layout's current output that have been looked at and accepted.
+# `make check-text-diff` fails on a difference no line here accepts, and on a line that accepts none. Tab separated, six cells:
+#
+#   case           set/id of a case, as in INDEX.tsv (cases/g12-letter-spacing-box); * at the end or inside matches any run of characters
+#   selector       * for any difference of the case, or [Tn/]kind[:index][.field]: kind is meta, diag, face, text, line, glyph, piece or pg;
+#                  Tn names a text of the document (T0 is the first); index is the record's (a glyph number, a piece's 0.3 for glyph 3 of
+#                  piece 0); field is one key of the record (x, adv, id, glyphs ...). A record missing from the output or not in the reference
+#                  has no field and is accepted by a selector with none.
+#   rule           the row of tests/data/text-diff/GAPS.tsv the difference follows from, or a new rule id with its own line in this file's
+#                  comments below
+#   tolerance      any, or a number: the entry then accepts only numeric differences of at most that much (absolute)
+#   justification  why the new output is right, or at least accepted: what changed and what decided it
+#   date           YYYY-MM-DD
+#
+# The file is empty while the code is the code the reference was made from.

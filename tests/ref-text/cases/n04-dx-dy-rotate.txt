@@ -1,0 +1,28 @@
+text-diff 1
+case n04-dx-dy-rotate
+set cases
+load ok
+lower ok
+diagnostics 0 dropped=0
+faces 1
+face F0 name="Vector Test/Regular" coords=-
+texts 1
+text 0 element=text#1 layout=0 characters=6 lines=0 glyphs=6 pieces=yes
+glyph 0 ch=0 cp=U+0041 id=34 x=10 y=60 size=40 face=F0 adv=24 trail=0 base=60 rotate=0 squeeze=0 cell=10,34,28,68 mark=0 flags=-
+glyph 1 ch=1 cp=U+0042 id=35 x=65 y=64 size=40 face=F0 adv=24 trail=0 base=64 rotate=10 squeeze=0 cell=65,89,32,72 mark=0 flags=-
+glyph 2 ch=2 cp=U+0043 id=36 x=99 y=64 size=40 face=F0 adv=24 trail=0 base=64 rotate=20 squeeze=0 cell=99,123,32,72 mark=0 flags=-
+glyph 3 ch=3 cp=U+0044 id=37 x=123 y=64 size=40 face=F0 adv=24 trail=0 base=64 rotate=30 squeeze=0 cell=123,147,32,72 mark=0 flags=-
+glyph 4 ch=4 cp=U+0045 id=38 x=147 y=64 size=40 face=F0 adv=24 trail=0 base=64 rotate=30 squeeze=0 cell=147,171,32,72 mark=0 flags=-
+glyph 5 ch=5 cp=U+0046 id=39 x=171 y=64 size=40 face=F0 adv=24 trail=0 base=64 rotate=30 squeeze=0 cell=171,195,32,72 mark=0 flags=-
+piece 0 kind=run owner=text#1 map=1,0,0,1,0,0 embolden=0 own_color=0 box=10,28,34,68 face=F0 size=40 glyphs=1
+pg 0.0 id=34 x=10 y=60
+piece 1 kind=run owner=text#1 map=0.9848077530122072,0.17364817766693008,-0.17364817766693008,0.9848077530122072,12.100979424890014,-10.31482774113178 embolden=0 own_color=0 box=65,32,89,72 face=F0 size=40 glyphs=1
+pg 1.0 id=35 x=65 y=64
+piece 2 kind=run owner=text#1 map=0.9396926207859089,0.3420201433256693,-0.3420201433256693,0.9396926207859089,27.859719715037855,-30.000321919539346 embolden=0 own_color=0 box=99,32,123,72 face=F0 size=40 glyphs=1
+pg 2.0 id=36 x=99 y=64
+piece 3 kind=run owner=text#1 map=0.866025403784441,0.5,-0.5,0.866025403784441,48.47887533451404,-52.92562584220407 embolden=0 own_color=0 box=123,32,147,72 face=F0 size=40 glyphs=1
+pg 3.0 id=37 x=123 y=64
+piece 4 kind=run owner=text#1 map=0.866025403784441,0.5,-0.5,0.8660254037844339,51.694265643687515,-64.92562584220406 embolden=0 own_color=0 box=147,32,171,72 face=F0 size=40 glyphs=1
+pg 4.0 id=38 x=147 y=64
+piece 5 kind=run owner=text#1 map=0.866025403784441,0.5,-0.5,0.8660254037844339,54.90965595286099,-76.92562584220406 embolden=0 own_color=0 box=171,32,195,72 face=F0 size=40 glyphs=1
+pg 5.0 id=39 x=171 y=64

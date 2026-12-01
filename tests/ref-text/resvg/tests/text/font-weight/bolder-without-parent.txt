@@ -1,0 +1,29 @@
+text-diff 1
+case tests/text/font-weight/bolder-without-parent
+set resvg
+load ok
+lower ok
+diagnostics 0 dropped=0
+faces 1
+face F0 name="Noto Sans/Bold" coords=-
+texts 2
+text 0 element=text#2 layout=0 characters=4 lines=0 glyphs=4 pieces=yes
+glyph 0 ch=0 cp=U+0054 id=55 x=58.16 y=100 size=40 face=F0 adv=20.36 trail=0 base=100 rotate=0 squeeze=0 cell=58.16,78.52,57.24,111.72 mark=0 flags=-
+glyph 1 ch=1 cp=U+0065 id=72 x=78.52 y=100 size=40 face=F0 adv=22.84 trail=0 base=100 rotate=0 squeeze=0 cell=78.52,101.35999999999999,57.24,111.72 mark=0 flags=-
+glyph 2 ch=2 cp=U+0078 id=91 x=101.35999999999999 y=100 size=40 face=F0 adv=23.12 trail=0 base=100 rotate=0 squeeze=0 cell=101.35999999999999,124.47999999999999,57.24,111.72 mark=0 flags=-
+glyph 3 ch=3 cp=U+0074 id=87 x=124.47999999999999 y=100 size=40 face=F0 adv=17.36 trail=0 base=100 rotate=0 squeeze=0 cell=124.47999999999999,141.84,57.24,111.72 mark=0 flags=-
+piece 0 kind=run owner=text#2 map=1,0,0,1,0,0 embolden=0 own_color=0 box=58.16,57.24,141.84,111.72 face=F0 size=40 glyphs=4
+pg 0.0 id=55 x=58.16 y=100
+pg 0.1 id=72 x=78.52 y=100
+pg 0.2 id=91 x=101.35999999999999 y=100
+pg 0.3 id=87 x=124.47999999999999 y=100
+text 1 element=text#3 layout=0 characters=4 lines=0 glyphs=4 pieces=yes
+glyph 0 ch=0 cp=U+0054 id=55 x=58.16 y=130 size=40 face=F0 adv=20.36 trail=0 base=130 rotate=0 squeeze=0 cell=58.16,78.52,87.24000000000001,141.72 mark=0 flags=-
+glyph 1 ch=1 cp=U+0065 id=72 x=78.52 y=130 size=40 face=F0 adv=22.84 trail=0 base=130 rotate=0 squeeze=0 cell=78.52,101.35999999999999,87.24000000000001,141.72 mark=0 flags=-
+glyph 2 ch=2 cp=U+0078 id=91 x=101.35999999999999 y=130 size=40 face=F0 adv=23.12 trail=0 base=130 rotate=0 squeeze=0 cell=101.35999999999999,124.47999999999999,87.24000000000001,141.72 mark=0 flags=-
+glyph 3 ch=3 cp=U+0074 id=87 x=124.47999999999999 y=130 size=40 face=F0 adv=17.36 trail=0 base=130 rotate=0 squeeze=0 cell=124.47999999999999,141.84,87.24000000000001,141.72 mark=0 flags=-
+piece 0 kind=run owner=text#3 map=1,0,0,1,0,0 embolden=0 own_color=0 box=58.16,87.24000000000001,141.84,141.72 face=F0 size=40 glyphs=4
+pg 0.0 id=55 x=58.16 y=130
+pg 0.1 id=72 x=78.52 y=130
+pg 0.2 id=91 x=101.35999999999999 y=130
+pg 0.3 id=87 x=124.47999999999999 y=130

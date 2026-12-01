@@ -1,0 +1,111 @@
+text-diff 1
+case g35-shape-many-segments
+set cases
+load ok
+lower ok
+diagnostics 0 dropped=0
+faces 1
+face F0 name="Vector Test/Regular" coords=-
+texts 1
+text 0 element=text#11 layout=0 characters=40 lines=20 glyphs=40 pieces=yes
+line 0 from=0 to=2 dropped=1 left=20 width=20 baseline=29.6 last=0
+line 1 from=2 to=4 dropped=1 left=202 width=18 baseline=29.6 last=0
+line 2 from=4 to=6 dropped=1 left=20 width=20 baseline=41.6 last=0
+line 3 from=6 to=8 dropped=1 left=202 width=18 baseline=41.6 last=0
+line 4 from=8 to=10 dropped=1 left=20 width=20 baseline=53.6 last=0
+line 5 from=10 to=12 dropped=1 left=202 width=18 baseline=53.6 last=0
+line 6 from=12 to=14 dropped=1 left=20 width=20 baseline=65.6 last=0
+line 7 from=14 to=16 dropped=1 left=202 width=18 baseline=65.6 last=0
+line 8 from=16 to=18 dropped=1 left=20 width=20 baseline=77.6 last=0
+line 9 from=18 to=20 dropped=1 left=202 width=18 baseline=77.6 last=0
+line 10 from=20 to=22 dropped=1 left=20 width=20 baseline=89.6 last=0
+line 11 from=22 to=24 dropped=1 left=202 width=18 baseline=89.6 last=0
+line 12 from=24 to=26 dropped=1 left=20 width=20 baseline=101.6 last=0
+line 13 from=26 to=28 dropped=1 left=202 width=18 baseline=101.6 last=0
+line 14 from=28 to=30 dropped=1 left=20 width=20 baseline=113.6 last=0
+line 15 from=30 to=32 dropped=1 left=202 width=18 baseline=113.6 last=0
+line 16 from=32 to=34 dropped=1 left=20 width=20 baseline=125.6 last=0
+line 17 from=34 to=36 dropped=1 left=202 width=18 baseline=125.6 last=0
+line 18 from=36 to=38 dropped=1 left=20 width=20 baseline=137.6 last=0
+line 19 from=38 to=40 dropped=0 left=202 width=18 baseline=137.6 last=1
+glyph 0 ch=0 cp=U+0041 id=34 x=20 y=29.6 size=12 face=F0 adv=7.2 trail=0 base=29.6 rotate=0 squeeze=0 cell=20,27.2,20,32 mark=0 flags=-
+glyph 1 ch=1 cp=U+0041 id=34 x=27.2 y=29.6 size=12 face=F0 adv=7.2 trail=0 base=29.6 rotate=0 squeeze=0 cell=27.2,34.4,20,32 mark=0 flags=-
+glyph 2 ch=2 cp=U+0042 id=35 x=202 y=29.6 size=12 face=F0 adv=7.2 trail=0 base=29.6 rotate=0 squeeze=0 cell=202,209.2,20,32 mark=0 flags=-
+glyph 3 ch=3 cp=U+0042 id=35 x=209.2 y=29.6 size=12 face=F0 adv=7.2 trail=0 base=29.6 rotate=0 squeeze=0 cell=209.2,216.39999999999998,20,32 mark=0 flags=-
+glyph 4 ch=4 cp=U+0043 id=36 x=20 y=41.6 size=12 face=F0 adv=7.2 trail=0 base=41.6 rotate=0 squeeze=0 cell=20,27.2,32,44 mark=0 flags=-
+glyph 5 ch=5 cp=U+0043 id=36 x=27.2 y=41.6 size=12 face=F0 adv=7.2 trail=0 base=41.6 rotate=0 squeeze=0 cell=27.2,34.4,32,44 mark=0 flags=-
+glyph 6 ch=6 cp=U+0044 id=37 x=202 y=41.6 size=12 face=F0 adv=7.2 trail=0 base=41.6 rotate=0 squeeze=0 cell=202,209.2,32,44 mark=0 flags=-
+glyph 7 ch=7 cp=U+0044 id=37 x=209.2 y=41.6 size=12 face=F0 adv=7.2 trail=0 base=41.6 rotate=0 squeeze=0 cell=209.2,216.39999999999998,32,44 mark=0 flags=-
+glyph 8 ch=8 cp=U+0045 id=38 x=20 y=53.6 size=12 face=F0 adv=7.2 trail=0 base=53.6 rotate=0 squeeze=0 cell=20,27.2,44,56 mark=0 flags=-
+glyph 9 ch=9 cp=U+0045 id=38 x=27.2 y=53.6 size=12 face=F0 adv=7.2 trail=0 base=53.6 rotate=0 squeeze=0 cell=27.2,34.4,44,56 mark=0 flags=-
+glyph 10 ch=10 cp=U+0046 id=39 x=202 y=53.6 size=12 face=F0 adv=7.2 trail=0 base=53.6 rotate=0 squeeze=0 cell=202,209.2,44,56 mark=0 flags=-
+glyph 11 ch=11 cp=U+0046 id=39 x=209.2 y=53.6 size=12 face=F0 adv=7.2 trail=0 base=53.6 rotate=0 squeeze=0 cell=209.2,216.39999999999998,44,56 mark=0 flags=-
+glyph 12 ch=12 cp=U+0047 id=40 x=20 y=65.6 size=12 face=F0 adv=7.2 trail=0 base=65.6 rotate=0 squeeze=0 cell=20,27.2,55.99999999999999,68 mark=0 flags=-
+glyph 13 ch=13 cp=U+0047 id=40 x=27.2 y=65.6 size=12 face=F0 adv=7.2 trail=0 base=65.6 rotate=0 squeeze=0 cell=27.2,34.4,55.99999999999999,68 mark=0 flags=-
+glyph 14 ch=14 cp=U+0048 id=41 x=202 y=65.6 size=12 face=F0 adv=7.2 trail=0 base=65.6 rotate=0 squeeze=0 cell=202,209.2,55.99999999999999,68 mark=0 flags=-
+glyph 15 ch=15 cp=U+0048 id=41 x=209.2 y=65.6 size=12 face=F0 adv=7.2 trail=0 base=65.6 rotate=0 squeeze=0 cell=209.2,216.39999999999998,55.99999999999999,68 mark=0 flags=-
+glyph 16 ch=16 cp=U+0049 id=42 x=20 y=77.6 size=12 face=F0 adv=7.2 trail=0 base=77.6 rotate=0 squeeze=0 cell=20,27.2,68,80 mark=0 flags=-
+glyph 17 ch=17 cp=U+0049 id=42 x=27.2 y=77.6 size=12 face=F0 adv=7.2 trail=0 base=77.6 rotate=0 squeeze=0 cell=27.2,34.4,68,80 mark=0 flags=-
+glyph 18 ch=18 cp=U+004A id=43 x=202 y=77.6 size=12 face=F0 adv=7.2 trail=0 base=77.6 rotate=0 squeeze=0 cell=202,209.2,68,80 mark=0 flags=-
+glyph 19 ch=19 cp=U+004A id=43 x=209.2 y=77.6 size=12 face=F0 adv=7.2 trail=0 base=77.6 rotate=0 squeeze=0 cell=209.2,216.39999999999998,68,80 mark=0 flags=-
+glyph 20 ch=20 cp=U+004B id=44 x=20 y=89.6 size=12 face=F0 adv=7.2 trail=0 base=89.6 rotate=0 squeeze=0 cell=20,27.2,80,92 mark=0 flags=-
+glyph 21 ch=21 cp=U+004B id=44 x=27.2 y=89.6 size=12 face=F0 adv=7.2 trail=0 base=89.6 rotate=0 squeeze=0 cell=27.2,34.4,80,92 mark=0 flags=-
+glyph 22 ch=22 cp=U+004C id=45 x=202 y=89.6 size=12 face=F0 adv=7.2 trail=0 base=89.6 rotate=0 squeeze=0 cell=202,209.2,80,92 mark=0 flags=-
+glyph 23 ch=23 cp=U+004C id=45 x=209.2 y=89.6 size=12 face=F0 adv=7.2 trail=0 base=89.6 rotate=0 squeeze=0 cell=209.2,216.39999999999998,80,92 mark=0 flags=-
+glyph 24 ch=24 cp=U+004D id=46 x=20 y=101.6 size=12 face=F0 adv=7.2 trail=0 base=101.6 rotate=0 squeeze=0 cell=20,27.2,92,104 mark=0 flags=-
+glyph 25 ch=25 cp=U+004D id=46 x=27.2 y=101.6 size=12 face=F0 adv=7.2 trail=0 base=101.6 rotate=0 squeeze=0 cell=27.2,34.4,92,104 mark=0 flags=-
+glyph 26 ch=26 cp=U+004E id=47 x=202 y=101.6 size=12 face=F0 adv=7.2 trail=0 base=101.6 rotate=0 squeeze=0 cell=202,209.2,92,104 mark=0 flags=-
+glyph 27 ch=27 cp=U+004E id=47 x=209.2 y=101.6 size=12 face=F0 adv=7.2 trail=0 base=101.6 rotate=0 squeeze=0 cell=209.2,216.39999999999998,92,104 mark=0 flags=-
+glyph 28 ch=28 cp=U+004F id=48 x=20 y=113.6 size=12 face=F0 adv=7.2 trail=0 base=113.6 rotate=0 squeeze=0 cell=20,27.2,104,116 mark=0 flags=-
+glyph 29 ch=29 cp=U+004F id=48 x=27.2 y=113.6 size=12 face=F0 adv=7.2 trail=0 base=113.6 rotate=0 squeeze=0 cell=27.2,34.4,104,116 mark=0 flags=-
+glyph 30 ch=30 cp=U+0050 id=49 x=202 y=113.6 size=12 face=F0 adv=7.2 trail=0 base=113.6 rotate=0 squeeze=0 cell=202,209.2,104,116 mark=0 flags=-
+glyph 31 ch=31 cp=U+0050 id=49 x=209.2 y=113.6 size=12 face=F0 adv=7.2 trail=0 base=113.6 rotate=0 squeeze=0 cell=209.2,216.39999999999998,104,116 mark=0 flags=-
+glyph 32 ch=32 cp=U+0051 id=50 x=20 y=125.6 size=12 face=F0 adv=7.2 trail=0 base=125.6 rotate=0 squeeze=0 cell=20,27.2,116,128 mark=0 flags=-
+glyph 33 ch=33 cp=U+0051 id=50 x=27.2 y=125.6 size=12 face=F0 adv=7.2 trail=0 base=125.6 rotate=0 squeeze=0 cell=27.2,34.4,116,128 mark=0 flags=-
+glyph 34 ch=34 cp=U+0052 id=51 x=202 y=125.6 size=12 face=F0 adv=7.2 trail=0 base=125.6 rotate=0 squeeze=0 cell=202,209.2,116,128 mark=0 flags=-
+glyph 35 ch=35 cp=U+0052 id=51 x=209.2 y=125.6 size=12 face=F0 adv=7.2 trail=0 base=125.6 rotate=0 squeeze=0 cell=209.2,216.39999999999998,116,128 mark=0 flags=-
+glyph 36 ch=36 cp=U+0053 id=52 x=20 y=137.6 size=12 face=F0 adv=7.2 trail=0 base=137.6 rotate=0 squeeze=0 cell=20,27.2,128,140 mark=0 flags=-
+glyph 37 ch=37 cp=U+0053 id=52 x=27.2 y=137.6 size=12 face=F0 adv=7.2 trail=0 base=137.6 rotate=0 squeeze=0 cell=27.2,34.4,128,140 mark=0 flags=-
+glyph 38 ch=38 cp=U+0054 id=53 x=202 y=137.6 size=12 face=F0 adv=7.2 trail=0 base=137.6 rotate=0 squeeze=0 cell=202,209.2,128,140 mark=0 flags=-
+glyph 39 ch=39 cp=U+0054 id=53 x=209.2 y=137.6 size=12 face=F0 adv=7.2 trail=0 base=137.6 rotate=0 squeeze=0 cell=209.2,216.39999999999998,128,140 mark=0 flags=-
+piece 0 kind=run owner=text#11 map=1,0,0,1,0,0 embolden=0 own_color=0 box=20,20,216.39999999999998,140 face=F0 size=12 glyphs=40
+pg 0.0 id=34 x=20 y=29.6
+pg 0.1 id=34 x=27.2 y=29.6
+pg 0.2 id=35 x=202 y=29.6
+pg 0.3 id=35 x=209.2 y=29.6
+pg 0.4 id=36 x=20 y=41.6
+pg 0.5 id=36 x=27.2 y=41.6
+pg 0.6 id=37 x=202 y=41.6
+pg 0.7 id=37 x=209.2 y=41.6
+pg 0.8 id=38 x=20 y=53.6
+pg 0.9 id=38 x=27.2 y=53.6
+pg 0.10 id=39 x=202 y=53.6
+pg 0.11 id=39 x=209.2 y=53.6
+pg 0.12 id=40 x=20 y=65.6
+pg 0.13 id=40 x=27.2 y=65.6
+pg 0.14 id=41 x=202 y=65.6
+pg 0.15 id=41 x=209.2 y=65.6
+pg 0.16 id=42 x=20 y=77.6
+pg 0.17 id=42 x=27.2 y=77.6
+pg 0.18 id=43 x=202 y=77.6
+pg 0.19 id=43 x=209.2 y=77.6
+pg 0.20 id=44 x=20 y=89.6
+pg 0.21 id=44 x=27.2 y=89.6
+pg 0.22 id=45 x=202 y=89.6
+pg 0.23 id=45 x=209.2 y=89.6
+pg 0.24 id=46 x=20 y=101.6
+pg 0.25 id=46 x=27.2 y=101.6
+pg 0.26 id=47 x=202 y=101.6
+pg 0.27 id=47 x=209.2 y=101.6
+pg 0.28 id=48 x=20 y=113.6
+pg 0.29 id=48 x=27.2 y=113.6
+pg 0.30 id=49 x=202 y=113.6
+pg 0.31 id=49 x=209.2 y=113.6
+pg 0.32 id=50 x=20 y=125.6
+pg 0.33 id=50 x=27.2 y=125.6
+pg 0.34 id=51 x=202 y=125.6
+pg 0.35 id=51 x=209.2 y=125.6
+pg 0.36 id=52 x=20 y=137.6
+pg 0.37 id=52 x=27.2 y=137.6
+pg 0.38 id=53 x=202 y=137.6
+pg 0.39 id=53 x=209.2 y=137.6

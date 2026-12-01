@@ -1,0 +1,27 @@
+text-diff 1
+case g06-isolate-override
+set cases
+load ok
+lower ok
+diagnostics 0 dropped=0
+faces 1
+face F0 name="Vector Test/Regular" coords=-
+texts 1
+text 0 element=text#1 layout=0 characters=7 lines=0 glyphs=7 pieces=yes
+glyph 0 ch=0 cp=U+0041 id=34 x=20 y=60 size=40 face=F0 adv=24 trail=0 base=60 rotate=0 squeeze=0 cell=20,44,28,68 mark=0 flags=-
+glyph 1 ch=1 cp=U+0042 id=35 x=44 y=60 size=40 face=F0 adv=24 trail=0 base=60 rotate=0 squeeze=0 cell=44,68,28,68 mark=0 flags=-
+glyph 2 ch=4 cp=U+0045 id=38 x=68 y=60 size=40 face=F0 adv=24 trail=0 base=60 rotate=0 squeeze=0 cell=68,92,28,68 mark=0 flags=-
+glyph 3 ch=3 cp=U+0044 id=37 x=92 y=60 size=40 face=F0 adv=24 trail=0 base=60 rotate=0 squeeze=0 cell=92,116,28,68 mark=0 flags=-
+glyph 4 ch=2 cp=U+0043 id=36 x=116 y=60 size=40 face=F0 adv=24 trail=0 base=60 rotate=0 squeeze=0 cell=116,140,28,68 mark=0 flags=-
+glyph 5 ch=5 cp=U+0046 id=39 x=140 y=60 size=40 face=F0 adv=24 trail=0 base=60 rotate=0 squeeze=0 cell=140,164,28,68 mark=0 flags=-
+glyph 6 ch=6 cp=U+0047 id=40 x=164 y=60 size=40 face=F0 adv=24 trail=0 base=60 rotate=0 squeeze=0 cell=164,188,28,68 mark=0 flags=-
+piece 0 kind=run owner=text#1 map=1,0,0,1,0,0 embolden=0 own_color=0 box=20,28,68,68 face=F0 size=40 glyphs=2
+pg 0.0 id=34 x=20 y=60
+pg 0.1 id=35 x=44 y=60
+piece 1 kind=run owner=tspan#2 map=1,0,0,1,0,0 embolden=0 own_color=0 box=68,28,140,68 face=F0 size=40 glyphs=3
+pg 1.0 id=38 x=68 y=60
+pg 1.1 id=37 x=92 y=60
+pg 1.2 id=36 x=116 y=60
+piece 2 kind=run owner=text#1 map=1,0,0,1,0,0 embolden=0 own_color=0 box=140,28,188,68 face=F0 size=40 glyphs=2
+pg 2.0 id=39 x=140 y=60
+pg 2.1 id=40 x=164 y=60

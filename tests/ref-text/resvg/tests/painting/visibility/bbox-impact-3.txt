@@ -1,0 +1,24 @@
+text-diff 1
+case tests/painting/visibility/bbox-impact-3
+set resvg
+load ok
+lower ok
+diagnostics 0 dropped=0
+faces 1
+face F0 name="Noto Sans/Regular" coords=-
+texts 2
+text 0 element=text#7 layout=0 characters=4 lines=0 glyphs=4 pieces=yes
+glyph 0 ch=0 cp=U+0054 id=55 x=50 y=105 size=50 face=F0 adv=24.3 trail=0 base=105 rotate=0 squeeze=0 cell=50,74.3,51.55,119.65 mark=0 flags=-
+glyph 1 ch=1 cp=U+0065 id=72 x=74.3 y=105 size=50 face=F0 adv=27.200000000000003 trail=0 base=105 rotate=0 squeeze=0 cell=74.3,101.5,51.55,119.65 mark=0 flags=-
+glyph 2 ch=2 cp=U+0078 id=91 x=101.5 y=105 size=50 face=F0 adv=26.450000000000003 trail=0 base=105 rotate=0 squeeze=0 cell=101.5,127.95,51.55,119.65 mark=0 flags=-
+glyph 3 ch=3 cp=U+0074 id=87 x=127.95 y=105 size=50 face=F0 adv=18.05 trail=0 base=105 rotate=0 squeeze=0 cell=127.95,146,51.55,119.65 mark=0 flags=-
+text 1 element=text#8 layout=0 characters=4 lines=0 glyphs=4 pieces=yes
+glyph 0 ch=0 cp=U+0054 id=55 x=60 y=100 size=40 face=F0 adv=19.44 trail=0 base=100 rotate=0 squeeze=0 cell=60,79.44,57.24,111.72 mark=0 flags=-
+glyph 1 ch=1 cp=U+0065 id=72 x=79.44 y=100 size=40 face=F0 adv=21.76 trail=0 base=100 rotate=0 squeeze=0 cell=79.44,101.2,57.24,111.72 mark=0 flags=-
+glyph 2 ch=2 cp=U+0078 id=91 x=101.2 y=100 size=40 face=F0 adv=21.16 trail=0 base=100 rotate=0 squeeze=0 cell=101.2,122.36,57.24,111.72 mark=0 flags=-
+glyph 3 ch=3 cp=U+0074 id=87 x=122.36 y=100 size=40 face=F0 adv=14.44 trail=0 base=100 rotate=0 squeeze=0 cell=122.36,136.8,57.24,111.72 mark=0 flags=-
+piece 0 kind=run owner=text#8 map=1,0,0,1,0,0 embolden=0 own_color=0 box=60,57.24,136.8,111.72 face=F0 size=40 glyphs=4
+pg 0.0 id=55 x=60 y=100
+pg 0.1 id=72 x=79.44 y=100
+pg 0.2 id=91 x=101.2 y=100
+pg 0.3 id=87 x=122.36 y=100

@@ -1,0 +1,34 @@
+text-diff 1
+case g04-combine-digits-2
+set cases
+load ok
+lower ok
+diagnostics 0 dropped=0
+faces 1
+face F0 name="Vector Test/Regular" coords=-
+texts 1
+text 0 element=text#1 layout=0 characters=8 lines=0 glyphs=8 pieces=yes
+glyph 0 ch=0 cp=U+0041 id=34 x=188 y=20 size=40 face=F0 adv=24 trail=0 base=-188 rotate=90 squeeze=0 cell=180,220,20,44 mark=0 flags=sideways
+glyph 1 ch=1 cp=U+0031 id=18 x=180 y=76 size=40 face=F0 adv=40 trail=0 base=-200 rotate=0 squeeze=0.83331298828125 cell=180,220,44,84 mark=0 flags=combined|combine_first
+glyph 2 ch=2 cp=U+0032 id=19 x=200 y=76 size=40 face=F0 adv=0 trail=0 base=-200 rotate=0 squeeze=0.83331298828125 cell=180,220,44,84 mark=0 flags=combined
+glyph 3 ch=3 cp=U+0042 id=35 x=188 y=84 size=40 face=F0 adv=24 trail=0 base=-188 rotate=90 squeeze=0 cell=180,220,84,108 mark=0 flags=sideways
+glyph 4 ch=4 cp=U+0031 id=18 x=188 y=108 size=40 face=F0 adv=24 trail=0 base=-188 rotate=90 squeeze=0 cell=180,220,108,132 mark=0 flags=sideways
+glyph 5 ch=5 cp=U+0032 id=19 x=188 y=132 size=40 face=F0 adv=24 trail=0 base=-188 rotate=90 squeeze=0 cell=180,220,132,156 mark=0 flags=sideways
+glyph 6 ch=6 cp=U+0033 id=20 x=188 y=156 size=40 face=F0 adv=24 trail=0 base=-188 rotate=90 squeeze=0 cell=180,220,156,180 mark=0 flags=sideways
+glyph 7 ch=7 cp=U+0043 id=36 x=188 y=180 size=40 face=F0 adv=24 trail=0 base=-188 rotate=90 squeeze=0 cell=180,220,180,204 mark=0 flags=sideways
+piece 0 kind=run owner=text#1 map=0,1,-1,0,208,-168 embolden=0 own_color=0 box=180,20,220,44 face=F0 size=40 glyphs=1
+pg 0.0 id=34 x=188 y=20
+piece 1 kind=run owner=tspan#2 map=0.83331298828125,0,0,1,30.003662109375,0 embolden=0 own_color=0 box=180,44,220,84 face=F0 size=40 glyphs=1
+pg 1.0 id=18 x=180 y=76
+piece 2 kind=run owner=tspan#2 map=0.83331298828125,0,0,1,33.33740234375,0 embolden=0 own_color=0 box=180,44,220,84 face=F0 size=40 glyphs=1
+pg 2.0 id=19 x=200 y=76
+piece 3 kind=run owner=text#1 map=0,1,-1,0,272,-104 embolden=0 own_color=0 box=180,84,220,108 face=F0 size=40 glyphs=1
+pg 3.0 id=35 x=188 y=84
+piece 4 kind=run owner=tspan#3 map=0,1,-1,0,296,-80 embolden=0 own_color=0 box=180,108,220,132 face=F0 size=40 glyphs=1
+pg 4.0 id=18 x=188 y=108
+piece 5 kind=run owner=tspan#3 map=0,1,-1,0,320,-56 embolden=0 own_color=0 box=180,132,220,156 face=F0 size=40 glyphs=1
+pg 5.0 id=19 x=188 y=132
+piece 6 kind=run owner=tspan#3 map=0,1,-1,0,344,-32 embolden=0 own_color=0 box=180,156,220,180 face=F0 size=40 glyphs=1
+pg 6.0 id=20 x=188 y=156
+piece 7 kind=run owner=text#1 map=0,1,-1,0,368,-8 embolden=0 own_color=0 box=180,180,220,204 face=F0 size=40 glyphs=1
+pg 7.0 id=36 x=188 y=180

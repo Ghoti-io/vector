@@ -1,0 +1,25 @@
+text-diff 1
+case g12-letter-spacing-wrap-fit
+set cases
+load ok
+lower ok
+diagnostics 0 dropped=0
+faces 1
+face F0 name="Vector Test/Regular" coords=-
+texts 1
+text 0 element=text#1 layout=0 characters=6 lines=2 glyphs=6 pieces=yes
+line 0 from=0 to=3 dropped=1 left=10 width=92.5 baseline=60 last=0
+line 1 from=3 to=6 dropped=0 left=10 width=92.5 baseline=100 last=1
+glyph 0 ch=0 cp=U+0041 id=34 x=10 y=60 size=40 face=F0 adv=24 trail=10 base=60 rotate=0 squeeze=0 cell=10,44,28,68 mark=0 flags=-
+glyph 1 ch=1 cp=U+0041 id=34 x=44 y=60 size=40 face=F0 adv=24 trail=10 base=60 rotate=0 squeeze=0 cell=44,78,28,68 mark=0 flags=-
+glyph 2 ch=2 cp=U+0041 id=34 x=78 y=60 size=40 face=F0 adv=24 trail=10 base=60 rotate=0 squeeze=0 cell=78,112,28,68 mark=0 flags=-
+glyph 3 ch=3 cp=U+0042 id=35 x=10 y=100 size=40 face=F0 adv=24 trail=10 base=100 rotate=0 squeeze=0 cell=10,44,68,108 mark=0 flags=-
+glyph 4 ch=4 cp=U+0042 id=35 x=44 y=100 size=40 face=F0 adv=24 trail=10 base=100 rotate=0 squeeze=0 cell=44,78,68,108 mark=0 flags=-
+glyph 5 ch=5 cp=U+0042 id=35 x=78 y=100 size=40 face=F0 adv=24 trail=10 base=100 rotate=0 squeeze=0 cell=78,112,68,108 mark=0 flags=-
+piece 0 kind=run owner=text#1 map=1,0,0,1,0,0 embolden=0 own_color=0 box=10,28,102,108 face=F0 size=40 glyphs=6
+pg 0.0 id=34 x=10 y=60
+pg 0.1 id=34 x=44 y=60
+pg 0.2 id=34 x=78 y=60
+pg 0.3 id=35 x=10 y=100
+pg 0.4 id=35 x=44 y=100
+pg 0.5 id=35 x=78 y=100

@@ -1,0 +1,8 @@
+text-diff 1
+case tests/masking/clipPath/clip-path-with-transform-on-text
+set resvg
+load ok
+lower ok
+diagnostics 0 dropped=0
+faces 0
+texts 0

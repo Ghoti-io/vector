@@ -1,0 +1,30 @@
+text-diff 1
+case tests/text/text-decoration/indirect-with-multiple-colors
+set resvg
+load ok
+lower ok
+diagnostics 0 dropped=0
+faces 1
+face F0 name="Noto Sans/Regular" coords=-
+texts 1
+text 0 element=text#4 layout=0 characters=5 lines=0 glyphs=5 pieces=yes
+glyph 0 ch=0 cp=U+0054 id=55 x=50 y=100 size=48 face=F0 adv=23.328 trail=0 base=100 rotate=0 squeeze=0 cell=50,73.328,48.688,114.064 mark=0 flags=-
+glyph 1 ch=1 cp=U+0065 id=72 x=73.328 y=100 size=48 face=F0 adv=27.072 trail=0 base=100 rotate=0 squeeze=0 cell=73.328,100.4,48.688,114.064 mark=0 flags=-
+glyph 2 ch=2 cp=U+0020 id=3 x=100.4 y=100 size=48 face=F0 adv=12.48 trail=0 base=100 rotate=0 squeeze=0 cell=100.4,112.88000000000001,48.688,114.064 mark=0 flags=-
+glyph 3 ch=3 cp=U+0078 id=91 x=112.88000000000001 y=100 size=48 face=F0 adv=25.392 trail=0 base=100 rotate=0 squeeze=0 cell=112.88000000000001,138.27200000000002,48.688,114.064 mark=0 flags=-
+glyph 4 ch=4 cp=U+0074 id=87 x=138.27200000000002 y=100 size=48 face=F0 adv=17.328 trail=0 base=100 rotate=0 squeeze=0 cell=138.27200000000002,155.60000000000002,48.688,114.064 mark=0 flags=-
+piece 0 kind=decoration owner=tspan#7 map=1,0,0,1,0,0 embolden=0 own_color=0 box=-
+piece 1 kind=decoration owner=tspan#5 map=1,0,0,1,0,0 embolden=0 own_color=0 box=-
+piece 2 kind=decoration owner=tspan#5 map=1,0,0,1,0,0 embolden=0 own_color=0 box=-
+piece 3 kind=decoration owner=tspan#5 map=1,0,0,1,0,0 embolden=0 own_color=0 box=-
+piece 4 kind=run owner=tspan#6 map=1,0,0,1,0,0 embolden=0 own_color=0 box=50,48.688,100.4,114.064 face=F0 size=48 glyphs=2
+pg 4.0 id=55 x=50 y=100
+pg 4.1 id=72 x=73.328 y=100
+piece 5 kind=run owner=tspan#5 map=1,0,0,1,0,0 embolden=0 own_color=0 box=100.4,48.688,112.88000000000001,114.064 face=F0 size=48 glyphs=1
+pg 5.0 id=3 x=100.4 y=100
+piece 6 kind=run owner=tspan#7 map=1,0,0,1,0,0 embolden=0 own_color=0 box=112.88000000000001,48.688,155.60000000000002,114.064 face=F0 size=48 glyphs=2
+pg 6.0 id=91 x=112.88000000000001 y=100
+pg 6.1 id=87 x=138.27200000000002 y=100
+piece 7 kind=decoration owner=g#3 map=1,0,0,1,0,0 embolden=0 own_color=0 box=-
+piece 8 kind=decoration owner=g#3 map=1,0,0,1,0,0 embolden=0 own_color=0 box=-
+piece 9 kind=decoration owner=g#3 map=1,0,0,1,0,0 embolden=0 own_color=0 box=-

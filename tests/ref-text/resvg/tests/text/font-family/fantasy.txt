@@ -1,0 +1,19 @@
+text-diff 1
+case tests/text/font-family/fantasy
+set resvg
+load ok
+lower ok
+diagnostics 0 dropped=0
+faces 1
+face F0 name="Sedgwick Ave Display/Regular" coords=-
+texts 1
+text 0 element=text#2 layout=0 characters=4 lines=0 glyphs=4 pieces=yes
+glyph 0 ch=0 cp=U+0054 id=107 x=62.58 y=100 size=40 face=F0 adv=19.92 trail=0 base=100 rotate=0 squeeze=0 cell=62.58,82.5,62.519999999999996,112.48 mark=0 flags=-
+glyph 1 ch=1 cp=U+0065 id=239 x=82.5 y=100 size=40 face=F0 adv=19.2 trail=0 base=100 rotate=0 squeeze=0 cell=82.5,101.7,62.519999999999996,112.48 mark=0 flags=-
+glyph 2 ch=2 cp=U+0078 id=411 x=101.7 y=100 size=40 face=F0 adv=21 trail=0 base=100 rotate=0 squeeze=0 cell=101.7,122.7,62.519999999999996,112.48 mark=0 flags=-
+glyph 3 ch=3 cp=U+0074 id=315 x=122.7 y=100 size=40 face=F0 adv=14.72 trail=0 base=100 rotate=0 squeeze=0 cell=122.7,137.42000000000002,62.519999999999996,112.48 mark=0 flags=-
+piece 0 kind=run owner=text#2 map=1,0,0,1,0,0 embolden=0 own_color=0 box=62.58,62.519999999999996,137.42000000000002,112.48 face=F0 size=40 glyphs=4
+pg 0.0 id=107 x=62.58 y=100
+pg 0.1 id=239 x=82.5 y=100
+pg 0.2 id=411 x=101.7 y=100
+pg 0.3 id=315 x=122.7 y=100

@@ -1,0 +1,12 @@
+text-diff 1
+case tests/text/text/compound-emojis
+set resvg
+load ok
+lower ok
+diagnostics 0 dropped=0
+faces 1
+face F0 name="Noto Color Emoji/Regular" coords=-
+texts 1
+text 0 element=text#3 layout=0 characters=4 lines=0 glyphs=1 pieces=yes
+glyph 0 ch=0 cp=U+1F3F3 id=1582 x=86 y=111 size=32 face=F0 adv=39.84375 trail=0 base=111 rotate=0 squeeze=0 cell=86,125.84375,81.3125,118.8125 mark=0 flags=-
+piece 0 kind=image owner=text#3 map=1,0,0,1,0,0 embolden=0 own_color=0 box=86,81.3125,125.84375,118.8125

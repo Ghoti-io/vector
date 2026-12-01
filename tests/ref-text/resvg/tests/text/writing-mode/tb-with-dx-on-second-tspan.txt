@@ -1,0 +1,50 @@
+text-diff 1
+case tests/text/writing-mode/tb-with-dx-on-second-tspan
+set resvg
+load ok
+lower ok
+diagnostics 1 dropped=0
+diag 0 severity=1 code=17 detail=0 line=8 column=30 element=text message="a declaration or presentation attribute is not a value of its property and was dropped"
+faces 1
+face F0 name="Noto Sans/Regular" coords=-
+texts 1
+text 0 element=text#3 layout=0 characters=13 lines=0 glyphs=13 pieces=yes
+glyph 0 ch=0 cp=U+0054 id=55 x=106.376 y=30 size=48 face=F0 adv=23.328 trail=0 base=-106.376 rotate=90 squeeze=0 cell=92.31200000000001,157.688,30,53.328 mark=0 flags=sideways
+glyph 1 ch=1 cp=U+0065 id=72 x=106.376 y=53.328 size=48 face=F0 adv=26.112000000000002 trail=0 base=-106.376 rotate=90 squeeze=0 cell=92.31200000000001,157.688,53.328,79.44 mark=0 flags=sideways
+glyph 2 ch=2 cp=U+0078 id=91 x=106.376 y=79.44 size=48 face=F0 adv=25.392 trail=0 base=-106.376 rotate=90 squeeze=0 cell=92.31200000000001,157.688,79.44,104.832 mark=0 flags=sideways
+glyph 3 ch=3 cp=U+0074 id=87 x=106.376 y=104.832 size=48 face=F0 adv=17.328 trail=0 base=-106.376 rotate=90 squeeze=0 cell=92.31200000000001,157.688,104.832,122.16 mark=0 flags=sideways
+glyph 4 ch=4 cp=U+0020 id=3 x=106.376 y=122.16 size=48 face=F0 adv=12.48 trail=0 base=-106.376 rotate=90 squeeze=0 cell=92.31200000000001,157.688,122.16,134.64 mark=0 flags=sideways
+glyph 5 ch=5 cp=U+0031 id=20 x=106.376 y=134.64 size=48 face=F0 adv=27.456 trail=0 base=-106.376 rotate=90 squeeze=0 cell=92.31200000000001,157.688,134.64,162.09599999999998 mark=0 flags=sideways
+glyph 6 ch=6 cp=U+0020 id=3 x=106.376 y=162.09599999999998 size=48 face=F0 adv=12.48 trail=0 base=-106.376 rotate=90 squeeze=0 cell=92.31200000000001,157.688,162.09599999999998,174.57599999999996 mark=0 flags=sideways
+glyph 7 ch=7 cp=U+0054 id=55 x=56.376000000000005 y=30 size=48 face=F0 adv=23.328 trail=0 base=-56.376000000000005 rotate=90 squeeze=0 cell=42.312000000000005,107.688,30,53.328 mark=0 flags=sideways
+glyph 8 ch=8 cp=U+0065 id=72 x=56.376000000000005 y=53.328 size=48 face=F0 adv=26.112000000000002 trail=0 base=-56.376000000000005 rotate=90 squeeze=0 cell=42.312000000000005,107.688,53.328,79.44 mark=0 flags=sideways
+glyph 9 ch=9 cp=U+0078 id=91 x=56.376000000000005 y=79.44 size=48 face=F0 adv=25.392 trail=0 base=-56.376000000000005 rotate=90 squeeze=0 cell=42.312000000000005,107.688,79.44,104.832 mark=0 flags=sideways
+glyph 10 ch=10 cp=U+0074 id=87 x=56.376000000000005 y=104.832 size=48 face=F0 adv=17.328 trail=0 base=-56.376000000000005 rotate=90 squeeze=0 cell=42.312000000000005,107.688,104.832,122.16 mark=0 flags=sideways
+glyph 11 ch=11 cp=U+0020 id=3 x=56.376000000000005 y=122.16 size=48 face=F0 adv=12.48 trail=0 base=-56.376000000000005 rotate=90 squeeze=0 cell=42.312000000000005,107.688,122.16,134.64 mark=0 flags=sideways
+glyph 12 ch=12 cp=U+0032 id=21 x=56.376000000000005 y=134.64 size=48 face=F0 adv=27.456 trail=0 base=-56.376000000000005 rotate=90 squeeze=0 cell=42.312000000000005,107.688,134.64,162.09599999999998 mark=0 flags=sideways
+piece 0 kind=run owner=tspan#4 map=0,1,-1,0,136.376,-76.376 embolden=0 own_color=0 box=92.31200000000001,30,157.688,53.328 face=F0 size=48 glyphs=1
+pg 0.0 id=55 x=106.376 y=30
+piece 1 kind=run owner=tspan#4 map=0,1,-1,0,159.704,-53.048 embolden=0 own_color=0 box=92.31200000000001,53.328,157.688,79.44 face=F0 size=48 glyphs=1
+pg 1.0 id=72 x=106.376 y=53.328
+piece 2 kind=run owner=tspan#4 map=0,1,-1,0,185.816,-26.936000000000007 embolden=0 own_color=0 box=92.31200000000001,79.44,157.688,104.832 face=F0 size=48 glyphs=1
+pg 2.0 id=91 x=106.376 y=79.44
+piece 3 kind=run owner=tspan#4 map=0,1,-1,0,211.208,-1.5440000000000111 embolden=0 own_color=0 box=92.31200000000001,104.832,157.688,122.16 face=F0 size=48 glyphs=1
+pg 3.0 id=87 x=106.376 y=104.832
+piece 4 kind=run owner=tspan#4 map=0,1,-1,0,228.536,15.783999999999992 embolden=0 own_color=0 box=92.31200000000001,122.16,157.688,134.64 face=F0 size=48 glyphs=1
+pg 4.0 id=3 x=106.376 y=122.16
+piece 5 kind=run owner=tspan#4 map=0,1,-1,0,241.016,28.26399999999998 embolden=0 own_color=0 box=92.31200000000001,134.64,157.688,162.09599999999998 face=F0 size=48 glyphs=1
+pg 5.0 id=20 x=106.376 y=134.64
+piece 6 kind=run owner=text#3 map=0,1,-1,0,268.472,55.71999999999997 embolden=0 own_color=0 box=92.31200000000001,162.09599999999998,157.688,174.57599999999996 face=F0 size=48 glyphs=1
+pg 6.0 id=3 x=106.376 y=162.09599999999998
+piece 7 kind=run owner=tspan#5 map=0,1,-1,0,86.376,-26.376000000000005 embolden=0 own_color=0 box=42.312000000000005,30,107.688,53.328 face=F0 size=48 glyphs=1
+pg 7.0 id=55 x=56.376000000000005 y=30
+piece 8 kind=run owner=tspan#5 map=0,1,-1,0,109.70400000000001,-3.048000000000002 embolden=0 own_color=0 box=42.312000000000005,53.328,107.688,79.44 face=F0 size=48 glyphs=1
+pg 8.0 id=72 x=56.376000000000005 y=53.328
+piece 9 kind=run owner=tspan#5 map=0,1,-1,0,135.816,23.063999999999993 embolden=0 own_color=0 box=42.312000000000005,79.44,107.688,104.832 face=F0 size=48 glyphs=1
+pg 9.0 id=91 x=56.376000000000005 y=79.44
+piece 10 kind=run owner=tspan#5 map=0,1,-1,0,161.208,48.45599999999999 embolden=0 own_color=0 box=42.312000000000005,104.832,107.688,122.16 face=F0 size=48 glyphs=1
+pg 10.0 id=87 x=56.376000000000005 y=104.832
+piece 11 kind=run owner=tspan#5 map=0,1,-1,0,178.536,65.78399999999999 embolden=0 own_color=0 box=42.312000000000005,122.16,107.688,134.64 face=F0 size=48 glyphs=1
+pg 11.0 id=3 x=56.376000000000005 y=122.16
+piece 12 kind=run owner=tspan#5 map=0,1,-1,0,191.016,78.26399999999998 embolden=0 own_color=0 box=42.312000000000005,134.64,107.688,162.09599999999998 face=F0 size=48 glyphs=1
+pg 12.0 id=21 x=56.376000000000005 y=134.64

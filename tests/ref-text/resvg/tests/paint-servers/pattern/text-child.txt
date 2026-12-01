@@ -1,0 +1,19 @@
+text-diff 1
+case tests/paint-servers/pattern/text-child
+set resvg
+load ok
+lower ok
+diagnostics 0 dropped=0
+faces 1
+face F0 name="Noto Sans/Regular" coords=-
+texts 1
+text 0 element=text#4 layout=0 characters=4 lines=0 glyphs=4 pieces=yes
+glyph 0 ch=0 cp=U+0054 id=55 x=2 y=20 size=20 face=F0 adv=9.72 trail=0 base=20 rotate=0 squeeze=0 cell=2,11.72,-1.379999999999999,25.86 mark=0 flags=-
+glyph 1 ch=1 cp=U+0065 id=72 x=11.72 y=20 size=20 face=F0 adv=10.88 trail=0 base=20 rotate=0 squeeze=0 cell=11.72,22.6,-1.379999999999999,25.86 mark=0 flags=-
+glyph 2 ch=2 cp=U+0078 id=91 x=22.6 y=20 size=20 face=F0 adv=10.58 trail=0 base=20 rotate=0 squeeze=0 cell=22.6,33.18,-1.379999999999999,25.86 mark=0 flags=-
+glyph 3 ch=3 cp=U+0074 id=87 x=33.18 y=20 size=20 face=F0 adv=7.22 trail=0 base=20 rotate=0 squeeze=0 cell=33.18,40.4,-1.379999999999999,25.86 mark=0 flags=-
+piece 0 kind=run owner=text#4 map=1,0,0,1,0,0 embolden=0 own_color=0 box=2,-1.379999999999999,40.4,25.86 face=F0 size=20 glyphs=4
+pg 0.0 id=55 x=2 y=20
+pg 0.1 id=72 x=11.72 y=20
+pg 0.2 id=91 x=22.6 y=20
+pg 0.3 id=87 x=33.18 y=20

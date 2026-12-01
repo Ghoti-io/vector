@@ -1,0 +1,19 @@
+text-diff 1
+case tests/text/font-style/oblique
+set resvg
+load ok
+lower ok
+diagnostics 0 dropped=0
+faces 1
+face F0 name="Noto Sans/Italic" coords=-
+texts 1
+text 0 element=text#2 layout=0 characters=4 lines=0 glyphs=4 pieces=yes
+glyph 0 ch=0 cp=U+0054 id=55 x=65.1 y=100 size=40 face=F0 adv=17.240000000000002 trail=0 base=100 rotate=0 squeeze=0 cell=65.1,82.34,57.24,111.72 mark=0 flags=-
+glyph 1 ch=1 cp=U+0065 id=72 x=82.34 y=100 size=40 face=F0 adv=19.96 trail=0 base=100 rotate=0 squeeze=0 cell=82.34,102.30000000000001,57.24,111.72 mark=0 flags=-
+glyph 2 ch=2 cp=U+0078 id=91 x=102.30000000000001 y=100 size=40 face=F0 adv=19.32 trail=0 base=100 rotate=0 squeeze=0 cell=102.30000000000001,121.62,57.24,111.72 mark=0 flags=-
+glyph 3 ch=3 cp=U+0074 id=87 x=121.62 y=100 size=40 face=F0 adv=13.280000000000001 trail=0 base=100 rotate=0 squeeze=0 cell=121.62,134.9,57.24,111.72 mark=0 flags=-
+piece 0 kind=run owner=text#2 map=1,0,0,1,0,0 embolden=0 own_color=0 box=65.1,57.24,134.9,111.72 face=F0 size=40 glyphs=4
+pg 0.0 id=55 x=65.1 y=100
+pg 0.1 id=72 x=82.34 y=100
+pg 0.2 id=91 x=102.30000000000001 y=100
+pg 0.3 id=87 x=121.62 y=100

@@ -1,0 +1,28 @@
+text-diff 1
+case g36-shape-inline-size-both
+set cases
+load ok
+lower ok
+diagnostics 0 dropped=0
+faces 1
+face F0 name="Vector Test/Regular" coords=-
+texts 1
+text 0 element=text#3 layout=0 characters=8 lines=1 glyphs=8 pieces=yes
+line 0 from=0 to=8 dropped=0 left=0 width=400 baseline=32 last=1
+glyph 0 ch=0 cp=U+0041 id=34 x=0 y=32 size=40 face=F0 adv=24 trail=0 base=32 rotate=0 squeeze=0 cell=0,24,0,40 mark=0 flags=-
+glyph 1 ch=1 cp=U+0041 id=34 x=24 y=32 size=40 face=F0 adv=24 trail=0 base=32 rotate=0 squeeze=0 cell=24,48,0,40 mark=0 flags=-
+glyph 2 ch=2 cp=U+0020 id=1 x=48 y=32 size=40 face=F0 adv=12 trail=0 base=32 rotate=0 squeeze=0 cell=48,60,0,40 mark=0 flags=-
+glyph 3 ch=3 cp=U+0042 id=35 x=60 y=32 size=40 face=F0 adv=24 trail=0 base=32 rotate=0 squeeze=0 cell=60,84,0,40 mark=0 flags=-
+glyph 4 ch=4 cp=U+0042 id=35 x=84 y=32 size=40 face=F0 adv=24 trail=0 base=32 rotate=0 squeeze=0 cell=84,108,0,40 mark=0 flags=-
+glyph 5 ch=5 cp=U+0020 id=1 x=108 y=32 size=40 face=F0 adv=12 trail=0 base=32 rotate=0 squeeze=0 cell=108,120,0,40 mark=0 flags=-
+glyph 6 ch=6 cp=U+0043 id=36 x=120 y=32 size=40 face=F0 adv=24 trail=0 base=32 rotate=0 squeeze=0 cell=120,144,0,40 mark=0 flags=-
+glyph 7 ch=7 cp=U+0043 id=36 x=144 y=32 size=40 face=F0 adv=24 trail=0 base=32 rotate=0 squeeze=0 cell=144,168,0,40 mark=0 flags=-
+piece 0 kind=run owner=text#3 map=1,0,0,1,0,0 embolden=0 own_color=0 box=0,0,168,40 face=F0 size=40 glyphs=8
+pg 0.0 id=34 x=0 y=32
+pg 0.1 id=34 x=24 y=32
+pg 0.2 id=1 x=48 y=32
+pg 0.3 id=35 x=60 y=32
+pg 0.4 id=35 x=84 y=32
+pg 0.5 id=1 x=108 y=32
+pg 0.6 id=36 x=120 y=32
+pg 0.7 id=36 x=144 y=32

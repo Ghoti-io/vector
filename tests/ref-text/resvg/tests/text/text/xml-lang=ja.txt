@@ -1,0 +1,51 @@
+text-diff 1
+case tests/text/text/xml-lang=ja
+set resvg
+load ok
+lower ok
+diagnostics 0 dropped=0
+faces 1
+face F0 name="Mplus 1p/Regular" coords=-
+texts 3
+text 0 element=text#4 layout=0 characters=6 lines=0 glyphs=6 pieces=yes
+glyph 0 ch=0 cp=U+5203 id=3405 x=22 y=48 size=26 face=F0 adv=26 trail=0 base=48 rotate=0 squeeze=0 cell=22,48,20.05,56.32 mark=0 flags=-
+glyph 1 ch=1 cp=U+76F4 id=5975 x=48 y=48 size=26 face=F0 adv=26 trail=0 base=48 rotate=0 squeeze=0 cell=48,74,20.05,56.32 mark=0 flags=-
+glyph 2 ch=2 cp=U+6D77 id=5442 x=74 y=48 size=26 face=F0 adv=26 trail=0 base=48 rotate=0 squeeze=0 cell=74,100,20.05,56.32 mark=0 flags=-
+glyph 3 ch=3 cp=U+89D2 id=7063 x=100 y=48 size=26 face=F0 adv=26 trail=0 base=48 rotate=0 squeeze=0 cell=100,126,20.05,56.32 mark=0 flags=-
+glyph 4 ch=4 cp=U+9AA8 id=7954 x=126 y=48 size=26 face=F0 adv=26 trail=0 base=48 rotate=0 squeeze=0 cell=126,152,20.05,56.32 mark=0 flags=-
+glyph 5 ch=5 cp=U+5165 id=3338 x=152 y=48 size=26 face=F0 adv=26 trail=0 base=48 rotate=0 squeeze=0 cell=152,178,20.05,56.32 mark=0 flags=-
+piece 0 kind=run owner=text#4 map=1,0,0,1,0,0 embolden=0 own_color=0 box=22,20.05,178,56.32 face=F0 size=26 glyphs=6
+pg 0.0 id=3405 x=22 y=48
+pg 0.1 id=5975 x=48 y=48
+pg 0.2 id=5442 x=74 y=48
+pg 0.3 id=7063 x=100 y=48
+pg 0.4 id=7954 x=126 y=48
+pg 0.5 id=3338 x=152 y=48
+text 1 element=text#5 layout=0 characters=6 lines=0 glyphs=6 pieces=yes
+glyph 0 ch=0 cp=U+5203 id=3405 x=22 y=98 size=26 face=F0 adv=26 trail=0 base=98 rotate=0 squeeze=0 cell=22,48,70.05,106.32 mark=0 flags=-
+glyph 1 ch=1 cp=U+76F4 id=5975 x=48 y=98 size=26 face=F0 adv=26 trail=0 base=98 rotate=0 squeeze=0 cell=48,74,70.05,106.32 mark=0 flags=-
+glyph 2 ch=2 cp=U+6D77 id=5442 x=74 y=98 size=26 face=F0 adv=26 trail=0 base=98 rotate=0 squeeze=0 cell=74,100,70.05,106.32 mark=0 flags=-
+glyph 3 ch=3 cp=U+89D2 id=7063 x=100 y=98 size=26 face=F0 adv=26 trail=0 base=98 rotate=0 squeeze=0 cell=100,126,70.05,106.32 mark=0 flags=-
+glyph 4 ch=4 cp=U+9AA8 id=7954 x=126 y=98 size=26 face=F0 adv=26 trail=0 base=98 rotate=0 squeeze=0 cell=126,152,70.05,106.32 mark=0 flags=-
+glyph 5 ch=5 cp=U+5165 id=3338 x=152 y=98 size=26 face=F0 adv=26 trail=0 base=98 rotate=0 squeeze=0 cell=152,178,70.05,106.32 mark=0 flags=-
+piece 0 kind=run owner=text#5 map=1,0,0,1,0,0 embolden=0 own_color=0 box=22,70.05,178,106.32 face=F0 size=26 glyphs=6
+pg 0.0 id=3405 x=22 y=98
+pg 0.1 id=5975 x=48 y=98
+pg 0.2 id=5442 x=74 y=98
+pg 0.3 id=7063 x=100 y=98
+pg 0.4 id=7954 x=126 y=98
+pg 0.5 id=3338 x=152 y=98
+text 2 element=text#6 layout=0 characters=6 lines=0 glyphs=6 pieces=yes
+glyph 0 ch=0 cp=U+5203 id=3405 x=22 y=148 size=26 face=F0 adv=26 trail=0 base=148 rotate=0 squeeze=0 cell=22,48,120.05,156.32 mark=0 flags=-
+glyph 1 ch=1 cp=U+76F4 id=5975 x=48 y=148 size=26 face=F0 adv=26 trail=0 base=148 rotate=0 squeeze=0 cell=48,74,120.05,156.32 mark=0 flags=-
+glyph 2 ch=2 cp=U+6D77 id=5442 x=74 y=148 size=26 face=F0 adv=26 trail=0 base=148 rotate=0 squeeze=0 cell=74,100,120.05,156.32 mark=0 flags=-
+glyph 3 ch=3 cp=U+89D2 id=7063 x=100 y=148 size=26 face=F0 adv=26 trail=0 base=148 rotate=0 squeeze=0 cell=100,126,120.05,156.32 mark=0 flags=-
+glyph 4 ch=4 cp=U+9AA8 id=7954 x=126 y=148 size=26 face=F0 adv=26 trail=0 base=148 rotate=0 squeeze=0 cell=126,152,120.05,156.32 mark=0 flags=-
+glyph 5 ch=5 cp=U+5165 id=3338 x=152 y=148 size=26 face=F0 adv=26 trail=0 base=148 rotate=0 squeeze=0 cell=152,178,120.05,156.32 mark=0 flags=-
+piece 0 kind=run owner=text#6 map=1,0,0,1,0,0 embolden=0 own_color=0 box=22,120.05,178,156.32 face=F0 size=26 glyphs=6
+pg 0.0 id=3405 x=22 y=148
+pg 0.1 id=5975 x=48 y=148
+pg 0.2 id=5442 x=74 y=148
+pg 0.3 id=7063 x=100 y=148
+pg 0.4 id=7954 x=126 y=148
+pg 0.5 id=3338 x=152 y=148

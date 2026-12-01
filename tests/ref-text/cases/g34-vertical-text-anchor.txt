@@ -1,0 +1,29 @@
+text-diff 1
+case g34-vertical-text-anchor
+set cases
+load ok
+lower ok
+diagnostics 0 dropped=0
+faces 1
+face F0 name="Vector Test/Regular" coords=-
+texts 2
+text 0 element=text#1 layout=0 characters=3 lines=0 glyphs=3 pieces=yes
+glyph 0 ch=0 cp=U+0041 id=34 x=88 y=114 size=40 face=F0 adv=24 trail=0 base=-88 rotate=90 squeeze=0 cell=80,120,114,138 mark=0 flags=sideways
+glyph 1 ch=1 cp=U+0042 id=35 x=88 y=138 size=40 face=F0 adv=24 trail=0 base=-88 rotate=90 squeeze=0 cell=80,120,138,162 mark=0 flags=sideways
+glyph 2 ch=2 cp=U+0043 id=36 x=88 y=162 size=40 face=F0 adv=24 trail=0 base=-88 rotate=90 squeeze=0 cell=80,120,162,186 mark=0 flags=sideways
+piece 0 kind=run owner=text#1 map=0,1,-1,0,202,26 embolden=0 own_color=0 box=80,114,120,138 face=F0 size=40 glyphs=1
+pg 0.0 id=34 x=88 y=114
+piece 1 kind=run owner=text#1 map=0,1,-1,0,226,50 embolden=0 own_color=0 box=80,138,120,162 face=F0 size=40 glyphs=1
+pg 1.0 id=35 x=88 y=138
+piece 2 kind=run owner=text#1 map=0,1,-1,0,250,74 embolden=0 own_color=0 box=80,162,120,186 face=F0 size=40 glyphs=1
+pg 2.0 id=36 x=88 y=162
+text 1 element=text#2 layout=0 characters=3 lines=0 glyphs=3 pieces=yes
+glyph 0 ch=0 cp=U+0041 id=34 x=188 y=78 size=40 face=F0 adv=24 trail=0 base=-188 rotate=90 squeeze=0 cell=180,220,78,102 mark=0 flags=sideways
+glyph 1 ch=1 cp=U+0042 id=35 x=188 y=102 size=40 face=F0 adv=24 trail=0 base=-188 rotate=90 squeeze=0 cell=180,220,102,126 mark=0 flags=sideways
+glyph 2 ch=2 cp=U+0043 id=36 x=188 y=126 size=40 face=F0 adv=24 trail=0 base=-188 rotate=90 squeeze=0 cell=180,220,126,150 mark=0 flags=sideways
+piece 0 kind=run owner=text#2 map=0,1,-1,0,266,-110 embolden=0 own_color=0 box=180,78,220,102 face=F0 size=40 glyphs=1
+pg 0.0 id=34 x=188 y=78
+piece 1 kind=run owner=text#2 map=0,1,-1,0,290,-86 embolden=0 own_color=0 box=180,102,220,126 face=F0 size=40 glyphs=1
+pg 1.0 id=35 x=188 y=102
+piece 2 kind=run owner=text#2 map=0,1,-1,0,314,-62 embolden=0 own_color=0 box=180,126,220,150 face=F0 size=40 glyphs=1
+pg 2.0 id=36 x=188 y=126

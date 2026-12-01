@@ -1,0 +1,33 @@
+text-diff 1
+case tests/text/text/ligatures-handling-in-mixed-fonts-1
+set resvg
+load ok
+lower ok
+diagnostics 0 dropped=0
+faces 2
+face F0 name="Noto Sans/Regular" coords=-
+face F1 name="Amiri/Regular" coords=-
+texts 1
+text 0 element=text#4 layout=0 characters=11 lines=0 glyphs=10 pieces=yes
+glyph 0 ch=0 cp=U+0066 id=73 x=32 y=100 size=32 face=F0 adv=11.008000000000001 trail=0 base=100 rotate=0 squeeze=0 cell=32,43.008,65.792,109.376 mark=0 flags=-
+glyph 1 ch=1 cp=U+0069 id=76 x=43.008 y=100 size=32 face=F0 adv=8.256 trail=0 base=100 rotate=0 squeeze=0 cell=43.008,51.264,65.792,109.376 mark=0 flags=-
+glyph 2 ch=2 cp=U+006E id=81 x=51.264 y=100 size=32 face=F0 adv=19.776 trail=0 base=100 rotate=0 squeeze=0 cell=51.264,71.04,65.792,109.376 mark=0 flags=-
+glyph 3 ch=3 cp=U+0061 id=68 x=71.04 y=100 size=32 face=F0 adv=17.952 trail=0 base=100 rotate=0 squeeze=0 cell=71.04,88.992,65.792,109.376 mark=0 flags=-
+glyph 4 ch=4 cp=U+006C id=79 x=88.992 y=100 size=32 face=F0 adv=8.256 trail=0 base=100 rotate=0 squeeze=0 cell=88.992,97.248,65.792,109.376 mark=0 flags=-
+glyph 5 ch=5 cp=U+0020 id=3 x=97.248 y=100 size=32 face=F0 adv=8.32 trail=0 base=100 rotate=0 squeeze=0 cell=97.248,105.56800000000001,65.792,109.376 mark=0 flags=-
+glyph 6 ch=6 cp=U+0066 id=784 x=105.56800000000001 y=100 size=32 face=F1 adv=16.625 trail=0 base=100 rotate=0 squeeze=0 cell=105.56800000000001,122.19300000000001,64.0625,120.3125 mark=0 flags=-
+glyph 7 ch=8 cp=U+006E id=81 x=122.19300000000001 y=100 size=32 face=F1 adv=16.625 trail=0 base=100 rotate=0 squeeze=0 cell=122.19300000000001,138.818,64.0625,120.3125 mark=0 flags=-
+glyph 8 ch=9 cp=U+0061 id=68 x=138.818 y=100 size=32 face=F1 adv=13.46875 trail=0 base=100 rotate=0 squeeze=0 cell=138.818,152.28675,64.0625,120.3125 mark=0 flags=-
+glyph 9 ch=10 cp=U+006C id=79 x=152.28675 y=100 size=32 face=F1 adv=7.96875 trail=0 base=100 rotate=0 squeeze=0 cell=152.28675,160.2555,64.0625,120.3125 mark=0 flags=-
+piece 0 kind=run owner=text#4 map=1,0,0,1,0,0 embolden=0 own_color=0 box=32,65.792,105.56800000000001,109.376 face=F0 size=32 glyphs=6
+pg 0.0 id=73 x=32 y=100
+pg 0.1 id=76 x=43.008 y=100
+pg 0.2 id=81 x=51.264 y=100
+pg 0.3 id=68 x=71.04 y=100
+pg 0.4 id=79 x=88.992 y=100
+pg 0.5 id=3 x=97.248 y=100
+piece 1 kind=run owner=tspan#5 map=1,0,0,1,0,0 embolden=0 own_color=0 box=105.56800000000001,64.0625,160.2555,120.3125 face=F1 size=32 glyphs=4
+pg 1.0 id=784 x=105.56800000000001 y=100
+pg 1.1 id=81 x=122.19300000000001 y=100
+pg 1.2 id=68 x=138.818 y=100
+pg 1.3 id=79 x=152.28675 y=100

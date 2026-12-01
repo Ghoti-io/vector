@@ -1,0 +1,30 @@
+text-diff 1
+case g06-chunk-several-stretches
+set cases
+load ok
+lower ok
+diagnostics 0 dropped=0
+faces 2
+face F0 name="Ghoti Fixture Arabic Join/Regular" coords=-
+face F1 name="Vector Test/Regular" coords=-
+texts 1
+text 0 element=text#1 layout=0 characters=7 lines=0 glyphs=7 pieces=yes
+glyph 0 ch=1 cp=U+062A id=10 x=264.99999999999994 y=60 size=40 face=F0 adv=13.6 trail=0 base=60 rotate=0 squeeze=0 cell=264.99999999999994,278.59999999999997,28,68 mark=0 flags=-
+glyph 1 ch=0 cp=U+0628 id=7 x=278.59999999999997 y=60 size=40 face=F0 adv=13.6 trail=0 base=60 rotate=0 squeeze=0 cell=278.59999999999997,292.2,28,68 mark=0 flags=-
+glyph 2 ch=3 cp=U+0042 id=35 x=292.2 y=60 size=30 face=F1 adv=18 trail=0 base=60 rotate=0 squeeze=0 cell=292.2,310.2,36,66 mark=0 flags=-
+glyph 3 ch=2 cp=U+0627 id=53 x=310.2 y=60 size=30 face=F0 adv=10.2 trail=0 base=60 rotate=0 squeeze=0 cell=310.2,320.4,36,66 mark=0 flags=-
+glyph 4 ch=5 cp=U+0643 id=30 x=320.4 y=60 size=50 face=F0 adv=17 trail=0 base=60 rotate=0 squeeze=0 cell=320.4,337.4,20,70 mark=0 flags=-
+glyph 5 ch=4 cp=U+0633 id=19 x=337.4 y=60 size=50 face=F0 adv=17 trail=0 base=60 rotate=0 squeeze=0 cell=337.4,354.4,20,70 mark=0 flags=-
+glyph 6 ch=6 cp=U+0041 id=2 x=354.4 y=60 size=40 face=F0 adv=25.6 trail=0 base=60 rotate=0 squeeze=0 cell=354.4,380,28,68 mark=0 flags=-
+piece 0 kind=run owner=text#1 map=1,0,0,1,0,0 embolden=0 own_color=0 box=264.99999999999994,28,292.2,68 face=F0 size=40 glyphs=2
+pg 0.0 id=10 x=264.99999999999994 y=60
+pg 0.1 id=7 x=278.59999999999997 y=60
+piece 1 kind=run owner=tspan#2 map=1,0,0,1,0,0 embolden=0 own_color=0 box=292.2,36,310.2,66 face=F1 size=30 glyphs=1
+pg 1.0 id=35 x=292.2 y=60
+piece 2 kind=run owner=tspan#2 map=1,0,0,1,0,0 embolden=0 own_color=0 box=310.2,36,320.4,66 face=F0 size=30 glyphs=1
+pg 2.0 id=53 x=310.2 y=60
+piece 3 kind=run owner=tspan#3 map=1,0,0,1,0,0 embolden=0 own_color=0 box=320.4,20,354.4,70 face=F0 size=50 glyphs=2
+pg 3.0 id=30 x=320.4 y=60
+pg 3.1 id=19 x=337.4 y=60
+piece 4 kind=run owner=text#1 map=1,0,0,1,0,0 embolden=0 own_color=0 box=354.4,28,380,68 face=F0 size=40 glyphs=1
+pg 4.0 id=2 x=354.4 y=60

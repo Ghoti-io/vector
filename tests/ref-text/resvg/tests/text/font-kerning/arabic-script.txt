@@ -1,0 +1,21 @@
+text-diff 1
+case tests/text/font-kerning/arabic-script
+set resvg
+load ok
+lower ok
+diagnostics 0 dropped=0
+faces 1
+face F0 name="Amiri/Regular" coords=-
+texts 1
+text 0 element=text#4 layout=0 characters=5 lines=0 glyphs=5 pieces=yes
+glyph 0 ch=4 cp=U+0628 id=3732 x=56.60546875 y=100 size=48 face=F0 adv=37.1015625 trail=0 base=100 rotate=0 squeeze=0 cell=56.60546875,93.70703125,46.09375,130.46875 mark=0 flags=-
+glyph 1 ch=3 cp=U+064A id=3687 x=93.70703125 y=100 size=48 face=F0 adv=14.203125 trail=0 base=100 rotate=0 squeeze=0 cell=93.70703125,107.91015625,46.09375,130.46875 mark=0 flags=-
+glyph 2 ch=2 cp=U+0648 id=2383 x=107.91015625 y=100 size=48 face=F0 adv=16.59375 trail=0 base=100 rotate=0 squeeze=0 cell=107.91015625,124.50390625,46.09375,130.46875 mark=0 flags=-
+glyph 3 ch=1 cp=U+0644 id=2264 x=124.50390625 y=100 size=48 face=F0 adv=8.4375 trail=0 base=100 rotate=0 squeeze=0 cell=124.50390625,132.94140625,46.09375,130.46875 mark=0 flags=-
+glyph 4 ch=0 cp=U+0627 id=388 x=132.94140625 y=100 size=48 face=F0 adv=10.453125 trail=0 base=100 rotate=0 squeeze=0 cell=132.94140625,143.39453125,46.09375,130.46875 mark=0 flags=-
+piece 0 kind=run owner=text#4 map=1,0,0,1,0,0 embolden=0 own_color=0 box=56.60546875,46.09375,143.39453125,130.46875 face=F0 size=48 glyphs=5
+pg 0.0 id=3732 x=56.60546875 y=100
+pg 0.1 id=3687 x=93.70703125 y=100
+pg 0.2 id=2383 x=107.91015625 y=100
+pg 0.3 id=2264 x=124.50390625 y=100
+pg 0.4 id=388 x=132.94140625 y=100

@@ -1,0 +1,19 @@
+text-diff 1
+case tests/text/text/percent-value-on-x-and-y
+set resvg
+load ok
+lower ok
+diagnostics 0 dropped=0
+faces 1
+face F0 name="Noto Sans/Regular" coords=-
+texts 1
+text 0 element=text#3 layout=0 characters=4 lines=0 glyphs=4 pieces=yes
+glyph 0 ch=0 cp=U+0054 id=55 x=58 y=50 size=42 face=F0 adv=20.412000000000003 trail=0 base=50 rotate=0 squeeze=0 cell=58,78.412,5.101999999999997,62.306 mark=0 flags=-
+glyph 1 ch=1 cp=U+0065 id=72 x=78.412 y=50 size=42 face=F0 adv=22.848000000000003 trail=0 base=50 rotate=0 squeeze=0 cell=78.412,101.26,5.101999999999997,62.306 mark=0 flags=-
+glyph 2 ch=2 cp=U+0078 id=91 x=101.26 y=50 size=42 face=F0 adv=22.218 trail=0 base=50 rotate=0 squeeze=0 cell=101.26,123.47800000000001,5.101999999999997,62.306 mark=0 flags=-
+glyph 3 ch=3 cp=U+0074 id=87 x=123.47800000000001 y=50 size=42 face=F0 adv=15.162 trail=0 base=50 rotate=0 squeeze=0 cell=123.47800000000001,138.64000000000001,5.101999999999997,62.306 mark=0 flags=-
+piece 0 kind=run owner=text#3 map=1,0,0,1,0,0 embolden=0 own_color=0 box=58,5.101999999999997,138.64000000000001,62.306 face=F0 size=42 glyphs=4
+pg 0.0 id=55 x=58 y=50
+pg 0.1 id=72 x=78.412 y=50
+pg 0.2 id=91 x=101.26 y=50
+pg 0.3 id=87 x=123.47800000000001 y=50

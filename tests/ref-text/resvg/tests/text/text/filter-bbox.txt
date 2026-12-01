@@ -1,0 +1,29 @@
+text-diff 1
+case tests/text/text/filter-bbox
+set resvg
+load ok
+lower ok
+diagnostics 0 dropped=0
+faces 1
+face F0 name="Noto Sans/Regular" coords=-
+texts 2
+text 0 element=text#6 layout=0 characters=4 lines=0 glyphs=4 pieces=yes
+glyph 0 ch=0 cp=U+0054 id=55 x=38.56 y=100 size=64 face=F0 adv=31.104 trail=0 base=100 rotate=0 squeeze=0 cell=38.56,69.66399999999999,31.584000000000003,118.752 mark=0 flags=-
+glyph 1 ch=1 cp=U+0065 id=72 x=69.66399999999999 y=100 size=64 face=F0 adv=34.816 trail=0 base=100 rotate=0 squeeze=0 cell=69.66399999999999,104.47999999999999,31.584000000000003,118.752 mark=0 flags=-
+glyph 2 ch=2 cp=U+0078 id=91 x=104.47999999999999 y=100 size=64 face=F0 adv=33.856 trail=0 base=100 rotate=0 squeeze=0 cell=104.47999999999999,138.33599999999998,31.584000000000003,118.752 mark=0 flags=-
+glyph 3 ch=3 cp=U+0074 id=87 x=138.33599999999998 y=100 size=64 face=F0 adv=23.104 trail=0 base=100 rotate=0 squeeze=0 cell=138.33599999999998,161.44,31.584000000000003,118.752 mark=0 flags=-
+piece 0 kind=run owner=text#6 map=1,0,0,1,0,0 embolden=0 own_color=0 box=38.56,31.584000000000003,161.44,118.752 face=F0 size=64 glyphs=4
+pg 0.0 id=55 x=38.56 y=100
+pg 0.1 id=72 x=69.66399999999999 y=100
+pg 0.2 id=91 x=104.47999999999999 y=100
+pg 0.3 id=87 x=138.33599999999998 y=100
+text 1 element=text#7 layout=0 characters=4 lines=0 glyphs=4 pieces=yes
+glyph 0 ch=0 cp=U+0054 id=55 x=38.56 y=100 size=64 face=F0 adv=31.104 trail=0 base=100 rotate=0 squeeze=0 cell=38.56,69.66399999999999,31.584000000000003,118.752 mark=0 flags=-
+glyph 1 ch=1 cp=U+0065 id=72 x=69.66399999999999 y=100 size=64 face=F0 adv=34.816 trail=0 base=100 rotate=0 squeeze=0 cell=69.66399999999999,104.47999999999999,31.584000000000003,118.752 mark=0 flags=-
+glyph 2 ch=2 cp=U+0078 id=91 x=104.47999999999999 y=100 size=64 face=F0 adv=33.856 trail=0 base=100 rotate=0 squeeze=0 cell=104.47999999999999,138.33599999999998,31.584000000000003,118.752 mark=0 flags=-
+glyph 3 ch=3 cp=U+0074 id=87 x=138.33599999999998 y=100 size=64 face=F0 adv=23.104 trail=0 base=100 rotate=0 squeeze=0 cell=138.33599999999998,161.44,31.584000000000003,118.752 mark=0 flags=-
+piece 0 kind=run owner=text#7 map=1,0,0,1,0,0 embolden=0 own_color=0 box=38.56,31.584000000000003,161.44,118.752 face=F0 size=64 glyphs=4
+pg 0.0 id=55 x=38.56 y=100
+pg 0.1 id=72 x=69.66399999999999 y=100
+pg 0.2 id=91 x=104.47999999999999 y=100
+pg 0.3 id=87 x=138.33599999999998 y=100

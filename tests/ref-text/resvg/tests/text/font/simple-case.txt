@@ -1,0 +1,19 @@
+text-diff 1
+case tests/text/font/simple-case
+set resvg
+load ok
+lower ok
+diagnostics 0 dropped=0
+faces 1
+face F0 name="Noto Serif/Regular" coords=-
+texts 1
+text 0 element=text#3 layout=0 characters=4 lines=0 glyphs=4 pieces=yes
+glyph 0 ch=0 cp=U+0054 id=55 x=32 y=100 size=16 face=F0 adv=9.008000000000001 trail=0 base=100 rotate=0 squeeze=0 cell=32,41.008,82.912,104.672 mark=0 flags=-
+glyph 1 ch=1 cp=U+0065 id=72 x=41.008 y=100 size=16 face=F0 adv=8.56 trail=0 base=100 rotate=0 squeeze=0 cell=41.008,49.568000000000005,82.912,104.672 mark=0 flags=-
+glyph 2 ch=2 cp=U+0078 id=91 x=49.568000000000005 y=100 size=16 face=F0 adv=9.248 trail=0 base=100 rotate=0 squeeze=0 cell=49.568000000000005,58.816,82.912,104.672 mark=0 flags=-
+glyph 3 ch=3 cp=U+0074 id=87 x=58.816 y=100 size=16 face=F0 adv=5.632 trail=0 base=100 rotate=0 squeeze=0 cell=58.816,64.44800000000001,82.912,104.672 mark=0 flags=-
+piece 0 kind=run owner=text#3 map=1,0,0,1,0,0 embolden=0 own_color=0 box=32,82.912,64.44800000000001,104.672 face=F0 size=16 glyphs=4
+pg 0.0 id=55 x=32 y=100
+pg 0.1 id=72 x=41.008 y=100
+pg 0.2 id=91 x=49.568000000000005 y=100
+pg 0.3 id=87 x=58.816 y=100

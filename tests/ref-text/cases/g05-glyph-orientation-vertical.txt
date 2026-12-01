@@ -1,0 +1,27 @@
+text-diff 1
+case g05-glyph-orientation-vertical
+set cases
+load ok
+lower ok
+diagnostics 0 dropped=0
+faces 1
+face F0 name="Vector Test/Regular" coords=-
+texts 2
+text 0 element=text#1 layout=0 characters=3 lines=0 glyphs=3 pieces=yes
+glyph 0 ch=0 cp=U+0041 id=34 x=138 y=49 size=40 face=F0 adv=40 trail=0 base=-138 rotate=0 squeeze=0 cell=130,170,20,60 mark=0 flags=-
+glyph 1 ch=1 cp=U+0042 id=35 x=138 y=90 size=40 face=F0 adv=40 trail=0 base=-138 rotate=0 squeeze=0 cell=130,170,60,100 mark=0 flags=-
+glyph 2 ch=2 cp=U+0043 id=36 x=138 y=131 size=40 face=F0 adv=40 trail=0 base=-138 rotate=0 squeeze=0 cell=130,170,100,140 mark=0 flags=-
+piece 0 kind=run owner=text#1 map=1,0,0,1,0,0 embolden=0 own_color=0 box=130,20,170,140 face=F0 size=40 glyphs=3
+pg 0.0 id=34 x=138 y=49
+pg 0.1 id=35 x=138 y=90
+pg 0.2 id=36 x=138 y=131
+text 1 element=text#2 layout=0 characters=3 lines=0 glyphs=3 pieces=yes
+glyph 0 ch=0 cp=U+0041 id=34 x=238 y=20 size=40 face=F0 adv=24 trail=0 base=-238 rotate=90 squeeze=0 cell=230,270,20,44 mark=0 flags=sideways
+glyph 1 ch=1 cp=U+0042 id=35 x=238 y=44 size=40 face=F0 adv=24 trail=0 base=-238 rotate=90 squeeze=0 cell=230,270,44,68 mark=0 flags=sideways
+glyph 2 ch=2 cp=U+0043 id=36 x=238 y=68 size=40 face=F0 adv=24 trail=0 base=-238 rotate=90 squeeze=0 cell=230,270,68,92 mark=0 flags=sideways
+piece 0 kind=run owner=text#2 map=0,1,-1,0,258,-218 embolden=0 own_color=0 box=230,20,270,44 face=F0 size=40 glyphs=1
+pg 0.0 id=34 x=238 y=20
+piece 1 kind=run owner=text#2 map=0,1,-1,0,282,-194 embolden=0 own_color=0 box=230,44,270,68 face=F0 size=40 glyphs=1
+pg 1.0 id=35 x=238 y=44
+piece 2 kind=run owner=text#2 map=0,1,-1,0,306,-170 embolden=0 own_color=0 box=230,68,270,92 face=F0 size=40 glyphs=1
+pg 2.0 id=36 x=238 y=68

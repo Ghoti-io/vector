@@ -1,0 +1,9 @@
+text-diff 1
+case g08-size-zero-text
+set cases
+load ok
+lower ok
+diagnostics 0 dropped=0
+faces 0
+texts 1
+text 0 element=text#1 layout=0 characters=3 lines=0 glyphs=0 pieces=yes

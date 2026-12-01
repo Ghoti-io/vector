@@ -1,0 +1,21 @@
+text-diff 1
+case tests/text/text/escaped-text-2
+set resvg
+load ok
+lower ok
+diagnostics 0 dropped=0
+faces 1
+face F0 name="Noto Sans/Regular" coords=-
+texts 1
+text 0 element=text#3 layout=0 characters=5 lines=0 glyphs=5 pieces=yes
+glyph 0 ch=0 cp=U+0022 id=5 x=40 y=100 size=40 face=F0 adv=16.32 trail=0 base=100 rotate=0 squeeze=0 cell=40,56.32,57.24,111.72 mark=0 flags=-
+glyph 1 ch=1 cp=U+0026 id=9 x=56.32 y=100 size=40 face=F0 adv=29.28 trail=0 base=100 rotate=0 squeeze=0 cell=56.32,85.6,57.24,111.72 mark=0 flags=-
+glyph 2 ch=2 cp=U+0027 id=10 x=85.6 y=100 size=40 face=F0 adv=9 trail=0 base=100 rotate=0 squeeze=0 cell=85.6,94.6,57.24,111.72 mark=0 flags=-
+glyph 3 ch=3 cp=U+003C id=31 x=94.6 y=100 size=40 face=F0 adv=22.88 trail=0 base=100 rotate=0 squeeze=0 cell=94.6,117.47999999999999,57.24,111.72 mark=0 flags=-
+glyph 4 ch=4 cp=U+003E id=33 x=117.47999999999999 y=100 size=40 face=F0 adv=22.88 trail=0 base=100 rotate=0 squeeze=0 cell=117.47999999999999,140.35999999999999,57.24,111.72 mark=0 flags=-
+piece 0 kind=run owner=text#3 map=1,0,0,1,0,0 embolden=0 own_color=0 box=40,57.24,140.35999999999999,111.72 face=F0 size=40 glyphs=5
+pg 0.0 id=5 x=40 y=100
+pg 0.1 id=9 x=56.32 y=100
+pg 0.2 id=10 x=85.6 y=100
+pg 0.3 id=31 x=94.6 y=100
+pg 0.4 id=33 x=117.47999999999999 y=100

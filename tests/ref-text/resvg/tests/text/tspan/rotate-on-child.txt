@@ -1,0 +1,40 @@
+text-diff 1
+case tests/text/tspan/rotate-on-child
+set resvg
+load ok
+lower ok
+diagnostics 0 dropped=0
+faces 1
+face F0 name="Noto Sans/Regular" coords=-
+texts 1
+text 0 element=text#3 layout=0 characters=12 lines=0 glyphs=12 pieces=yes
+glyph 0 ch=0 cp=U+0054 id=55 x=28 y=100 size=26 face=F0 adv=12.636 trail=0 base=100 rotate=0 squeeze=0 cell=28,40.635999999999996,72.206,107.618 mark=0 flags=-
+glyph 1 ch=1 cp=U+0065 id=72 x=40.635999999999996 y=100 size=26 face=F0 adv=14.144 trail=0 base=100 rotate=0 squeeze=0 cell=40.635999999999996,54.779999999999994,72.206,107.618 mark=0 flags=-
+glyph 2 ch=2 cp=U+0078 id=91 x=54.779999999999994 y=100 size=26 face=F0 adv=13.754 trail=0 base=100 rotate=0 squeeze=0 cell=54.779999999999994,68.53399999999999,72.206,107.618 mark=0 flags=-
+glyph 3 ch=3 cp=U+0074 id=87 x=68.53399999999999 y=100 size=26 face=F0 adv=9.386 trail=0 base=100 rotate=0 squeeze=0 cell=68.53399999999999,77.91999999999999,72.206,107.618 mark=0 flags=-
+glyph 4 ch=4 cp=U+0054 id=55 x=77.91999999999999 y=100 size=26 face=F0 adv=12.636 trail=0 base=100 rotate=25 squeeze=0 cell=77.91999999999999,90.55599999999998,72.206,107.618 mark=0 flags=-
+glyph 5 ch=5 cp=U+0065 id=72 x=90.55599999999998 y=100 size=26 face=F0 adv=14.144 trail=0 base=100 rotate=25 squeeze=0 cell=90.55599999999998,104.69999999999999,72.206,107.618 mark=0 flags=-
+glyph 6 ch=6 cp=U+0078 id=91 x=104.69999999999999 y=100 size=26 face=F0 adv=13.754 trail=0 base=100 rotate=25 squeeze=0 cell=104.69999999999999,118.454,72.206,107.618 mark=0 flags=-
+glyph 7 ch=7 cp=U+0074 id=87 x=118.454 y=100 size=26 face=F0 adv=9.386 trail=0 base=100 rotate=25 squeeze=0 cell=118.454,127.83999999999999,72.206,107.618 mark=0 flags=-
+glyph 8 ch=8 cp=U+0054 id=55 x=127.83999999999999 y=100 size=26 face=F0 adv=12.636 trail=0 base=100 rotate=0 squeeze=0 cell=127.83999999999999,140.476,72.206,107.618 mark=0 flags=-
+glyph 9 ch=9 cp=U+0065 id=72 x=140.476 y=100 size=26 face=F0 adv=14.144 trail=0 base=100 rotate=0 squeeze=0 cell=140.476,154.62,72.206,107.618 mark=0 flags=-
+glyph 10 ch=10 cp=U+0078 id=91 x=154.62 y=100 size=26 face=F0 adv=13.754 trail=0 base=100 rotate=0 squeeze=0 cell=154.62,168.374,72.206,107.618 mark=0 flags=-
+glyph 11 ch=11 cp=U+0074 id=87 x=168.374 y=100 size=26 face=F0 adv=9.386 trail=0 base=100 rotate=0 squeeze=0 cell=168.374,177.76,72.206,107.618 mark=0 flags=-
+piece 0 kind=run owner=text#3 map=1,0,0,1,0,0 embolden=0 own_color=0 box=28,72.206,77.91999999999999,107.618 face=F0 size=26 glyphs=4
+pg 0.0 id=55 x=28 y=100
+pg 0.1 id=72 x=40.635999999999996 y=100
+pg 0.2 id=91 x=54.779999999999994 y=100
+pg 0.3 id=87 x=68.53399999999999 y=100
+piece 1 kind=run owner=tspan#4 map=0.9063077870366527,0.4226182617406984,-0.42261826174070194,0.9063077870366492,49.56232340817419,-23.561193658500287 embolden=0 own_color=0 box=77.91999999999999,72.206,90.55599999999998,107.618 face=F0 size=26 glyphs=1
+pg 1.0 id=55 x=77.91999999999999 y=100
+piece 2 kind=run owner=tspan#4 map=0.9063077870366527,0.4226182617406984,-0.42261826174070194,0.9063077870366492,50.74621821117908,-28.901398013855754 embolden=0 own_color=0 box=90.55599999999998,72.206,104.69999999999999,107.618 face=F0 size=26 glyphs=1
+pg 2.0 id=72 x=90.55599999999998 y=100
+piece 3 kind=run owner=tspan#4 map=0.9063077870366527,0.42261826174070194,-0.42261826174070194,0.9063077870366527,52.07140087133269,-34.87891070791622 embolden=0 own_color=0 box=104.69999999999999,72.206,118.454,107.618 face=F0 size=26 glyphs=1
+pg 3.0 id=91 x=104.69999999999999 y=100
+piece 4 kind=run owner=tspan#4 map=0.9063077870366527,0.42261826174070194,-0.42261826174070194,0.9063077870366527,53.36004356843061,-40.69160227989778 embolden=0 own_color=0 box=118.454,72.206,127.83999999999999,107.618 face=F0 size=26 glyphs=1
+pg 4.0 id=87 x=118.454 y=100
+piece 5 kind=run owner=text#3 map=1,0,0,1,0,0 embolden=0 own_color=0 box=127.83999999999999,72.206,177.76,107.618 face=F0 size=26 glyphs=4
+pg 5.0 id=55 x=127.83999999999999 y=100
+pg 5.1 id=72 x=140.476 y=100
+pg 5.2 id=91 x=154.62 y=100
+pg 5.3 id=87 x=168.374 y=100

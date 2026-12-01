@@ -1,0 +1,39 @@
+text-diff 1
+case x02-spacing-trim-space-all
+set cases
+load ok
+lower ok
+diagnostics 0 dropped=0
+faces 1
+face F0 name="Ghoti Fixture Vertical Text/Regular" coords=-
+texts 1
+text 0 element=text#1 layout=0 characters=14 lines=0 glyphs=14 pieces=yes
+glyph 0 ch=0 cp=U+65E5 id=1 x=10 y=60 size=40 face=F0 adv=40 trail=0 base=60 rotate=0 squeeze=0 cell=10,50,24.799999999999997,64.8 mark=0 flags=-
+glyph 1 ch=1 cp=U+672C id=2 x=50 y=60 size=40 face=F0 adv=40 trail=0 base=60 rotate=0 squeeze=0 cell=50,90,24.799999999999997,64.8 mark=0 flags=-
+glyph 2 ch=2 cp=U+3001 id=5 x=90 y=60 size=40 face=F0 adv=40 trail=0 base=60 rotate=0 squeeze=0 cell=90,130,24.799999999999997,64.8 mark=0 flags=-
+glyph 3 ch=3 cp=U+3002 id=6 x=130 y=60 size=40 face=F0 adv=40 trail=0 base=60 rotate=0 squeeze=0 cell=130,170,24.799999999999997,64.8 mark=0 flags=-
+glyph 4 ch=4 cp=U+300C id=7 x=170 y=60 size=40 face=F0 adv=40 trail=0 base=60 rotate=0 squeeze=0 cell=170,210,24.799999999999997,64.8 mark=0 flags=-
+glyph 5 ch=5 cp=U+65E5 id=1 x=210 y=60 size=40 face=F0 adv=40 trail=0 base=60 rotate=0 squeeze=0 cell=210,250,24.799999999999997,64.8 mark=0 flags=-
+glyph 6 ch=6 cp=U+300D id=8 x=250 y=60 size=40 face=F0 adv=40 trail=0 base=60 rotate=0 squeeze=0 cell=250,290,24.799999999999997,64.8 mark=0 flags=-
+glyph 7 ch=7 cp=U+300C id=7 x=290 y=60 size=40 face=F0 adv=40 trail=0 base=60 rotate=0 squeeze=0 cell=290,330,24.799999999999997,64.8 mark=0 flags=-
+glyph 8 ch=8 cp=U+300C id=7 x=330 y=60 size=40 face=F0 adv=40 trail=0 base=60 rotate=0 squeeze=0 cell=330,370,24.799999999999997,64.8 mark=0 flags=-
+glyph 9 ch=9 cp=U+672C id=2 x=370 y=60 size=40 face=F0 adv=40 trail=0 base=60 rotate=0 squeeze=0 cell=370,410,24.799999999999997,64.8 mark=0 flags=-
+glyph 10 ch=10 cp=U+300D id=8 x=410 y=60 size=40 face=F0 adv=40 trail=0 base=60 rotate=0 squeeze=0 cell=410,450,24.799999999999997,64.8 mark=0 flags=-
+glyph 11 ch=11 cp=U+300D id=8 x=450 y=60 size=40 face=F0 adv=40 trail=0 base=60 rotate=0 squeeze=0 cell=450,490,24.799999999999997,64.8 mark=0 flags=-
+glyph 12 ch=12 cp=U+3002 id=6 x=490 y=60 size=40 face=F0 adv=40 trail=0 base=60 rotate=0 squeeze=0 cell=490,530,24.799999999999997,64.8 mark=0 flags=-
+glyph 13 ch=13 cp=U+3001 id=5 x=530 y=60 size=40 face=F0 adv=40 trail=0 base=60 rotate=0 squeeze=0 cell=530,570,24.799999999999997,64.8 mark=0 flags=-
+piece 0 kind=run owner=text#1 map=1,0,0,1,0,0 embolden=0 own_color=0 box=10,24.799999999999997,570,64.8 face=F0 size=40 glyphs=14
+pg 0.0 id=1 x=10 y=60
+pg 0.1 id=2 x=50 y=60
+pg 0.2 id=5 x=90 y=60
+pg 0.3 id=6 x=130 y=60
+pg 0.4 id=7 x=170 y=60
+pg 0.5 id=1 x=210 y=60
+pg 0.6 id=8 x=250 y=60
+pg 0.7 id=7 x=290 y=60
+pg 0.8 id=7 x=330 y=60
+pg 0.9 id=2 x=370 y=60
+pg 0.10 id=8 x=410 y=60
+pg 0.11 id=8 x=450 y=60
+pg 0.12 id=6 x=490 y=60
+pg 0.13 id=5 x=530 y=60

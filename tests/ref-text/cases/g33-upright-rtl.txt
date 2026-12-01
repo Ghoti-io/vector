@@ -1,0 +1,17 @@
+text-diff 1
+case g33-upright-rtl
+set cases
+load ok
+lower ok
+diagnostics 0 dropped=0
+faces 1
+face F0 name="Ghoti Fixture Arabic Join/Regular" coords=-
+texts 1
+text 0 element=text#1 layout=0 characters=3 lines=0 glyphs=3 pieces=yes
+glyph 0 ch=0 cp=U+0628 id=5 x=193.2 y=-74 size=40 face=F0 adv=40 trail=0 base=-188 rotate=0 squeeze=0 cell=180,220,-100,-60 mark=0 flags=-
+glyph 1 ch=1 cp=U+062A id=9 x=193.2 y=-33.2 size=40 face=F0 adv=40 trail=0 base=-188 rotate=0 squeeze=0 cell=180,220,-60,-20 mark=0 flags=-
+glyph 2 ch=2 cp=U+0627 id=53 x=193.2 y=12.400000000000006 size=40 face=F0 adv=40 trail=0 base=-188 rotate=0 squeeze=0 cell=180,220,-20,20 mark=0 flags=-
+piece 0 kind=run owner=text#1 map=1,0,0,1,0,0 embolden=0 own_color=0 box=180,-100,220,20 face=F0 size=40 glyphs=3
+pg 0.0 id=5 x=193.2 y=-74
+pg 0.1 id=9 x=193.2 y=-33.2
+pg 0.2 id=53 x=193.2 y=12.400000000000006

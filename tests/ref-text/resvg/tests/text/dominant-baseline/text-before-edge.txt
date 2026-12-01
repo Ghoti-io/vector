@@ -1,0 +1,20 @@
+text-diff 1
+case tests/text/dominant-baseline/text-before-edge
+set resvg
+load ok
+lower ok
+diagnostics 1 dropped=0
+diag 0 severity=1 code=17 detail=0 line=8 column=11 element=text message="a declaration or presentation attribute is not a value of its property and was dropped"
+faces 1
+face F0 name="Noto Sans/Regular" coords=-
+texts 1
+text 0 element=text#3 layout=0 characters=4 lines=0 glyphs=4 pieces=yes
+glyph 0 ch=0 cp=U+0054 id=55 x=65.44000000000001 y=138.48399999999998 size=36 face=F0 adv=17.496 trail=0 base=138.48399999999998 rotate=0 squeeze=0 cell=65.44000000000001,82.936,99.99999999999999,149.03199999999998 mark=0 flags=-
+glyph 1 ch=1 cp=U+0065 id=72 x=82.936 y=138.48399999999998 size=36 face=F0 adv=19.584 trail=0 base=138.48399999999998 rotate=0 squeeze=0 cell=82.936,102.52,99.99999999999999,149.03199999999998 mark=0 flags=-
+glyph 2 ch=2 cp=U+0078 id=91 x=102.52 y=138.48399999999998 size=36 face=F0 adv=19.043999999999997 trail=0 base=138.48399999999998 rotate=0 squeeze=0 cell=102.52,121.56399999999998,99.99999999999999,149.03199999999998 mark=0 flags=-
+glyph 3 ch=3 cp=U+0074 id=87 x=121.56399999999998 y=138.48399999999998 size=36 face=F0 adv=12.995999999999999 trail=0 base=138.48399999999998 rotate=0 squeeze=0 cell=121.56399999999998,134.56,99.99999999999999,149.03199999999998 mark=0 flags=-
+piece 0 kind=run owner=text#3 map=1,0,0,1,0,0 embolden=0 own_color=0 box=65.44000000000001,99.99999999999999,134.56,149.03199999999998 face=F0 size=36 glyphs=4
+pg 0.0 id=55 x=65.44000000000001 y=138.48399999999998
+pg 0.1 id=72 x=82.936 y=138.48399999999998
+pg 0.2 id=91 x=102.52 y=138.48399999999998
+pg 0.3 id=87 x=121.56399999999998 y=138.48399999999998

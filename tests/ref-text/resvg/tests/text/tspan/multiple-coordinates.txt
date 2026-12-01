@@ -1,0 +1,21 @@
+text-diff 1
+case tests/text/tspan/multiple-coordinates
+set resvg
+load ok
+lower ok
+diagnostics 0 dropped=0
+faces 1
+face F0 name="Noto Sans/Regular" coords=-
+texts 1
+text 0 element=text#3 layout=0 characters=4 lines=0 glyphs=4 pieces=yes
+glyph 0 ch=0 cp=U+0054 id=55 x=33 y=100 size=64 face=F0 adv=35.584 trail=0 base=100 rotate=0 squeeze=0 cell=33,68.584,31.584000000000003,118.752 mark=0 flags=-
+glyph 1 ch=1 cp=U+0065 id=72 x=68.584 y=50 size=64 face=F0 adv=36.096000000000004 trail=0 base=50 rotate=0 squeeze=0 cell=68.584,104.68,-18.415999999999997,68.752 mark=0 flags=-
+glyph 2 ch=2 cp=U+0078 id=91 x=104.68 y=120 size=64 face=F0 adv=33.856 trail=0 base=120 rotate=0 squeeze=0 cell=104.68,138.536,51.584,138.752 mark=0 flags=-
+glyph 3 ch=3 cp=U+0074 id=87 x=138.536 y=120 size=64 face=F0 adv=23.104 trail=0 base=120 rotate=0 squeeze=0 cell=138.536,161.64,51.584,138.752 mark=0 flags=-
+piece 0 kind=run owner=tspan#4 map=1,0,0,1,0,0 embolden=0 own_color=0 box=33,31.584000000000003,68.584,118.752 face=F0 size=64 glyphs=1
+pg 0.0 id=55 x=33 y=100
+piece 1 kind=run owner=tspan#5 map=1,0,0,1,0,0 embolden=0 own_color=0 box=68.584,-18.415999999999997,138.536,138.752 face=F0 size=64 glyphs=2
+pg 1.0 id=72 x=68.584 y=50
+pg 1.1 id=91 x=104.68 y=120
+piece 2 kind=run owner=text#3 map=1,0,0,1,0,0 embolden=0 own_color=0 box=138.536,51.584,161.64,138.752 face=F0 size=64 glyphs=1
+pg 2.0 id=87 x=138.536 y=120

@@ -1,0 +1,9 @@
+text-diff 1
+case g42-shape-outside-shape
+set cases
+load ok
+lower ok
+diagnostics 1 dropped=0
+diag 0 severity=2 code=7 detail=5 line=2 column=53 element=text message="a shape-inside of a value this does not read (outside-shape, an image, display)"
+faces 0
+texts 0

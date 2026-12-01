@@ -1,0 +1,19 @@
+text-diff 1
+case d01-negative-kern
+set cases
+load ok
+lower ok
+diagnostics 0 dropped=0
+faces 1
+face F0 name="Ghoti Fixture Layout GPOS/Regular" coords=-
+texts 1
+text 0 element=text#1 layout=0 characters=4 lines=0 glyphs=4 pieces=yes
+glyph 0 ch=0 cp=U+0041 id=2 x=10 y=80 size=40 face=F0 adv=24.8 trail=-14 base=80 rotate=0 squeeze=0 cell=10,20.799999999999997,48,88 mark=0 flags=-
+glyph 1 ch=1 cp=U+0056 id=3 x=20.799999999999997 y=80 size=40 face=F0 adv=28 trail=-14 base=80 rotate=0 squeeze=0 cell=20.799999999999997,34.8,48,88 mark=0 flags=-
+glyph 2 ch=2 cp=U+0041 id=2 x=34.8 y=80 size=40 face=F0 adv=24.8 trail=-14 base=80 rotate=0 squeeze=0 cell=34.8,45.599999999999994,48,88 mark=0 flags=-
+glyph 3 ch=3 cp=U+0056 id=3 x=45.599999999999994 y=80 size=40 face=F0 adv=28 trail=-14 base=80 rotate=0 squeeze=0 cell=45.599999999999994,59.599999999999994,48,88 mark=0 flags=-
+piece 0 kind=run owner=text#1 map=1,0,0,1,0,0 embolden=0 own_color=0 box=10,48,73.6,88 face=F0 size=40 glyphs=4
+pg 0.0 id=2 x=10 y=80
+pg 0.1 id=3 x=20.799999999999997 y=80
+pg 0.2 id=2 x=34.8 y=80
+pg 0.3 id=3 x=45.599999999999994 y=80

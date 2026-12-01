@@ -1,0 +1,20 @@
+text-diff 1
+case svg-lower/partial-refusals
+set lower
+load ok
+lower ok
+diagnostics 1 dropped=0
+diag 0 severity=2 code=7 detail=8 line=8 column=3 element=foreignObject message="foreignObject content is never rendered by this library"
+faces 1
+face F0 name="Vector Test/Regular" coords=-
+texts 1
+text 0 element=text#8 layout=0 characters=4 lines=0 glyphs=4 pieces=yes
+glyph 0 ch=0 cp=U+0074 id=85 x=24 y=56 size=16 face=F0 adv=9.6 trail=0 base=56 rotate=0 squeeze=0 cell=24,33.6,43.2,59.2 mark=0 flags=-
+glyph 1 ch=1 cp=U+0065 id=70 x=33.6 y=56 size=16 face=F0 adv=9.6 trail=0 base=56 rotate=0 squeeze=0 cell=33.6,43.2,43.2,59.2 mark=0 flags=-
+glyph 2 ch=2 cp=U+0078 id=89 x=43.2 y=56 size=16 face=F0 adv=9.6 trail=0 base=56 rotate=0 squeeze=0 cell=43.2,52.800000000000004,43.2,59.2 mark=0 flags=-
+glyph 3 ch=3 cp=U+0074 id=85 x=52.800000000000004 y=56 size=16 face=F0 adv=9.6 trail=0 base=56 rotate=0 squeeze=0 cell=52.800000000000004,62.400000000000006,43.2,59.2 mark=0 flags=-
+piece 0 kind=run owner=text#8 map=1,0,0,1,0,0 embolden=0 own_color=0 box=24,43.2,62.400000000000006,59.2 face=F0 size=16 glyphs=4
+pg 0.0 id=85 x=24 y=56
+pg 0.1 id=70 x=33.6 y=56
+pg 0.2 id=89 x=43.2 y=56
+pg 0.3 id=85 x=52.800000000000004 y=56

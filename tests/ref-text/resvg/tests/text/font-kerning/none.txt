@@ -1,0 +1,25 @@
+text-diff 1
+case tests/text/font-kerning/none
+set resvg
+load ok
+lower ok
+diagnostics 0 dropped=0
+faces 1
+face F0 name="Noto Sans/Regular" coords=-
+texts 2
+text 0 element=text#3 layout=0 characters=3 lines=0 glyphs=3 pieces=yes
+glyph 0 ch=0 cp=U+0041 id=36 x=100 y=100 size=42 face=F0 adv=25.158 trail=0 base=100 rotate=0 squeeze=0 cell=100,125.158,55.102,112.306 mark=0 flags=-
+glyph 1 ch=1 cp=U+0056 id=57 x=125.158 y=100 size=42 face=F0 adv=23.520000000000003 trail=0 base=100 rotate=0 squeeze=0 cell=125.158,148.678,55.102,112.306 mark=0 flags=-
+glyph 2 ch=2 cp=U+0041 id=36 x=148.678 y=100 size=42 face=F0 adv=26.838 trail=0 base=100 rotate=0 squeeze=0 cell=148.678,175.516,55.102,112.306 mark=0 flags=-
+piece 0 kind=run owner=text#3 map=1,0,0,1,0,0 embolden=0 own_color=0 box=100,55.102,175.516,112.306 face=F0 size=42 glyphs=3
+pg 0.0 id=36 x=100 y=100
+pg 0.1 id=57 x=125.158 y=100
+pg 0.2 id=36 x=148.678 y=100
+text 1 element=text#4 layout=0 characters=3 lines=0 glyphs=3 pieces=yes
+glyph 0 ch=0 cp=U+0041 id=36 x=100 y=100 size=42 face=F0 adv=26.838 trail=0 base=100 rotate=0 squeeze=0 cell=100,126.838,55.102,112.306 mark=0 flags=-
+glyph 1 ch=1 cp=U+0056 id=57 x=126.838 y=100 size=42 face=F0 adv=25.200000000000003 trail=0 base=100 rotate=0 squeeze=0 cell=126.838,152.038,55.102,112.306 mark=0 flags=-
+glyph 2 ch=2 cp=U+0041 id=36 x=152.038 y=100 size=42 face=F0 adv=26.838 trail=0 base=100 rotate=0 squeeze=0 cell=152.038,178.876,55.102,112.306 mark=0 flags=-
+piece 0 kind=run owner=text#4 map=1,0,0,1,0,0 embolden=0 own_color=0 box=100,55.102,178.876,112.306 face=F0 size=42 glyphs=3
+pg 0.0 id=36 x=100 y=100
+pg 0.1 id=57 x=126.838 y=100
+pg 0.2 id=36 x=152.038 y=100

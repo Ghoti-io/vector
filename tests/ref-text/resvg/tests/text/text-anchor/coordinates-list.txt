@@ -1,0 +1,30 @@
+text-diff 1
+case tests/text/text-anchor/coordinates-list
+set resvg
+load ok
+lower ok
+diagnostics 0 dropped=0
+faces 1
+face F0 name="Noto Sans/Regular" coords=-
+texts 2
+text 0 element=text#3 layout=0 characters=4 lines=0 glyphs=4 pieces=yes
+glyph 0 ch=0 cp=U+0054 id=55 x=93.884 y=100 size=22 face=F0 adv=12.232 trail=0 base=100 rotate=0 squeeze=0 cell=93.884,106.116,76.482,106.446 mark=0 flags=-
+glyph 1 ch=1 cp=U+0065 id=72 x=96.458 y=120 size=22 face=F0 adv=11.968 trail=0 base=120 rotate=0 squeeze=0 cell=96.458,108.426,96.482,126.446 mark=0 flags=-
+glyph 2 ch=2 cp=U+0078 id=91 x=108.426 y=120 size=22 face=F0 adv=11.638 trail=0 base=120 rotate=0 squeeze=0 cell=108.426,120.064,96.482,126.446 mark=0 flags=-
+glyph 3 ch=3 cp=U+0074 id=87 x=120.064 y=120 size=22 face=F0 adv=7.941999999999999 trail=0 base=120 rotate=0 squeeze=0 cell=120.064,128.006,96.482,126.446 mark=0 flags=-
+piece 0 kind=run owner=text#3 map=1,0,0,1,0,0 embolden=0 own_color=0 box=93.884,76.482,106.116,106.446 face=F0 size=22 glyphs=1
+pg 0.0 id=55 x=93.884 y=100
+piece 1 kind=run owner=tspan#4 map=1,0,0,1,0,0 embolden=0 own_color=0 box=96.458,96.482,128.006,126.446 face=F0 size=22 glyphs=3
+pg 1.0 id=72 x=96.458 y=120
+pg 1.1 id=91 x=108.426 y=120
+pg 1.2 id=87 x=120.064 y=120
+text 1 element=text#5 layout=0 characters=4 lines=0 glyphs=4 pieces=yes
+glyph 0 ch=0 cp=U+0054 id=55 x=93.884 y=100 size=22 face=F0 adv=12.232 trail=0 base=100 rotate=0 squeeze=0 cell=93.884,106.116,76.482,106.446 mark=0 flags=-
+glyph 1 ch=1 cp=U+0065 id=72 x=96.458 y=120 size=22 face=F0 adv=11.968 trail=0 base=120 rotate=0 squeeze=0 cell=96.458,108.426,96.482,126.446 mark=0 flags=-
+glyph 2 ch=2 cp=U+0078 id=91 x=108.426 y=120 size=22 face=F0 adv=11.638 trail=0 base=120 rotate=0 squeeze=0 cell=108.426,120.064,96.482,126.446 mark=0 flags=-
+glyph 3 ch=3 cp=U+0074 id=87 x=120.064 y=120 size=22 face=F0 adv=7.941999999999999 trail=0 base=120 rotate=0 squeeze=0 cell=120.064,128.006,96.482,126.446 mark=0 flags=-
+piece 0 kind=run owner=text#5 map=1,0,0,1,0,0 embolden=0 own_color=0 box=93.884,76.482,128.006,126.446 face=F0 size=22 glyphs=4
+pg 0.0 id=55 x=93.884 y=100
+pg 0.1 id=72 x=96.458 y=120
+pg 0.2 id=91 x=108.426 y=120
+pg 0.3 id=87 x=120.064 y=120

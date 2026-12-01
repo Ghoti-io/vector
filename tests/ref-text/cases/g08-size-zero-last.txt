@@ -1,0 +1,15 @@
+text-diff 1
+case g08-size-zero-last
+set cases
+load ok
+lower ok
+diagnostics 0 dropped=0
+faces 1
+face F0 name="Vector Test/Regular" coords=-
+texts 1
+text 0 element=text#1 layout=0 characters=5 lines=0 glyphs=2 pieces=yes
+glyph 0 ch=0 cp=U+0041 id=34 x=10 y=60 size=40 face=F0 adv=24 trail=0 base=60 rotate=0 squeeze=0 cell=10,34,28,68 mark=0 flags=-
+glyph 1 ch=1 cp=U+0042 id=35 x=34 y=60 size=40 face=F0 adv=24 trail=0 base=60 rotate=0 squeeze=0 cell=34,58,28,68 mark=0 flags=-
+piece 0 kind=run owner=text#1 map=1,0,0,1,0,0 embolden=0 own_color=0 box=10,28,58,68 face=F0 size=40 glyphs=2
+pg 0.0 id=34 x=10 y=60
+pg 0.1 id=35 x=34 y=60

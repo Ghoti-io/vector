@@ -1,0 +1,41 @@
+text-diff 1
+case tests/text/dominant-baseline/equal-alignment-baseline-on-tspan
+set resvg
+load ok
+lower ok
+diagnostics 0 dropped=0
+faces 1
+face F0 name="Noto Sans/Regular" coords=-
+texts 1
+text 0 element=text#3 layout=0 characters=14 lines=0 glyphs=14 pieces=yes
+glyph 0 ch=0 cp=U+0053 id=54 x=22.296000000000006 y=118.8144 size=22 face=F0 adv=12.078 trail=0 base=118.8144 rotate=0 squeeze=0 cell=22.296000000000006,34.37400000000001,95.2964,125.2604 mark=0 flags=-
+glyph 1 ch=1 cp=U+006F id=82 x=34.37400000000001 y=118.8144 size=22 face=F0 adv=13.309999999999999 trail=0 base=118.8144 rotate=0 squeeze=0 cell=34.37400000000001,47.68400000000001,95.2964,125.2604 mark=0 flags=-
+glyph 2 ch=2 cp=U+006D id=80 x=47.68400000000001 y=118.8144 size=22 face=F0 adv=20.57 trail=0 base=118.8144 rotate=0 squeeze=0 cell=47.68400000000001,68.254,95.2964,125.2604 mark=0 flags=-
+glyph 3 ch=3 cp=U+0065 id=72 x=68.254 y=118.8144 size=22 face=F0 adv=12.408 trail=0 base=118.8144 rotate=0 squeeze=0 cell=68.254,80.66199999999999,95.2964,125.2604 mark=0 flags=-
+glyph 4 ch=4 cp=U+0020 id=3 x=80.66199999999999 y=118.8144 size=22 face=F0 adv=5.72 trail=0 base=118.8144 rotate=0 squeeze=0 cell=80.66199999999999,86.38199999999999,95.2964,125.2604 mark=0 flags=-
+glyph 5 ch=5 cp=U+006C id=79 x=86.38199999999999 y=118.8144 size=22 face=F0 adv=5.675999999999999 trail=0 base=118.8144 rotate=0 squeeze=0 cell=86.38199999999999,92.05799999999998,95.2964,125.2604 mark=0 flags=-
+glyph 6 ch=6 cp=U+006F id=82 x=92.05799999999998 y=118.8144 size=22 face=F0 adv=13.309999999999999 trail=0 base=118.8144 rotate=0 squeeze=0 cell=92.05799999999998,105.36799999999998,95.2964,125.2604 mark=0 flags=-
+glyph 7 ch=7 cp=U+006E id=81 x=105.36799999999998 y=118.8144 size=22 face=F0 adv=13.596 trail=0 base=118.8144 rotate=0 squeeze=0 cell=105.36799999999998,118.96399999999998,95.2964,125.2604 mark=0 flags=-
+glyph 8 ch=8 cp=U+0067 id=74 x=118.96399999999998 y=118.8144 size=22 face=F0 adv=13.53 trail=0 base=118.8144 rotate=0 squeeze=0 cell=118.96399999999998,132.49399999999997,95.2964,125.2604 mark=0 flags=-
+glyph 9 ch=9 cp=U+0020 id=3 x=132.49399999999997 y=118.8144 size=22 face=F0 adv=5.72 trail=0 base=118.8144 rotate=0 squeeze=0 cell=132.49399999999997,138.214,95.2964,125.2604 mark=0 flags=-
+glyph 10 ch=10 cp=U+0074 id=87 x=138.214 y=118.8144 size=22 face=F0 adv=7.941999999999999 trail=0 base=118.8144 rotate=0 squeeze=0 cell=138.214,146.156,95.2964,125.2604 mark=0 flags=-
+glyph 11 ch=11 cp=U+0065 id=72 x=146.156 y=118.8144 size=22 face=F0 adv=11.968 trail=0 base=118.8144 rotate=0 squeeze=0 cell=146.156,158.12399999999997,95.2964,125.2604 mark=0 flags=-
+glyph 12 ch=12 cp=U+0078 id=91 x=158.12399999999997 y=118.8144 size=22 face=F0 adv=11.638 trail=0 base=118.8144 rotate=0 squeeze=0 cell=158.12399999999997,169.762,95.2964,125.2604 mark=0 flags=-
+glyph 13 ch=13 cp=U+0074 id=87 x=169.762 y=118.8144 size=22 face=F0 adv=7.941999999999999 trail=0 base=118.8144 rotate=0 squeeze=0 cell=169.762,177.704,95.2964,125.2604 mark=0 flags=-
+piece 0 kind=run owner=text#3 map=1,0,0,1,0,0 embolden=0 own_color=0 box=22.296000000000006,95.2964,86.38199999999999,125.2604 face=F0 size=22 glyphs=5
+pg 0.0 id=54 x=22.296000000000006 y=118.8144
+pg 0.1 id=82 x=34.37400000000001 y=118.8144
+pg 0.2 id=80 x=47.68400000000001 y=118.8144
+pg 0.3 id=72 x=68.254 y=118.8144
+pg 0.4 id=3 x=80.66199999999999 y=118.8144
+piece 1 kind=run owner=tspan#4 map=1,0,0,1,0,0 embolden=0 own_color=0 box=86.38199999999999,95.2964,132.49399999999997,125.2604 face=F0 size=22 glyphs=4
+pg 1.0 id=79 x=86.38199999999999 y=118.8144
+pg 1.1 id=82 x=92.05799999999998 y=118.8144
+pg 1.2 id=81 x=105.36799999999998 y=118.8144
+pg 1.3 id=74 x=118.96399999999998 y=118.8144
+piece 2 kind=run owner=text#3 map=1,0,0,1,0,0 embolden=0 own_color=0 box=132.49399999999997,95.2964,177.704,125.2604 face=F0 size=22 glyphs=5
+pg 2.0 id=3 x=132.49399999999997 y=118.8144
+pg 2.1 id=87 x=138.214 y=118.8144
+pg 2.2 id=72 x=146.156 y=118.8144
+pg 2.3 id=91 x=158.12399999999997 y=118.8144
+pg 2.4 id=87 x=169.762 y=118.8144

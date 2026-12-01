@@ -1,0 +1,19 @@
+text-diff 1
+case tests/text/textLength/75percent
+set resvg
+load ok
+lower ok
+diagnostics 0 dropped=0
+faces 1
+face F0 name="Noto Sans/Regular" coords=-
+texts 1
+text 0 element=text#3 layout=0 characters=4 lines=0 glyphs=4 pieces=yes
+glyph 0 ch=0 cp=U+0054 id=55 x=20 y=100 size=48 face=F0 adv=23.328 trail=0 base=100 rotate=0 squeeze=0 cell=20,43.328,48.688,114.064 mark=0 flags=-
+glyph 1 ch=1 cp=U+0065 id=72 x=62.608000000000004 y=100 size=48 face=F0 adv=26.112000000000002 trail=0 base=100 rotate=0 squeeze=0 cell=62.608000000000004,88.72,48.688,114.064 mark=0 flags=-
+glyph 2 ch=2 cp=U+0078 id=91 x=108 y=100 size=48 face=F0 adv=25.392 trail=0 base=100 rotate=0 squeeze=0 cell=108,133.392,48.688,114.064 mark=0 flags=-
+glyph 3 ch=3 cp=U+0074 id=87 x=152.672 y=100 size=48 face=F0 adv=17.328 trail=0 base=100 rotate=0 squeeze=0 cell=152.672,170,48.688,114.064 mark=0 flags=-
+piece 0 kind=run owner=text#3 map=1,0,0,1,0,0 embolden=0 own_color=0 box=20,48.688,170,114.064 face=F0 size=48 glyphs=4
+pg 0.0 id=55 x=20 y=100
+pg 0.1 id=72 x=62.608000000000004 y=100
+pg 0.2 id=91 x=108 y=100
+pg 0.3 id=87 x=152.672 y=100

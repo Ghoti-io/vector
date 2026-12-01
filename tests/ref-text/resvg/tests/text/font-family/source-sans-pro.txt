@@ -1,0 +1,19 @@
+text-diff 1
+case tests/text/font-family/source-sans-pro
+set resvg
+load ok
+lower ok
+diagnostics 0 dropped=0
+faces 1
+face F0 name="Source Sans Pro/Regular" coords=-
+texts 1
+text 0 element=text#2 layout=0 characters=4 lines=0 glyphs=4 pieces=yes
+glyph 0 ch=0 cp=U+0054 id=21 x=65.58000000000001 y=100 size=40 face=F0 adv=18.8 trail=0 base=100 rotate=0 squeeze=0 cell=65.58000000000001,84.38000000000001,59.04,116 mark=0 flags=-
+glyph 1 ch=1 cp=U+0065 id=32 x=84.38000000000001 y=100 size=40 face=F0 adv=19.56 trail=0 base=100 rotate=0 squeeze=0 cell=84.38000000000001,103.94,59.04,116 mark=0 flags=-
+glyph 2 ch=2 cp=U+0078 id=51 x=103.94 y=100 size=40 face=F0 adv=16.92 trail=0 base=100 rotate=0 squeeze=0 cell=103.94,120.85999999999999,59.04,116 mark=0 flags=-
+glyph 3 ch=3 cp=U+0074 id=47 x=120.85999999999999 y=100 size=40 face=F0 adv=13.56 trail=0 base=100 rotate=0 squeeze=0 cell=120.85999999999999,134.42,59.04,116 mark=0 flags=-
+piece 0 kind=run owner=text#2 map=1,0,0,1,0,0 embolden=0 own_color=0 box=65.58000000000001,59.04,134.42,116 face=F0 size=40 glyphs=4
+pg 0.0 id=21 x=65.58000000000001 y=100
+pg 0.1 id=32 x=84.38000000000001 y=100
+pg 0.2 id=51 x=103.94 y=100
+pg 0.3 id=47 x=120.85999999999999 y=100

@@ -1,0 +1,91 @@
+text-diff 1
+case tests/text/text/zalgo
+set resvg
+load ok
+lower ok
+diagnostics 0 dropped=0
+faces 1
+face F0 name="Noto Sans/Regular" coords=-
+texts 1
+text 0 element=text#3 layout=0 characters=41 lines=0 glyphs=40 pieces=yes
+glyph 0 ch=0 cp=U+007A id=93 x=63 y=100 size=32 face=F0 adv=15.040000000000001 trail=0 base=100 rotate=0 squeeze=0 cell=63,78.04,65.792,109.376 mark=0 flags=-
+glyph 1 ch=0 cp=U+007A id=3011 x=70.744 y=100 size=32 face=F0 adv=0 trail=0 base=100 rotate=0 squeeze=0 cell=78.04,78.04,65.792,109.376 mark=0 flags=-
+glyph 2 ch=0 cp=U+007A id=2980 x=70.84 y=106.528 size=32 face=F0 adv=0 trail=0 base=100 rotate=0 squeeze=0 cell=78.04,78.04,65.792,109.376 mark=0 flags=-
+glyph 3 ch=0 cp=U+007A id=2988 x=70.90400000000001 y=112.128 size=32 face=F0 adv=0 trail=0 base=100 rotate=0 squeeze=0 cell=78.04,78.04,65.792,109.376 mark=0 flags=-
+glyph 4 ch=0 cp=U+007A id=3025 x=70.77600000000001 y=118.52799999999999 size=32 face=F0 adv=0 trail=0 base=100 rotate=0 squeeze=0 cell=78.04,78.04,65.792,109.376 mark=0 flags=-
+glyph 5 ch=0 cp=U+007A id=1217 x=79.896 y=100 size=32 face=F0 adv=0 trail=0 base=100 rotate=0 squeeze=0 cell=78.04,78.04,65.792,109.376 mark=0 flags=-
+glyph 6 ch=0 cp=U+007A id=3020 x=70.616 y=90.88 size=32 face=F0 adv=0 trail=0 base=100 rotate=0 squeeze=0 cell=78.04,78.04,65.792,109.376 mark=0 flags=-
+glyph 7 ch=0 cp=U+007A id=2948 x=79.384 y=82.24 size=32 face=F0 adv=0 trail=0 base=100 rotate=0 squeeze=0 cell=78.04,78.04,65.792,109.376 mark=0 flags=-
+glyph 8 ch=8 cp=U+0061 id=68 x=78.04 y=100 size=32 face=F0 adv=17.952 trail=0 base=100 rotate=0 squeeze=0 cell=78.04,95.992,65.792,109.376 mark=0 flags=-
+glyph 9 ch=8 cp=U+0061 id=2994 x=87 y=100 size=32 face=F0 adv=0 trail=0 base=100 rotate=0 squeeze=0 cell=95.992,95.992,65.792,109.376 mark=0 flags=-
+glyph 10 ch=8 cp=U+0061 id=3196 x=87.03200000000001 y=100 size=32 face=F0 adv=0 trail=0 base=100 rotate=0 squeeze=0 cell=95.992,95.992,65.792,109.376 mark=0 flags=-
+glyph 11 ch=8 cp=U+0061 id=2948 x=96.248 y=90.464 size=32 face=F0 adv=0 trail=0 base=100 rotate=0 squeeze=0 cell=95.992,95.992,65.792,109.376 mark=0 flags=-
+glyph 12 ch=8 cp=U+0061 id=2946 x=87.54400000000001 y=83.136 size=32 face=F0 adv=0 trail=0 base=100 rotate=0 squeeze=0 cell=95.992,95.992,65.792,109.376 mark=0 flags=-
+glyph 13 ch=8 cp=U+0061 id=3020 x=87.57600000000001 y=76.70400000000001 size=32 face=F0 adv=0 trail=0 base=100 rotate=0 squeeze=0 cell=95.992,95.992,65.792,109.376 mark=0 flags=-
+glyph 14 ch=8 cp=U+0061 id=3004 x=87.64 y=68.064 size=32 face=F0 adv=0 trail=0 base=100 rotate=0 squeeze=0 cell=95.992,95.992,65.792,109.376 mark=0 flags=-
+glyph 15 ch=8 cp=U+0061 id=3021 x=87.736 y=60.416 size=32 face=F0 adv=0 trail=0 base=100 rotate=0 squeeze=0 cell=95.992,95.992,65.792,109.376 mark=0 flags=-
+glyph 16 ch=8 cp=U+0061 id=3206 x=87.80000000000001 y=50.688 size=32 face=F0 adv=0 trail=0 base=100 rotate=0 squeeze=0 cell=95.992,95.992,65.792,109.376 mark=0 flags=-
+glyph 17 ch=17 cp=U+006C id=79 x=95.992 y=100 size=32 face=F0 adv=8.256 trail=0 base=100 rotate=0 squeeze=0 cell=95.992,104.248,65.792,109.376 mark=0 flags=-
+glyph 18 ch=17 cp=U+006C id=3184 x=100.12 y=92.832 size=32 face=F0 adv=0 trail=0 base=100 rotate=0 squeeze=0 cell=104.248,104.248,65.792,109.376 mark=0 flags=-
+glyph 19 ch=17 cp=U+006C id=3026 x=101.11200000000001 y=83.29599999999999 size=32 face=F0 adv=0 trail=0 base=100 rotate=0 squeeze=0 cell=104.248,104.248,65.792,109.376 mark=0 flags=-
+glyph 20 ch=17 cp=U+006C id=2957 x=101.176 y=74.656 size=32 face=F0 adv=0 trail=0 base=100 rotate=0 squeeze=0 cell=104.248,104.248,65.792,109.376 mark=0 flags=-
+glyph 21 ch=17 cp=U+006C id=2947 x=112.85600000000001 y=67.488 size=32 face=F0 adv=0 trail=0 base=100 rotate=0 squeeze=0 cell=104.248,104.248,65.792,109.376 mark=0 flags=-
+glyph 22 ch=17 cp=U+006C id=2957 x=101.24000000000001 y=60.16 size=32 face=F0 adv=0 trail=0 base=100 rotate=0 squeeze=0 cell=104.248,104.248,65.792,109.376 mark=0 flags=-
+glyph 23 ch=17 cp=U+006C id=2964 x=101.4 y=48.64 size=32 face=F0 adv=0 trail=0 base=100 rotate=0 squeeze=0 cell=104.248,104.248,65.792,109.376 mark=0 flags=-
+glyph 24 ch=17 cp=U+006C id=2947 x=112.98400000000001 y=42.943999999999996 size=32 face=F0 adv=0 trail=0 base=100 rotate=0 squeeze=0 cell=104.248,104.248,65.792,109.376 mark=0 flags=-
+glyph 25 ch=25 cp=U+0067 id=229 x=104.248 y=100 size=32 face=F0 adv=19.68 trail=0 base=100 rotate=0 squeeze=0 cell=104.248,123.928,65.792,109.376 mark=0 flags=-
+glyph 26 ch=25 cp=U+0067 id=3023 x=113.848 y=107.68 size=32 face=F0 adv=0 trail=0 base=100 rotate=0 squeeze=0 cell=123.928,123.928,65.792,109.376 mark=0 flags=-
+glyph 27 ch=25 cp=U+0067 id=2986 x=113.816 y=115.36 size=32 face=F0 adv=0 trail=0 base=100 rotate=0 squeeze=0 cell=123.928,123.928,65.792,109.376 mark=0 flags=-
+glyph 28 ch=25 cp=U+0067 id=2986 x=113.88 y=121.024 size=32 face=F0 adv=0 trail=0 base=100 rotate=0 squeeze=0 cell=123.928,123.928,65.792,109.376 mark=0 flags=-
+glyph 29 ch=25 cp=U+0067 id=2955 x=113.72 y=92.64 size=32 face=F0 adv=0 trail=0 base=100 rotate=0 squeeze=0 cell=123.928,123.928,65.792,109.376 mark=0 flags=-
+glyph 30 ch=31 cp=U+006F id=82 x=123.928 y=100 size=32 face=F0 adv=19.36 trail=0 base=100 rotate=0 squeeze=0 cell=123.928,143.288,65.792,109.376 mark=0 flags=-
+glyph 31 ch=31 cp=U+006F id=2967 x=133.52800000000002 y=100 size=32 face=F0 adv=0 trail=0 base=100 rotate=0 squeeze=0 cell=143.288,143.288,65.792,109.376 mark=0 flags=-
+glyph 32 ch=31 cp=U+006F id=2976 x=133.62400000000002 y=106.528 size=32 face=F0 adv=0 trail=0 base=100 rotate=0 squeeze=0 cell=143.288,143.288,65.792,109.376 mark=0 flags=-
+glyph 33 ch=31 cp=U+006F id=3023 x=133.68800000000002 y=113.376 size=32 face=F0 adv=0 trail=0 base=100 rotate=0 squeeze=0 cell=143.288,143.288,65.792,109.376 mark=0 flags=-
+glyph 34 ch=31 cp=U+006F id=552 x=133.68800000000002 y=121.056 size=32 face=F0 adv=0 trail=0 base=100 rotate=0 squeeze=0 cell=143.288,143.288,65.792,109.376 mark=0 flags=-
+glyph 35 ch=31 cp=U+006F id=2994 x=143.288 y=100 size=32 face=F0 adv=0 trail=0 base=100 rotate=0 squeeze=0 cell=143.288,143.288,65.792,109.376 mark=0 flags=-
+glyph 36 ch=31 cp=U+006F id=3009 x=143.288 y=100 size=32 face=F0 adv=0 trail=0 base=100 rotate=0 squeeze=0 cell=143.288,143.288,65.792,109.376 mark=0 flags=-
+glyph 37 ch=31 cp=U+006F id=2959 x=152.76000000000002 y=92.768 size=32 face=F0 adv=0 trail=0 base=100 rotate=0 squeeze=0 cell=143.288,143.288,65.792,109.376 mark=0 flags=-
+glyph 38 ch=31 cp=U+006F id=2963 x=143.352 y=81.056 size=32 face=F0 adv=0 trail=0 base=100 rotate=0 squeeze=0 cell=143.288,143.288,65.792,109.376 mark=0 flags=-
+glyph 39 ch=31 cp=U+006F id=3037 x=142.71200000000002 y=107.104 size=32 face=F0 adv=0 trail=0 base=100 rotate=0 squeeze=0 cell=143.288,143.288,65.792,109.376 mark=0 flags=-
+piece 0 kind=run owner=text#3 map=1,0,0,1,0,0 embolden=0 own_color=0 box=63,65.792,143.288,109.376 face=F0 size=32 glyphs=40
+pg 0.0 id=93 x=63 y=100
+pg 0.1 id=3011 x=70.744 y=100
+pg 0.2 id=2980 x=70.84 y=106.528
+pg 0.3 id=2988 x=70.90400000000001 y=112.128
+pg 0.4 id=3025 x=70.77600000000001 y=118.52799999999999
+pg 0.5 id=1217 x=79.896 y=100
+pg 0.6 id=3020 x=70.616 y=90.88
+pg 0.7 id=2948 x=79.384 y=82.24
+pg 0.8 id=68 x=78.04 y=100
+pg 0.9 id=2994 x=87 y=100
+pg 0.10 id=3196 x=87.03200000000001 y=100
+pg 0.11 id=2948 x=96.248 y=90.464
+pg 0.12 id=2946 x=87.54400000000001 y=83.136
+pg 0.13 id=3020 x=87.57600000000001 y=76.70400000000001
+pg 0.14 id=3004 x=87.64 y=68.064
+pg 0.15 id=3021 x=87.736 y=60.416
+pg 0.16 id=3206 x=87.80000000000001 y=50.688
+pg 0.17 id=79 x=95.992 y=100
+pg 0.18 id=3184 x=100.12 y=92.832
+pg 0.19 id=3026 x=101.11200000000001 y=83.29599999999999
+pg 0.20 id=2957 x=101.176 y=74.656
+pg 0.21 id=2947 x=112.85600000000001 y=67.488
+pg 0.22 id=2957 x=101.24000000000001 y=60.16
+pg 0.23 id=2964 x=101.4 y=48.64
+pg 0.24 id=2947 x=112.98400000000001 y=42.943999999999996
+pg 0.25 id=229 x=104.248 y=100
+pg 0.26 id=3023 x=113.848 y=107.68
+pg 0.27 id=2986 x=113.816 y=115.36
+pg 0.28 id=2986 x=113.88 y=121.024
+pg 0.29 id=2955 x=113.72 y=92.64
+pg 0.30 id=82 x=123.928 y=100
+pg 0.31 id=2967 x=133.52800000000002 y=100
+pg 0.32 id=2976 x=133.62400000000002 y=106.528
+pg 0.33 id=3023 x=133.68800000000002 y=113.376
+pg 0.34 id=552 x=133.68800000000002 y=121.056
+pg 0.35 id=2994 x=143.288 y=100
+pg 0.36 id=3009 x=143.288 y=100
+pg 0.37 id=2959 x=152.76000000000002 y=92.768
+pg 0.38 id=2963 x=143.352 y=81.056
+pg 0.39 id=3037 x=142.71200000000002 y=107.104

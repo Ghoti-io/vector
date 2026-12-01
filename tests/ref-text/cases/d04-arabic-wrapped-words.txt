@@ -1,0 +1,37 @@
+text-diff 1
+case d04-arabic-wrapped-words
+set cases
+load ok
+lower ok
+diagnostics 0 dropped=0
+faces 1
+face F0 name="Ghoti Fixture Arabic Join/Regular" coords=-
+texts 1
+text 0 element=text#1 layout=0 characters=12 lines=2 glyphs=12 pieces=yes
+line 0 from=0 to=6 dropped=1 left=290 width=90 baseline=60 last=0
+line 1 from=6 to=12 dropped=0 left=290 width=90 baseline=100 last=1
+glyph 0 ch=5 cp=U+0643 id=30 x=299.9999999999999 y=60 size=40 face=F0 adv=13.6 trail=0 base=60 rotate=0 squeeze=0 cell=299.9999999999999,313.5999999999999,28,68 mark=0 flags=-
+glyph 1 ch=4 cp=U+0633 id=19 x=313.5999999999999 y=60 size=40 face=F0 adv=13.6 trail=0 base=60 rotate=0 squeeze=0 cell=313.5999999999999,327.19999999999993,28,68 mark=0 flags=-
+glyph 2 ch=3 cp=U+0020 id=1 x=327.19999999999993 y=60 size=40 face=F0 adv=12 trail=0 base=60 rotate=0 squeeze=0 cell=327.19999999999993,339.19999999999993,28,68 mark=0 flags=-
+glyph 3 ch=2 cp=U+0627 id=54 x=339.19999999999993 y=60 size=40 face=F0 adv=13.6 trail=0 base=60 rotate=0 squeeze=0 cell=339.19999999999993,352.79999999999995,28,68 mark=0 flags=-
+glyph 4 ch=1 cp=U+062A id=12 x=352.79999999999995 y=60 size=40 face=F0 adv=13.6 trail=0 base=60 rotate=0 squeeze=0 cell=352.79999999999995,366.4,28,68 mark=0 flags=-
+glyph 5 ch=0 cp=U+0628 id=7 x=366.4 y=60 size=40 face=F0 adv=13.6 trail=0 base=60 rotate=0 squeeze=0 cell=366.4,380,28,68 mark=0 flags=-
+glyph 6 ch=11 cp=U+0628 id=6 x=299.9999999999999 y=100 size=40 face=F0 adv=13.6 trail=0 base=100 rotate=0 squeeze=0 cell=299.9999999999999,313.5999999999999,68,108 mark=0 flags=-
+glyph 7 ch=10 cp=U+0643 id=31 x=313.5999999999999 y=100 size=40 face=F0 adv=13.6 trail=0 base=100 rotate=0 squeeze=0 cell=313.5999999999999,327.19999999999993,68,108 mark=0 flags=-
+glyph 8 ch=9 cp=U+0020 id=1 x=327.19999999999993 y=100 size=40 face=F0 adv=12 trail=0 base=100 rotate=0 squeeze=0 cell=327.19999999999993,339.19999999999993,68,108 mark=0 flags=-
+glyph 9 ch=8 cp=U+0633 id=18 x=339.19999999999993 y=100 size=40 face=F0 adv=13.6 trail=0 base=100 rotate=0 squeeze=0 cell=339.19999999999993,352.79999999999995,68,108 mark=0 flags=-
+glyph 10 ch=7 cp=U+062A id=12 x=352.79999999999995 y=100 size=40 face=F0 adv=13.6 trail=0 base=100 rotate=0 squeeze=0 cell=352.79999999999995,366.4,68,108 mark=0 flags=-
+glyph 11 ch=6 cp=U+0628 id=7 x=366.4 y=100 size=40 face=F0 adv=13.6 trail=0 base=100 rotate=0 squeeze=0 cell=366.4,380,68,108 mark=0 flags=-
+piece 0 kind=run owner=text#1 map=1,0,0,1,0,0 embolden=0 own_color=0 box=299.9999999999999,28,380,108 face=F0 size=40 glyphs=12
+pg 0.0 id=30 x=299.9999999999999 y=60
+pg 0.1 id=19 x=313.5999999999999 y=60
+pg 0.2 id=1 x=327.19999999999993 y=60
+pg 0.3 id=54 x=339.19999999999993 y=60
+pg 0.4 id=12 x=352.79999999999995 y=60
+pg 0.5 id=7 x=366.4 y=60
+pg 0.6 id=6 x=299.9999999999999 y=100
+pg 0.7 id=31 x=313.5999999999999 y=100
+pg 0.8 id=1 x=327.19999999999993 y=100
+pg 0.9 id=18 x=339.19999999999993 y=100
+pg 0.10 id=12 x=352.79999999999995 y=100
+pg 0.11 id=7 x=366.4 y=100
