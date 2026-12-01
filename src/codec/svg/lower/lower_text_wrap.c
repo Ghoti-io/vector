@@ -916,6 +916,24 @@ GVEC_Result gvec_lw_text_wrap(tctx * t, const GVEC_Svg_Instance * inst, tglyph *
     }
   }
   moved[n] = out;
+  const gvec_lw_text_probe * probe = gvec_lw_text_probe_get();
+  if (probe && probe->lines) {
+    /* A test observing the layout: the lines in the numbering of the characters that are kept. */
+    gvec_lw_text_probe_line * seen = gvec_arena_array(&ctx->arena, line_count + 1, sizeof *seen, sizeof(double));
+    if (!seen) {
+      return GVEC_ERR_OOM;
+    }
+    for (size_t i = 0; i < line_count; i++) {
+      seen[i].from = moved[lines[i].from];
+      seen[i].to = moved[lines[i].to];
+      seen[i].dropped = lines[i].next - lines[i].to;
+      seen[i].left = lines[i].left;
+      seen[i].width = lines[i].width;
+      seen[i].baseline = lines[i].baseline;
+      seen[i].last = lines[i].last;
+    }
+    probe->lines(probe->user, gvec_svg_instance_element(inst), t, seen, line_count);
+  }
   for (size_t d = 0; d < t->decor_count; d++) {
     t->decors[d].start = moved[t->decors[d].start > n ? n : t->decors[d].start];
     t->decors[d].end = moved[t->decors[d].end > n ? n : t->decors[d].end];

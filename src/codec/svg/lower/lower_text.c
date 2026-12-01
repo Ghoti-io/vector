@@ -3136,6 +3136,16 @@ static void cells_box(const tglyph * glyphs, size_t a, size_t b, bool vertical, 
   }
 }
 
+static const gvec_lw_text_probe * g_text_probe;
+
+void gvec_lw_text_probe_set(const gvec_lw_text_probe * probe) {
+  g_text_probe = probe;
+}
+
+const gvec_lw_text_probe * gvec_lw_text_probe_get(void) {
+  return g_text_probe;
+}
+
 static GVEC_Result text_layout(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, gvec_lw_text * out, bool * usable, GSHGEOM_Measured ** held) {
   const GVEC_Svg_Element * e = gvec_svg_instance_element(inst);
   memset(out, 0, sizeof *out);
@@ -3806,6 +3816,9 @@ static GVEC_Result text_layout(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst
   }
   /* The box the text's paint is placed in: the union of its glyphs' cells (the text's height is the font's, not the outlines'). */
   cells_box(glyphs, 0, glyph_count, t.vertical, &out->box);
+  if (g_text_probe && g_text_probe->glyphs) {
+    g_text_probe->glyphs(g_text_probe->user, e, &t, glyphs, glyph_count);
+  }
   /* One run for each stretch of glyphs of one span and one face (a rotated glyph is a run of its own), between the lines that go under the
    * text and the lines that go over it. */
   out->pieces = gvec_arena_array(&ctx->arena, glyph_count + rect_count + 1, sizeof *out->pieces, sizeof(void *));
@@ -4064,6 +4077,9 @@ static GVEC_Result text_layout(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst
   }
   if (r != GVEC_OK) {
     return r;
+  }
+  if (g_text_probe && g_text_probe->pieces) {
+    g_text_probe->pieces(g_text_probe->user, e, out);
   }
   *usable = true;
   return GVEC_OK;

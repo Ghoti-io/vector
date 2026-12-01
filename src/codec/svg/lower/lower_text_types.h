@@ -294,4 +294,43 @@ GVEC_INTERNAL_API void gvec_lw_text_area_extent(const tarea * area, double * top
  * every shape subtracted. */
 GVEC_INTERNAL_API GVEC_Result gvec_lw_text_area_band(tctx * t, tarea * area, double top, double bottom, tspan * out, size_t cap, size_t * count);
 
+/** A line of a wrapped text, as the lowering made it, for a test that observes the layout (see ::gvec_lw_text_probe). The character indexes are those of the text's
+ * characters after the ones no line keeps were removed, which is what a glyph's `ch` indexes. */
+typedef struct gvec_lw_text_probe_line {
+  size_t from, to;     ///< The characters on the line.
+  size_t dropped;      ///< The characters after `to` that no line keeps (the spaces that hang at its end, a line feed).
+  double left, width;  ///< The stretch of the layout's frame the line is in.
+  double baseline;     ///< The line's baseline in the layout's frame.
+  bool last;           ///< The last line of a paragraph.
+} gvec_lw_text_probe_line;
+
+/**
+ * What a test may observe of a text's layout, and nothing else: the layout never reads what a probe returns, and a lowering with no probe set does exactly what
+ * it does with one. It is for the tests (the gate that compares two layouts), not for the library's callers. Each function is optional. They run in the order
+ * `lines` (only for a wrapped text), `glyphs`, `pieces`, once for each time a text is laid out; a text may be laid out more than once in one lowering (a filter on a
+ * span asks for its box).
+ */
+typedef struct gvec_lw_text_probe {
+  void * user;
+  void (*lines)(void * user, const GVEC_Svg_Element * text, const tctx * t, const gvec_lw_text_probe_line * lines, size_t count);
+  /** The glyphs, in the element's space, before the runs are made of them. */
+  void (*glyphs)(void * user, const GVEC_Svg_Element * text, const tctx * t, const tglyph * glyphs, size_t count);
+  /** The runs and decoration lines the text is made of, in the order they are drawn. */
+  void (*pieces)(void * user, const GVEC_Svg_Element * text, const gvec_lw_text * out);
+} gvec_lw_text_probe;
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/** Set the probe of every text layout from now on (NULL for none). It is one pointer, not synchronised: a test sets it while no lowering is running. */
+GVEC_INTERNAL_API void gvec_lw_text_probe_set(const gvec_lw_text_probe * probe);
+
+/** The probe set, or NULL. */
+GVEC_INTERNAL_API const gvec_lw_text_probe * gvec_lw_text_probe_get(void);
+
+#ifdef __cplusplus
+}
+#endif
+
 #endif
