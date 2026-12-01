@@ -1156,6 +1156,13 @@ PLANTS += [
     ('TC5', 'src/codec/svg/lower/lower_text.c', ' || !ONE_BOX(i, j);', ' || !ONE_BOX(i, i);', 'digits across a box boundary combine'),
     ('TC6', 'src/codec/svg/lower/lower_text.c', '      if (glyphs[g].squeeze != 0) {\n        /* A composition', '      if (glyphs[g].squeeze < 0) {\n        /* A composition', 'a compressed composition is drawn at full width'),
     ('TC7', 'src/codec/svg/lower/lower_text.c', '    if (gl->combined) {\n      units = 1;\n    }', '    if (gl->combined) {\n      units += 0;\n    }', 'a composition takes a mark for each of its characters'),
+    # text-autospace and text-spacing-trim, read and kept (design.md, the CSS text properties)
+    ('TS1', 'src/codec/svg/lower/lower_text.c', '        bits = AUTOSPACE_AUTO;', '        bits = AUTOSPACE_IDEOGRAPH_ALPHA;', 'text-autospace: auto is kept as ideograph-alpha'),
+    ('TS2', 'src/codec/svg/lower/lower_text.c', '        bits |= AUTOSPACE_IDEOGRAPH_NUMERIC;', '        bits |= AUTOSPACE_IDEOGRAPH_ALPHA;', 'ideograph-numeric is kept as ideograph-alpha'),
+    ('TS3', 'src/codec/svg/lower/lower_text.c', '      st->autospace |= bits;', '      st->autospace = bits;', 'replace alone loses the keywords of normal'),
+    ('TS4', 'src/codec/svg/lower/lower_text.c', '      st->trim_kind = TRIM_ALL;', '      st->trim_kind = TRIM_AUTO;', 'text-spacing-trim: trim-all is kept as auto'),
+    ('TS5', 'src/codec/svg/lower/lower_text.c', '      /* The keywords left out are those of `trim-start trim-adjacent allow-end`. */\n      st->trim_start = TRIM_START_TRIM;', '      /* The keywords left out are those of `trim-start trim-adjacent allow-end`. */\n      st->trim_start = TRIM_START_SPACE;', 'a keyword left out of text-spacing-trim is taken from normal'),
+    ('TS6', 'src/codec/svg/lower/lower_text.c', '          st->trim_end = TRIM_END_SPACE;\n        }\n        else if (word_is(word, n, "allow-end")', '          st->trim_end = TRIM_END_TRIM;\n        }\n        else if (word_is(word, n, "allow-end")', 'space-end is kept as trim-end'),
 ]
 
 

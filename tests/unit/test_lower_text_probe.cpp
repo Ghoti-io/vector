@@ -23,7 +23,8 @@
  *
  * The probe of the text layout (gvec_lw_text_probe): the hook the text-diff gate reads the layout through. Its contract is that it only observes,
  * that it sees a wrapped text's lines before the glyphs and the glyphs before the runs, and that a lowering with a probe set makes the list a
- * lowering without one makes.
+ * lowering without one makes. The probe also shows the style of each glyph's span, which is how the tests of the properties that are read and not
+ * yet applied (`text-autospace`, `text-spacing-trim`) see the value the lowering kept.
  */
 
 #include "../lower_helpers.h"
@@ -108,6 +109,45 @@ void Lower(Fonts & f, const std::string & attrs, const std::string & content, co
   gvec_lw_text_probe_set(nullptr);
 }
 
+
+/** What a span kept of `text-autospace` and `text-spacing-trim`. */
+struct Spacing {
+  unsigned autospace;
+  int kind, start, adjacent, end;
+  bool operator==(const Spacing & o) const {
+    return autospace == o.autospace && kind == o.kind && start == o.start && adjacent == o.adjacent && end == o.end;
+  }
+};
+
+struct SpacingSeen {
+  std::vector<Spacing> glyphs; ///< The style of each glyph's span, in glyph order (the list's layout and then the edit's).
+  std::vector<double> xs;
+};
+
+void OnSpacingGlyphs(void * user, const GVEC_Svg_Element *, const tctx * t, const tglyph * glyphs, size_t count) {
+  SpacingSeen * s = static_cast<SpacingSeen *>(user);
+  for (size_t i = 0; i < count; i++) {
+    const tstyle & st = t->styles[glyphs[i].style];
+    s->glyphs.push_back({st.autospace, st.trim_kind, st.trim_start, st.trim_adjacent, st.trim_end});
+    s->xs.push_back(glyphs[i].x);
+  }
+}
+
+/** The style of the glyphs of `<text attrs>content</text>`, once (the helper lowers twice, and the second is the same). */
+SpacingSeen SpacingOf(Fonts & f, const std::string & attrs, const std::string & content) {
+  SpacingSeen seen;
+  gvec_lw_text_probe probe = {&seen, nullptr, OnSpacingGlyphs, nullptr};
+  Lowered l;
+  Lower(f, attrs, content, &probe, l);
+  EXPECT_EQ(seen.glyphs.size() % 2, (size_t) 0);
+  seen.glyphs.resize(seen.glyphs.size() / 2);
+  seen.xs.resize(seen.xs.size() / 2);
+  return seen;
+}
+
+const unsigned kAlpha = AUTOSPACE_IDEOGRAPH_ALPHA, kNumeric = AUTOSPACE_IDEOGRAPH_NUMERIC, kPunct = AUTOSPACE_PUNCTUATION;
+const Spacing kNormalTrim = {kAlpha | kNumeric, TRIM_KEYWORDS, TRIM_START_SPACE, TRIM_ADJACENT_TRIM, TRIM_END_ALLOW};
+
 }  // namespace
 
 TEST(LowerTextProbe, AWrappedTextShowsItsLinesBeforeItsGlyphsAndItsGlyphsBeforeItsRuns) {
@@ -190,6 +230,165 @@ TEST(LowerTextProbe, AProbeWithOnlySomeOfItsFunctionsIsCalledWhereItHasThem) {
   ASSERT_EQ(seen.order.size(), (size_t) 2);
   EXPECT_EQ(seen.order[0], "glyphs");
   EXPECT_EQ(seen.order[1], "glyphs");
+}
+
+TEST(LowerTextSpacing, TheInitialValuesAreNormal) {
+  Fonts f;
+  const SpacingSeen seen = SpacingOf(f, "x=\"10\" y=\"50\"", "AB");
+  ASSERT_EQ(seen.glyphs.size(), (size_t) 2);
+  EXPECT_EQ(seen.glyphs[0], kNormalTrim);
+  EXPECT_EQ(seen.glyphs[1], kNormalTrim);
+}
+
+TEST(LowerTextSpacing, TextAutospaceKeepsEveryValueOfItsGrammar) {
+  Fonts f;
+  struct Row {
+    const char * value;
+    unsigned bits;
+  };
+  const Row rows[] = {
+      {"normal", kAlpha | kNumeric},
+      {"no-autospace", 0},
+      {"auto", AUTOSPACE_AUTO},
+      {"ideograph-alpha", kAlpha},
+      {"ideograph-numeric", kNumeric},
+      {"punctuation", kPunct},
+      {"ideograph-numeric ideograph-alpha", kAlpha | kNumeric},
+      {"ideograph-alpha ideograph-numeric punctuation", kAlpha | kNumeric | kPunct},
+      {"insert", kAlpha | kNumeric},
+      {"replace", kAlpha | kNumeric | AUTOSPACE_REPLACE},
+      {"replace ideograph-alpha", kAlpha | AUTOSPACE_REPLACE},
+      {"ideograph-numeric insert", kNumeric},
+      {"Punctuation REPLACE", kPunct | AUTOSPACE_REPLACE},
+  };
+  for (const Row & row : rows) {
+    const SpacingSeen seen = SpacingOf(f, std::string("style=\"text-autospace: ") + row.value + "\"", "A");
+    ASSERT_EQ(seen.glyphs.size(), (size_t) 1) << row.value;
+    EXPECT_EQ(seen.glyphs[0].autospace, row.bits) << row.value;
+    EXPECT_EQ(seen.glyphs[0].kind, TRIM_KEYWORDS) << "the other property is untouched: " << row.value;
+  }
+}
+
+TEST(LowerTextSpacing, TextSpacingTrimKeepsEveryValueOfItsGrammar) {
+  Fonts f;
+  struct Row {
+    const char * value;
+    int kind, start, adjacent, end;
+  };
+  const Row rows[] = {
+      {"normal", TRIM_KEYWORDS, TRIM_START_SPACE, TRIM_ADJACENT_TRIM, TRIM_END_ALLOW},
+      {"auto", TRIM_AUTO, 0, 0, 0},
+      {"trim-all", TRIM_ALL, 0, 0, 0},
+      {"space-all", TRIM_KEYWORDS, TRIM_START_SPACE, TRIM_ADJACENT_SPACE, TRIM_END_SPACE},
+      {"trim-both", TRIM_KEYWORDS, TRIM_START_TRIM, TRIM_ADJACENT_TRIM, TRIM_END_TRIM},
+      {"trim-start", TRIM_KEYWORDS, TRIM_START_TRIM, TRIM_ADJACENT_TRIM, TRIM_END_ALLOW},
+      {"space-start", TRIM_KEYWORDS, TRIM_START_SPACE, TRIM_ADJACENT_TRIM, TRIM_END_ALLOW},
+      {"space-first", TRIM_KEYWORDS, TRIM_START_SPACE_FIRST, TRIM_ADJACENT_TRIM, TRIM_END_ALLOW},
+      {"trim-adjacent", TRIM_KEYWORDS, TRIM_START_TRIM, TRIM_ADJACENT_TRIM, TRIM_END_ALLOW},
+      {"space-adjacent", TRIM_KEYWORDS, TRIM_START_TRIM, TRIM_ADJACENT_SPACE, TRIM_END_ALLOW},
+      {"trim-end", TRIM_KEYWORDS, TRIM_START_TRIM, TRIM_ADJACENT_TRIM, TRIM_END_TRIM},
+      {"space-end", TRIM_KEYWORDS, TRIM_START_TRIM, TRIM_ADJACENT_TRIM, TRIM_END_SPACE},
+      {"allow-end", TRIM_KEYWORDS, TRIM_START_TRIM, TRIM_ADJACENT_TRIM, TRIM_END_ALLOW},
+      {"trim-start trim-end", TRIM_KEYWORDS, TRIM_START_TRIM, TRIM_ADJACENT_TRIM, TRIM_END_TRIM},
+      {"trim-end trim-start", TRIM_KEYWORDS, TRIM_START_TRIM, TRIM_ADJACENT_TRIM, TRIM_END_TRIM},
+      {"space-first space-adjacent allow-end", TRIM_KEYWORDS, TRIM_START_SPACE_FIRST, TRIM_ADJACENT_SPACE, TRIM_END_ALLOW},
+      {"space-adjacent space-end space-start", TRIM_KEYWORDS, TRIM_START_SPACE, TRIM_ADJACENT_SPACE, TRIM_END_SPACE},
+      {"TRIM-ALL", TRIM_ALL, 0, 0, 0},
+  };
+  for (const Row & row : rows) {
+    const SpacingSeen seen = SpacingOf(f, std::string("style=\"text-spacing-trim: ") + row.value + "\"", "A");
+    ASSERT_EQ(seen.glyphs.size(), (size_t) 1) << row.value;
+    const Spacing & got = seen.glyphs[0];
+    EXPECT_EQ(got.kind, row.kind) << row.value;
+    if (row.kind == TRIM_KEYWORDS) {
+      EXPECT_EQ(got.start, row.start) << row.value;
+      EXPECT_EQ(got.adjacent, row.adjacent) << row.value;
+      EXPECT_EQ(got.end, row.end) << row.value;
+    }
+    EXPECT_EQ(got.autospace, kAlpha | kNumeric) << "the other property is untouched: " << row.value;
+  }
+}
+
+TEST(LowerTextSpacing, AValueOutsideTheGrammarIsDroppedAndTheInheritedValueStands) {
+  Fonts f;
+  for (const char * bad : {"text-autospace: bogus", "text-autospace: normal replace", "text-autospace: ideograph-alpha ideograph-alpha",
+           "text-autospace: no-autospace insert", "text-autospace: punctuation insert ideograph-numeric", "text-autospace: insert replace", "text-autospace: 1",
+           "text-spacing-trim: bogus", "text-spacing-trim: trim-all trim-start", "text-spacing-trim: space-all trim-end", "text-spacing-trim: normal trim-end",
+           "text-spacing-trim: trim-start space-start", "text-spacing-trim: auto trim-start", "text-spacing-trim: 1px"}) {
+    const SpacingSeen seen = SpacingOf(f, "style=\"text-autospace: no-autospace; text-spacing-trim: trim-all\"", std::string("<tspan style=\"") + bad + "\">A</tspan>");
+    ASSERT_EQ(seen.glyphs.size(), (size_t) 1) << bad;
+    EXPECT_EQ(seen.glyphs[0].autospace, 0u) << bad << ": the declaration is dropped, so the parent's value is inherited";
+    EXPECT_EQ(seen.glyphs[0].kind, TRIM_ALL) << bad;
+  }
+}
+
+TEST(LowerTextSpacing, BothAreInheritedAndASpanMayChangeThem) {
+  Fonts f;
+  const SpacingSeen seen = SpacingOf(f, "style=\"text-autospace: no-autospace; text-spacing-trim: space-all\"",
+      "A<tspan style=\"text-autospace: punctuation\">B<tspan style=\"text-spacing-trim: trim-all\">C</tspan></tspan>"
+      "<tspan style=\"text-autospace: initial; text-spacing-trim: inherit\">D</tspan>");
+  ASSERT_EQ(seen.glyphs.size(), (size_t) 4);
+  const Spacing spaced = {0, TRIM_KEYWORDS, TRIM_START_SPACE, TRIM_ADJACENT_SPACE, TRIM_END_SPACE};
+  EXPECT_EQ(seen.glyphs[0], spaced);
+  EXPECT_EQ(seen.glyphs[1], (Spacing{kPunct, TRIM_KEYWORDS, TRIM_START_SPACE, TRIM_ADJACENT_SPACE, TRIM_END_SPACE}));
+  EXPECT_EQ(seen.glyphs[2].autospace, kPunct);
+  EXPECT_EQ(seen.glyphs[2].kind, TRIM_ALL);
+  EXPECT_EQ(seen.glyphs[3], (Spacing{kAlpha | kNumeric, TRIM_KEYWORDS, TRIM_START_SPACE, TRIM_ADJACENT_SPACE, TRIM_END_SPACE}));
+}
+
+TEST(LowerTextSpacing, TheShorthandSetsBothLonghands) {
+  Fonts f;
+  struct Row {
+    const char * value;
+    unsigned autospace;
+    int kind;
+  };
+  const Row rows[] = {
+      {"none", 0, TRIM_KEYWORDS},       // space-all and no-autospace
+      {"auto", AUTOSPACE_AUTO, TRIM_AUTO},
+      {"trim-both ideograph-alpha", kAlpha, TRIM_KEYWORDS},
+  };
+  for (const Row & row : rows) {
+    const SpacingSeen seen = SpacingOf(f, std::string("style=\"text-spacing: ") + row.value + "\"", "A");
+    ASSERT_EQ(seen.glyphs.size(), (size_t) 1) << row.value;
+    EXPECT_EQ(seen.glyphs[0].autospace, row.autospace) << row.value;
+    EXPECT_EQ(seen.glyphs[0].kind, row.kind) << row.value;
+  }
+  const SpacingSeen none = SpacingOf(f, "style=\"text-spacing: none\"", "A");
+  EXPECT_EQ(none.glyphs[0].start, TRIM_START_SPACE);
+  EXPECT_EQ(none.glyphs[0].adjacent, TRIM_ADJACENT_SPACE);
+  EXPECT_EQ(none.glyphs[0].end, TRIM_END_SPACE);
+  const SpacingSeen both = SpacingOf(f, "style=\"text-spacing: trim-both ideograph-alpha\"", "A");
+  EXPECT_EQ(both.glyphs[0].start, TRIM_START_TRIM);
+  EXPECT_EQ(both.glyphs[0].end, TRIM_END_TRIM);
+}
+
+TEST(LowerTextSpacing, TheValuesAreKeptAndChangeNeitherTheLayoutNorTheList) {
+  Fonts f;
+  const char * styles[] = {"text-autospace: no-autospace", "text-autospace: auto; text-spacing-trim: auto", "text-spacing-trim: trim-all",
+      "text-autospace: punctuation replace; text-spacing-trim: space-first trim-adjacent trim-end", "text-spacing: none"};
+  struct Shape {
+    const char * geometry;
+    const char * style;
+  };
+  for (const Shape & shape : {Shape{"x=\"10\" y=\"50\"", ""}, Shape{"", "inline-size: 300px; text-align: justify; "}, Shape{"x=\"200\" y=\"10\"", "writing-mode: vertical-rl; "}}) {
+    Lowered without;
+    Lower(f, std::string(shape.geometry) + " style=\"" + shape.style + "\"", "AA BB CC", nullptr, without);
+    for (const char * style : styles) {
+      Lowered with;
+      Lower(f, std::string(shape.geometry) + " style=\"" + shape.style + style + "\"", "AA BB CC", nullptr, with);
+      EXPECT_EQ(gshscene_list_hash(with.list), gshscene_list_hash(without.list)) << shape.geometry << shape.style << " with " << style;
+    }
+  }
+}
+
+TEST(LowerTextSpacing, SpansThatDifferOnlyInThemAreShapedTogether) {
+  Fonts f;
+  const SpacingSeen one = SpacingOf(f, "x=\"10\" y=\"50\"", "AB");
+  const SpacingSeen two = SpacingOf(f, "x=\"10\" y=\"50\"", "<tspan style=\"text-autospace: no-autospace\">A</tspan><tspan style=\"text-spacing-trim: trim-all\">B</tspan>");
+  ASSERT_EQ(two.glyphs.size(), (size_t) 2);
+  EXPECT_NE(two.glyphs[0].autospace, two.glyphs[1].autospace);
+  EXPECT_EQ(one.xs, two.xs);
 }
 
 int main(int argc, char ** argv) {

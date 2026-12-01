@@ -619,6 +619,134 @@ static GVEC_Result read_features(tctx * t, const GVEC_Svg_Instance * inst, tstyl
   return GVEC_OK;
 }
 
+/* Whether the `n` bytes at `word` are the keyword `keyword`. */
+static bool word_is(const char * word, size_t n, const char * keyword) {
+  return strlen(keyword) == n && strncmp(word, keyword, n) == 0;
+}
+
+/* `text-autospace` and `text-spacing-trim` (CSS Text 4), as the computed keywords the style layer gives them (it validates their grammars and writes
+ * the keywords in the order of the grammar). They are kept in the span's style and not applied: nothing of the layout reads them yet. */
+static GVEC_Result read_spacing(tctx * t, const GVEC_Svg_Instance * inst, tstyle * st) {
+  GVEC_Svg_Style_Value v;
+  bool ok;
+  /* `normal | <autospace> | auto`; `normal` is `ideograph-alpha ideograph-numeric`, and `insert` and `replace` alone mean `normal` with them. */
+  st->autospace = AUTOSPACE_IDEOGRAPH_ALPHA | AUTOSPACE_IDEOGRAPH_NUMERIC;
+  GVEC_Result r = read_style(t->lw, inst, GVEC_SVG_PROP_TEXT_AUTOSPACE, &v, &ok);
+  if (r != GVEC_OK || !ok) {
+    t->refused = true;
+    return r;
+  }
+  if (v.kind == GVEC_SVG_STYLE_KEYWORD && v.keyword) {
+    unsigned bits = 0;
+    bool keywords = false;
+    for (const char * k = v.keyword; *k;) {
+      while (*k == ' ') {
+        k++;
+      }
+      const char * word = k;
+      while (*k && *k != ' ') {
+        k++;
+      }
+      const size_t n = (size_t) (k - word);
+      if (word_is(word, n, "auto")) {
+        bits = AUTOSPACE_AUTO;
+        keywords = true;
+      }
+      else if (word_is(word, n, "no-autospace")) {
+        bits = 0;
+        keywords = true;
+      }
+      else if (word_is(word, n, "ideograph-alpha")) {
+        bits |= AUTOSPACE_IDEOGRAPH_ALPHA;
+        keywords = true;
+      }
+      else if (word_is(word, n, "ideograph-numeric")) {
+        bits |= AUTOSPACE_IDEOGRAPH_NUMERIC;
+        keywords = true;
+      }
+      else if (word_is(word, n, "punctuation")) {
+        bits |= AUTOSPACE_PUNCTUATION;
+        keywords = true;
+      }
+      else if (word_is(word, n, "replace")) {
+        bits |= AUTOSPACE_REPLACE;
+      }
+    }
+    if (keywords) {
+      st->autospace = bits;
+    }
+    else {
+      st->autospace |= bits;
+    }
+  }
+  /* `normal | auto | trim-both | space-all | trim-all | [ trim-start | space-start | space-first ] || [ trim-adjacent | space-adjacent ] || [ trim-end | space-end | allow-end ]`. */
+  st->trim_kind = TRIM_KEYWORDS;
+  st->trim_start = TRIM_START_SPACE;
+  st->trim_adjacent = TRIM_ADJACENT_TRIM;
+  st->trim_end = TRIM_END_ALLOW;
+  r = read_style(t->lw, inst, GVEC_SVG_PROP_TEXT_SPACING_TRIM, &v, &ok);
+  if (r != GVEC_OK || !ok) {
+    t->refused = true;
+    return r;
+  }
+  if (v.kind == GVEC_SVG_STYLE_KEYWORD && v.keyword && strcmp(v.keyword, "normal") != 0) {
+    if (strcmp(v.keyword, "auto") == 0) {
+      st->trim_kind = TRIM_AUTO;
+    }
+    else if (strcmp(v.keyword, "trim-all") == 0) {
+      st->trim_kind = TRIM_ALL;
+    }
+    else if (strcmp(v.keyword, "space-all") == 0) {
+      st->trim_start = TRIM_START_SPACE;
+      st->trim_adjacent = TRIM_ADJACENT_SPACE;
+      st->trim_end = TRIM_END_SPACE;
+    }
+    else if (strcmp(v.keyword, "trim-both") == 0) {
+      st->trim_start = TRIM_START_TRIM;
+      st->trim_end = TRIM_END_TRIM;
+    }
+    else {
+      /* The keywords left out are those of `trim-start trim-adjacent allow-end`. */
+      st->trim_start = TRIM_START_TRIM;
+      for (const char * k = v.keyword; *k;) {
+        while (*k == ' ') {
+          k++;
+        }
+        const char * word = k;
+        while (*k && *k != ' ') {
+          k++;
+        }
+        const size_t n = (size_t) (k - word);
+        if (word_is(word, n, "trim-start")) {
+          st->trim_start = TRIM_START_TRIM;
+        }
+        else if (word_is(word, n, "space-start")) {
+          st->trim_start = TRIM_START_SPACE;
+        }
+        else if (word_is(word, n, "space-first")) {
+          st->trim_start = TRIM_START_SPACE_FIRST;
+        }
+        else if (word_is(word, n, "trim-adjacent")) {
+          st->trim_adjacent = TRIM_ADJACENT_TRIM;
+        }
+        else if (word_is(word, n, "space-adjacent")) {
+          st->trim_adjacent = TRIM_ADJACENT_SPACE;
+        }
+        else if (word_is(word, n, "trim-end")) {
+          st->trim_end = TRIM_END_TRIM;
+        }
+        else if (word_is(word, n, "space-end")) {
+          st->trim_end = TRIM_END_SPACE;
+        }
+        else if (word_is(word, n, "allow-end")) {
+          st->trim_end = TRIM_END_ALLOW;
+        }
+      }
+    }
+  }
+  return GVEC_OK;
+}
+
 /* The axes a span sets by hand: `font-variation-settings` (`"wght" 650, "wdth" 80`, or `normal`), and `font-optical-sizing`. The axes the font
  * matching sets (weight, width, slant, italic, and the optical size from the font's size) are the face's, found when its location is made. */
 static GVEC_Result read_variations(tctx * t, const GVEC_Svg_Instance * inst, tstyle * st) {
@@ -1045,6 +1173,10 @@ static GVEC_Result span_style(tctx * t, const GVEC_Svg_Instance * inst, const ts
   }
   read_language(inst, st);
   r = read_variations(t, inst, st);
+  if (r != GVEC_OK || t->refused) {
+    return r;
+  }
+  r = read_spacing(t, inst, st);
   if (r != GVEC_OK || t->refused) {
     return r;
   }

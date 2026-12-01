@@ -88,7 +88,34 @@ typedef struct tstyle {
   bool emphasis_left;          ///< ...and `left` (else `right`).
   GVEC_Svg_Color emphasis_color; ///< `text-emphasis-color`; `currentcolor` is the waist's foreground, as `color` is.
   int combine;                 ///< `text-combine-upright`: 0 none, 1 all, or 2 to 4 for `digits` and its integer.
+  /* `text-autospace` and `text-spacing-trim` (CSS Text 4), read and kept, and not applied: nothing of the text layout reads them yet, and
+   * same_font() leaves them out, so they change neither the shaping nor the lines. */
+  unsigned autospace;          ///< `text-autospace` as AUTOSPACE_* bits: `normal` is ALPHA and NUMERIC, `no-autospace` is none, `auto` is AUTOSPACE_AUTO.
+  int trim_kind;               ///< `text-spacing-trim`: TRIM_KEYWORDS (the three positions below), TRIM_AUTO or TRIM_ALL.
+  int trim_start, trim_adjacent, trim_end; ///< For TRIM_KEYWORDS: the TRIM_START_*, TRIM_ADJACENT_* and TRIM_END_* of the three positions.
 } tstyle;
+
+/* The bits of `text-autospace`. Neither `insert` nor `replace` is `insert`, and `insert` alone or `replace` alone leaves the keywords of `normal`. */
+#define AUTOSPACE_IDEOGRAPH_ALPHA 1u
+#define AUTOSPACE_IDEOGRAPH_NUMERIC 2u
+#define AUTOSPACE_PUNCTUATION 4u
+#define AUTOSPACE_REPLACE 8u
+#define AUTOSPACE_AUTO 16u
+
+/* The shapes of `text-spacing-trim`. The initial value, `normal`, is space-start trim-adjacent allow-end; the keywords left out of a value are
+ * taken from trim-start trim-adjacent allow-end; `space-all` is space-start space-adjacent space-end and `trim-both` is trim-start trim-adjacent
+ * trim-end; `trim-all` and `auto` have no positions. */
+#define TRIM_KEYWORDS 0
+#define TRIM_AUTO 1
+#define TRIM_ALL 2
+#define TRIM_START_SPACE 0
+#define TRIM_START_TRIM 1
+#define TRIM_START_SPACE_FIRST 2
+#define TRIM_ADJACENT_SPACE 0
+#define TRIM_ADJACENT_TRIM 1
+#define TRIM_END_SPACE 0
+#define TRIM_END_TRIM 1
+#define TRIM_END_ALLOW 2
 
 /* The shapes of `text-emphasis-style`, and a string. */
 #define EMPH_DOT 1

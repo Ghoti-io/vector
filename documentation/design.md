@@ -203,7 +203,7 @@ for each) and `documentation/properties.md`, and `check-tables` fails when they 
 and the definition stands), `registered` (the pin lacks it: `color-rendering`, `glyph-orientation-horizontal`) or
 `overridden` (the pin defines it differently from the CR or cannot decide a value for it: `fill` and `stroke`, whose
 `<paint>` has no `<color>` in Fill and Stroke 3; `stroke-width`, which that module makes a list; `stop-color` and
-`stop-opacity`, which have no initial value; `glyph-orientation-vertical`). An override is never silent:
+`stop-opacity`, which have no initial value; `glyph-orientation-vertical`; `text-spacing-trim`, whose pin is older than CSS Text 4 and refuses most of its keywords). An override is never silent:
 `gvec_svg_style_context_override_at()` lists them with the sentence they rest on, and building the registry fails if a
 `generated` property is not in the pin or a `registered` one is.
 
@@ -718,6 +718,21 @@ and compressed otherwise), and placed as one upright character of the column: an
 and their em box along it, the pen moved an em (and the letter-spacing once). A compressed composition draws each glyph narrower about its origin.
 For emphasis it is one character, U+FFFC, which takes one mark. Firefox combines in SVG text so; Chromium does not apply the property to SVG text
 (probed 2026-11-27).
+
+**H30g `text-autospace` and `text-spacing-trim`: read, and not applied.** Both are properties of CSS Text 4 (the pinned Editors' Draft, `tools/css-text/fetch.sh`), set by a
+`style` attribute or a sheet (neither is a presentation attribute) or by the shorthand `text-spacing`, and inherited. The style layer holds their whole grammars:
+`text-autospace` is `normal | auto | no-autospace | [ ideograph-alpha || ideograph-numeric || punctuation ] || [ insert | replace ]` (initial `normal`) and `text-spacing-trim`
+is `normal | auto | trim-both | space-all | trim-all | [ trim-start | space-start | space-first ] || [ trim-adjacent | space-adjacent ] || [ trim-end | space-end | allow-end ]`
+(initial `normal`, which the draft defines in its list of values and leaves out of its Value line). The registry of `markup` has the first as the draft has it; its definition of the
+second is older and refuses most of the keywords, so this library registers the draft's (an override, `properties.md`). A value outside the grammar is dropped and reported
+(`GVEC_DIAG_STYLE_INVALID`), and the inherited value stands, as for any property. The text lowering keeps the computed value in the style of each span
+(`text-autospace` as the keywords it names, `normal` being `ideograph-alpha ideograph-numeric`; `text-spacing-trim` as `auto`, `trim-all`, or the three positions, `normal`
+being `space-start trim-adjacent allow-end`) and **applies neither**: the layout does not read them, so no value changes a glyph, a line or the scene, the two properties
+are not part of what makes two spans one shaping run, and a value that is not the initial one is not reported. This holds until the text moves onto the inline layout,
+which applies `normal` (autospace between ideographs and letters or digits, trimmed CJK punctuation); then a document that sets `no-autospace` or `space-all` gets what it asks for, and
+one that does not may see its text move. The browsers do not autospace SVG text by default: both compute `no-autospace` for the root `svg` element (Chromium takes only `normal` and
+`no-autospace`, Firefox no `punctuation` and no `replace`; Chromium has `text-spacing-trim` with an older set of values, Firefox none), which the style oracle records
+(`tools/doc-oracle/style_divergences.txt`). `text-autospace-size` of the same draft is not read.
 
 **H30c `text-underline-position`.** Read from the element that declares the decoration (CSS Text Decoration 4: "It affects all decorations originating from this element"),
 with the zero position and direction of its table "Underline Offset Origin (Zero Position)", the line lying outside the zero position. `auto` is this library's choice: the

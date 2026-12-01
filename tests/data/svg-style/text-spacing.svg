@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" id="root" font-family="serif" font-size="16">
+  <g id="initial"/>
+  <g id="a1" style="text-autospace: normal"/>
+  <g id="a2" style="text-autospace: no-autospace"/>
+  <g id="a3" style="text-autospace: auto"/>
+  <g id="a4" style="text-autospace: ideograph-alpha"/>
+  <g id="a5" style="text-autospace: ideograph-numeric"/>
+  <g id="a6" style="text-autospace: punctuation"/>
+  <g id="a7" style="text-autospace: ideograph-numeric ideograph-alpha"/>
+  <g id="a8" style="text-autospace: ideograph-alpha ideograph-numeric punctuation"/>
+  <g id="a9" style="text-autospace: insert"/>
+  <g id="a10" style="text-autospace: replace"/>
+  <g id="a11" style="text-autospace: replace ideograph-alpha"/>
+  <g id="a12" style="text-autospace: punctuation insert ideograph-numeric"/>
+  <g id="a13" style="text-autospace: ideograph-alpha ideograph-alpha"/>
+  <g id="a14" style="text-autospace: normal replace"/>
+  <g id="a15" style="text-autospace: no-autospace insert"/>
+  <g id="a16" style="text-autospace: insert replace"/>
+  <g id="a17" style="text-autospace: bogus"/>
+  <g id="a18" style="text-autospace: auto ideograph-alpha"/>
+  <g id="a19" style="text-autospace: INSERT Ideograph-Alpha"/>
+  <g id="ag" style="text-autospace: no-autospace"><g id="ainherit"/><g id="ainitial" style="text-autospace: initial"/><g id="aunset"/><g id="aunset2" style="text-autospace: unset"/><g id="ainherit2" style="text-autospace: inherit"/></g>
+  <g id="t1" style="text-spacing-trim: normal"/>
+  <g id="t2" style="text-spacing-trim: space-all"/>
+  <g id="t3" style="text-spacing-trim: trim-both"/>
+  <g id="t4" style="text-spacing-trim: trim-all"/>
+  <g id="t5" style="text-spacing-trim: auto"/>
+  <g id="t6" style="text-spacing-trim: trim-start"/>
+  <g id="t7" style="text-spacing-trim: space-start"/>
+  <g id="t8" style="text-spacing-trim: space-first"/>
+  <g id="t9" style="text-spacing-trim: trim-adjacent"/>
+  <g id="t10" style="text-spacing-trim: space-adjacent"/>
+  <g id="t11" style="text-spacing-trim: trim-end"/>
+  <g id="t12" style="text-spacing-trim: space-end"/>
+  <g id="t13" style="text-spacing-trim: allow-end"/>
+  <g id="t14" style="text-spacing-trim: trim-start trim-end"/>
+  <g id="t15" style="text-spacing-trim: trim-end trim-start"/>
+  <g id="t16" style="text-spacing-trim: space-first space-adjacent allow-end"/>
+  <g id="t17" style="text-spacing-trim: trim-start trim-adjacent allow-end"/>
+  <g id="t18" style="text-spacing-trim: space-adjacent space-end space-start"/>
+  <g id="t19" style="text-spacing-trim: trim-start space-start"/>
+  <g id="t20" style="text-spacing-trim: trim-adjacent space-adjacent"/>
+  <g id="t21" style="text-spacing-trim: trim-all trim-start"/>
+  <g id="t22" style="text-spacing-trim: space-all trim-end"/>
+  <g id="t23" style="text-spacing-trim: normal trim-end"/>
+  <g id="t24" style="text-spacing-trim: auto trim-start"/>
+  <g id="t25" style="text-spacing-trim: bogus"/>
+  <g id="t26" style="text-spacing-trim: TRIM-ALL"/>
+  <g id="tg" style="text-spacing-trim: space-all"><g id="tinherit"/><g id="tinitial" style="text-spacing-trim: initial"/><g id="tunset2" style="text-spacing-trim: unset"/><g id="tinherit2" style="text-spacing-trim: inherit"/></g>
+  <g id="s1" style="text-spacing: none"/>
+  <g id="s2" style="text-spacing: auto"/>
+  <g id="s3" style="text-spacing: space-all no-autospace"/>
+  <g id="s4" style="text-spacing: trim-start ideograph-alpha"/>
+  <g id="s5" style="text-spacing: normal"/>
+  <g id="s6" style="text-spacing: trim-both"/>
+  <g id="s7" style="text-spacing: ideograph-numeric replace"/>
+  <g style="text-spacing: none" id="sg"><g id="sinherit" style="text-autospace: ideograph-alpha"/></g>
+</svg>

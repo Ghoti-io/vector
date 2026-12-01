@@ -125,6 +125,7 @@ tab-size	KEYWORD	-		G
 text-align	KEYWORD	-	text-align-all	G				
 text-align-last	KEYWORD	-		G				
 text-anchor	KEYWORD	-		G				
+text-autospace	KEYWORD	-		G				
 text-combine-upright	KEYWORD	-		G				
 text-decoration	KEYWORD	-	text-decoration-line	G				
 text-decoration-color	COLOR	-		G				
@@ -139,6 +140,7 @@ text-orientation	KEYWORD	-		G
 text-overflow	KEYWORD	-		G				
 text-rendering	KEYWORD	-		G				
 text-shadow	KEYWORD	-		G				
+text-spacing-trim	KEYWORD	-		O	yes	normal	normal | auto | trim-both | space-all | trim-all | [ trim-start | space-start | space-first ] || [ trim-adjacent | space-adjacent ] || [ trim-end | space-end | allow-end ]	The pin's definition is older than the pinned CSS Text 4 (tools/css-text/fetch.sh): it refuses trim-adjacent, space-adjacent, trim-end, space-end, allow-end and every combination of keywords. The draft defines `<spacing-trim> | auto` as `[ trim-start | space-start | space-first ] || [ trim-adjacent | space-adjacent ] || [ trim-end | space-end | allow-end ] | trim-both | space-all | trim-all`, initial `normal`, inherited; it defines `normal` in its list of values and leaves it out of the Value line, so it is added here.
 text-transform	KEYWORD	-		G				
 text-underline-offset	KEYWORD	-		G				
 text-underline-position	KEYWORD	-		G				
