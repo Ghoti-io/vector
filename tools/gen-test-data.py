@@ -408,6 +408,9 @@ def lower_corpus():
                              '<discard href="#nothing"/></g></svg>' % ns, flags=at(3))
     c["anim-ring"] = seed('<svg %s width="64" height="64"><rect width="10" height="10"><set id="a" attributeName="fill" to="green" dur="0.001ms" begin="0;b.end"/>'
                           '<set id="b" attributeName="fill" to="red" dur="0.001ms" begin="a.end"/></rect></svg>' % ns, flags=at(15))
+    # Found by the lower fuzzer (2026-11-30): an animation of an empty points list reached memcpy with a null pointer.
+    c["anim-empty-points"] = seed('<svg %s width="64" height="64"><polygon points=" "><animate attributeName="points" to="0,0 20,0 20,20" dur="1s"/></polygon></svg>' % ns,
+                                  flags=at(2))
     c["not-svg"] = seed(b"this is not xml")
     c["short"] = bytes([0x0f])
     return c

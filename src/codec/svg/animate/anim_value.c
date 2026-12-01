@@ -249,7 +249,10 @@ bool gvec_anim_value_of(const GVEC_Svg_Attribute * a, const gvec_anim_context * 
     break;
   case GVEC_SVG_VALUE_NUMBER_LIST:
   case GVEC_SVG_VALUE_POINTS:
-    memcpy(out->numbers, v->numbers.items, n * sizeof *out->numbers);
+    /* An empty list (`points=" "`) has no storage on either side, and memcpy may not be handed a null pointer even for no bytes. */
+    if (n) {
+      memcpy(out->numbers, v->numbers.items, n * sizeof *out->numbers);
+    }
     break;
   case GVEC_SVG_VALUE_LENGTH_LIST:
     for (size_t i = 0; i < n; i++) {

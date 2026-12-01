@@ -419,6 +419,18 @@ TEST(LowerAnimate, ASheetsDNoneIsBeneathAToAnimationOfDAsDiscrete) {
   EXPECT_NEAR(Bounds(FirstFill(late)).max.x, 50, 1e-9);
 }
 
+TEST(LowerAnimate, AnEmptyPointsListIsBeneathAToAnimationOfPointsAsDiscrete) {
+  // Found by the lower fuzzer: `points=" "` is an empty list, which once reached memcpy with a null pointer. An empty list and three
+  // points cannot be interpolated, so the to-animation is discrete: nothing for the first half, then the triangle.
+  const std::string body = "<polygon points=\" \"><animate attributeName=\"points\" to=\"0,0 20,0 20,20\" dur=\"1s\"/></polygon>";
+  Lowered early, late;
+  At(body, 400, early);
+  At(body, 600, late);
+  EXPECT_EQ(FirstFill(early), nullptr) << "the empty list draws nothing";
+  ASSERT_NE(FirstFill(late), nullptr);
+  EXPECT_NEAR(Bounds(FirstFill(late)).max.x, 20, 1e-9);
+}
+
 TEST(LowerAnimate, AnAttributeThatIsNotAPropertyIsAnimatedInTheDocument) {
   Lowered points, offset, href, view_box;
   At("<polygon points=\"0,0 10,0 10,10\"><animate attributeName=\"points\" to=\"0,0 20,0 20,20\" dur=\"1s\"/></polygon>", 500, points);
