@@ -485,7 +485,7 @@ def tree_digest(top):
 def cmd_check(args):
     try:
         run_count, blocked = check_manifest(MANIFEST, CASES_DIR, GAPS)
-        entries = read_classification(os.path.join(REF, "classify.tsv"))
+        entries = read_classification(args.classify or os.path.join(REF, "classify.tsv"))
         header, index_files = read_index(os.path.join(REF, "INDEX.tsv"))
         check_reference_files(REF, index_files)
         definitions = set_definitions()
@@ -741,6 +741,8 @@ def main():
         p = sub.add_parser(name)
         p.add_argument("--dump", required=True)
         p.add_argument("--out", required=True)
+        if name == "check":
+            p.add_argument("--classify", help="a classification file other than tests/ref-text/classify.tsv (the planted-defect test uses one)")
         if name == "update":
             p.add_argument("--reason", required=True)
     sub.add_parser("selftest")

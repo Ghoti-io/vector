@@ -1192,6 +1192,46 @@ followed and why.
 `path()` discretely, so this library interpolates `d` itself and needs the value beneath it as a path). A declared `none` is not path data, so the
 animation is discrete from it.
 
+## The text layout's frozen output (the text-diff gate)
+
+The text layout is the part of the lowering that decides where each glyph goes: shaping, bidirectional order, white space, line breaking,
+alignment and justification, shapes, vertical text, baselines and the line boxes (`lower_text*.c`). Its output is large and changes with
+any decision in it, so a change of it, or of what lays it out, must be seen and judged, not discovered in a golden hash. The gate that
+shows it is `check-text-diff`.
+
+**What it compares.** `tools/text-diff/dump.c` lowers an SVG document and writes what the text layout made of it as a canonical text:
+every diagnostic, and for each text its wrapped lines (the characters on each, the stretch, the baseline), each glyph the layout placed
+(character, glyph id, position, size, face, advance, the spacing after it, flags) and each run or decoration emitted with its map and
+glyphs. Numbers are the shortest decimal that reads back as the same double, so a comparison is exact or by a tolerance; a dump holds no
+address and no path. `tests/ref-text` holds the dumps of 683 documents made at a recorded commit: the 278 cases of
+`tests/data/text-diff/cases` (one SVG for each behaviour the layout could change, accounted for by `MANIFEST.tsv`: a case that a fixture
+font or XML cannot express is a `BLOCKED` row with the reason, not a missing file), the other documents with text under `tests/data`, and
+the documents of the conformance corpus that have text.
+
+**How to read a failure.** `make check-text-diff` prints the counts first: the cases compared, how many are identical, classified and
+unclassified, how many rows are blocked and how many cases were skipped (the corpus's, when it is not fetched), then each unaccepted
+difference as `case: text record:index field: reference X, output Y (differ by D)`. A `glyph` difference is in the layout's own state
+(`glyph:3 x` is the fourth glyph's position, `ch` the character it is of); a `piece` or `pg` difference is in the scene the lowering emits;
+`line` is a wrapped line's box; `diag` is a diagnostic; a record `missing from the output` is a glyph, line or run that is gone, and one
+`not in the reference` is new. A `STALE` line is an entry of the classification that accepts no difference: the code no longer differs
+there. A reference file that is not what `INDEX.tsv` recorded, a case with no reference and a reference with no case each fail on their
+own.
+
+**How to classify a difference.** Decide whether the new output is right. If it is a defect, fix the code. If it is a decision (the
+layout now does what a specification says, or a quantization moves a position in its last bits), add a line to
+`tests/ref-text/classify.tsv`: the case (a glob may name many), a selector (`*`, or `[Tn/]kind[:index][.field]`), the rule (a row of
+`tests/data/text-diff/GAPS.tsv`, or a new id), a tolerance (`any`, or a number that bounds a numeric difference), the justification and
+the date. The narrowest selector that covers one cause is the best; a whole-case entry hides a second difference in the same case.
+The reference itself is rewritten only by `make update-text-diff-ref REASON="..."`, which refuses uncommitted code, cases or tool,
+needs the corpus, and requires two dumps of the same code to be identical.
+
+**What shows that it can fail.** `python3 tools/text-diff/gate.py selftest` runs the comparison over planted differences (a moved
+glyph, a dropped glyph, a changed diagnostic, a moved line; an entry that accepts, a tolerance too small, a stale entry, a malformed
+entry, an edited reference file, a manifest that does not account for a case) and over their controls. `make check-planted` plants a
+defect in the lowering of each kind (a glyph moved in the layout and in the scene, a glyph dropped, a refusal changed in its reason
+and in its message, a wrapped line moved) and requires the gate to fail on it with a difference it names; it also requires the unplanted
+library to pass, a planted shift that a classification entry accepts to pass, and an entry that accepts nothing to fail.
+
 ## Gates
 
 | Gate | What it refuses |
@@ -1206,6 +1246,7 @@ animation is discrete from it.
 | `fuzz-replay` | a seed that crashes or breaks an invariant (the load, style and lowering fuzzers), and a corpus that leaves an outcome unreached |
 | `check-planted` | a planted defect in an L-rule, a T-rule, a C-rule or a P-rule that no test catches |
 | `check-lower-gate` | a fixture whose recorded list and published edit's list differ or render differently, or that differs from its golden file |
+| `check-text-diff` | a difference between the text layout's output and the frozen reference in `tests/ref-text` that no line of its classification accepts, a classification line that accepts none, a reference file that is not what its index recorded, a case without a reference (or the reverse), a manifest that does not account for a case, or a comparison that does not fail on planted differences; the corpus's cases are skipped, counted, without the corpus, and fail under `GHOTI_ORACLE_REQUIRED=1` |
 | `check-tables` | committed element and attribute tables that are not what the generator writes from the pinned pages; a generator that does not fail on its plants |
 | `check-doc-oracle` | a dump that disagrees with an independent reader of the same documents (values, references, cycles, expansion counts, conditions), or a comparison that does not fail on a planted difference |
 | `check-style-oracle` | a computed style that disagrees with Chromium and Firefox in a way `tools/doc-oracle/style_divergences.txt` does not classify (with the sentence that decides it), a classified difference that no longer occurs, or a comparison that does not fail on a planted difference; the browsers are a pinned image (`make oracle-images`), and without it the check is skipped, counted, and fails under `GHOTI_ORACLE_REQUIRED=1` |

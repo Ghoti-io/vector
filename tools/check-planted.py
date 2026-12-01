@@ -1159,6 +1159,81 @@ PLANTS += [
 ]
 
 
+# The text-diff gate (tools/text-diff, `make check-text-diff`): defects planted in the text lowering that change what the layout makes, each
+# of which must make the gate fail with a difference it reports, and so need no unit test to see them. (rule, file, text, replacement, what)
+WRAP = "src/codec/svg/lower/lower_text_wrap.c"
+AREA = "src/codec/svg/lower/lower_text_area.c"
+TEXT_DIFF_PLANTS = [
+    ("TF1", TX, "      *pen_x += t->chars[ch].dx;\n      *pen_y += t->chars[ch].dy;\n      const double advance =",
+     "      *pen_x += t->chars[ch].dx + 0.25;\n      *pen_y += t->chars[ch].dy;\n      const double advance =",
+     "every glyph of a chunk is a quarter unit to the right of where the pen is"),
+    ("TF1", TX, "        list[k - g].x = glyphs[k].x;", "        list[k - g].x = glyphs[k].x + 0.125;",
+     "a glyph is put in the scene an eighth of a unit from where the layout placed it"),
+    ("TF2", TX, "      t->chars[ch].dx = t->chars[ch].dy = 0; /* A character shaped into several glyphs moves the pen once. */\n      tglyph * out = &glyphs[(*glyph_count)++];",
+     "      t->chars[ch].dx = t->chars[ch].dy = 0; /* A character shaped into several glyphs moves the pen once. */\n      if (g + 1 == fr->run.count && fr->run.count > 3) {\n        continue;\n      }\n      tglyph * out = &glyphs[(*glyph_count)++];",
+     "the last glyph of a run of more than three is dropped"),
+    ("TF3", AREA, 'return gvec_lw_refuse(ctx, gvec_svg_instance_element(inst), GVEC_LOWER_TEXT, "a shape-inside of a value this does not read',
+     'return gvec_lw_refuse(ctx, gvec_svg_instance_element(inst), GVEC_LOWER_STYLE, "a shape-inside of a value this does not read',
+     "a refusal has the reason of another kind"),
+    ("TF3", AREA, '"a shape-inside of a value this does not read (outside-shape, an image, display)"', '"a shape-inside of a value this does not read"',
+     "a refusal says something else"),
+    ("TF4", WRAP, "      lines[i].baseline = baseline;\n", "      lines[i].baseline = baseline + 0.5;\n",
+     "a wrapped line is half a unit lower than the layout put its box"),
+]
+
+
+def text_diff_run(work, edits, classify=None):
+    """Make the dump tool of the library with `edits` planted, and run the text-diff gate with it. Returns (exit status, the gate's output)."""
+    archive, early = plant_archive(work, edits)
+    if early:
+        return None, early[1]
+    tool = os.path.join(work, "text_dump")
+    r = run("%s %s -o %s tools/text-diff/dump.c -Wl,--whole-archive %s -Wl,--no-whole-archive %s"
+            % (env("PLANT_CC"), env("PLANT_CCFLAGS"), tool, archive, env("PLANT_LDFLAGS")), cwd=ROOT)
+    if r.returncode != 0:
+        return None, "the dump tool does not link:\n" + r.stdout
+    cmd = "LD_LIBRARY_PATH='%s' python3 tools/text-diff/gate.py check --dump %s --out %s" % (env("PLANT_LD_PATH"), tool, os.path.join(work, "out"))
+    if classify:
+        cmd += " --classify %s" % classify
+    r = run(cmd, cwd=ROOT, timeout=900)
+    return r.returncode, r.stdout
+
+
+def text_diff_stage(work, only, quiet):
+    """The text-diff gate shown failing: the control passes; each planted defect fails it with a difference it names; a classified defect passes;
+    a classification entry that accepts nothing fails. Returns the number of expectations that did not hold."""
+    bad = 0
+    scenarios = [("control", [], None, True, "the unplanted library passes the gate, so a failure below is the plant's")]
+    for rule, path, old, new, what in TEXT_DIFF_PLANTS:
+        scenarios.append((rule, [(path, old, new)], None, False, what))
+    stale = os.path.join(work, "stale.tsv")
+    accepted = os.path.join(work, "accepted.tsv")
+    os.makedirs(work, exist_ok=True)
+    with open(stale, "w") as f:
+        f.write("cases/g01-caps-small-banned\tglyph:0\tTF\tany\tnothing differs there on the unplanted library\t2026-12-01\n")
+    with open(accepted, "w") as f:
+        f.write("*\tpg\tTF\tany\tthe planted scene shift, accepted\t2026-12-01\n")
+    scenarios.append(("TF5", [], stale, False, "a classification entry that accepts no difference is stale and fails the gate"))
+    scenarios.append(("TF6", [(TX, "        list[k - g].x = glyphs[k].x;", "        list[k - g].x = glyphs[k].x + 0.125;")], accepted, True,
+                      "a planted shift that a classification entry accepts passes (the classification works end to end)"))
+    for n, (rule, edits, classify, expect_pass, what) in enumerate(scenarios):
+        if only and rule != "control" and not rule.startswith(only):
+            continue
+        status, out = text_diff_run(os.path.join(work, "td-%02d" % n), edits, classify)
+        if status is None:
+            print("check-planted: the text-diff plant %s (%s) does not build:\n%s" % (rule, what, out), file=sys.stderr)
+            return bad + 1
+        passed = status == 0
+        names_a_difference = ("UNCLASSIFIED" in out) or ("STALE" in out) or ("FAIL" in out)
+        if passed != expect_pass or (not passed and not names_a_difference):
+            bad += 1
+            print("check-planted: MISSED %s: %s (the gate %s, expected %s)\n%s" % (rule, what, "passed" if passed else "failed", "to pass" if expect_pass else "to fail", out[-1500:]), file=sys.stderr)
+        elif not quiet:
+            print("  ok   %-7s %s: %s" % ("text-diff", rule, "passes" if expect_pass else "caught"))
+    return bad
+
+
+
 def env(name):
     value = os.environ.get(name)
     if value is None:
@@ -1183,12 +1258,11 @@ def run(cmd, timeout=None, **kw):
         return subprocess.CompletedProcess(cmd, 124, (out or "") + "\ntimed out", None)
 
 
-def build_and_test(work, edits):
-    """Build the library with `edits` (list of (file, old, new)) and run everything.
+def plant_archive(work, edits):
+    """Compile the sources `edits` (a list of (file, old, new)) change and make the library's archive with them in place of the originals.
 
-    Returns ("pass" | "fail" | "broken", log). A build that does not compile or
-    link is "broken": it says nothing about the tests, so it is never counted
-    as a plant caught."""
+    Returns (archive, None), or (None, (status, log)) when there is none: "broken" for a build that does not compile, and "fail" with the log
+    "compiled" for a dry run (PLANT_BUILD_ONLY)."""
     os.makedirs(work, exist_ok=True)
     cc, cflags = env("PLANT_CC"), env("PLANT_CFLAGS")
     obj_dir = env("PLANT_OBJ_DIR")
@@ -1221,19 +1295,31 @@ def build_and_test(work, edits):
         inc = "-I" + os.path.join(ROOT, os.path.dirname(path))
         r = run("%s %s %s -c %s -o %s" % (cc, cflags, inc, planted_src, obj), cwd=ROOT)
         if r.returncode != 0:
-            return "broken", "compile failed:\n" + r.stdout
+            return None, ("broken", "compile failed:\n" + r.stdout)
         swapped[os.path.normpath(os.path.join(obj_dir, rel[:-2] + ".o"))] = obj
     if os.environ.get("PLANT_BUILD_ONLY"):
-        return "fail", "compiled"  # a dry run: do the plants apply and build, without the (long) tests
+        return None, ("fail", "compiled")  # a dry run: do the plants apply and build, without the (long) tests
     objects = [swapped.get(os.path.normpath(o), o) for o in objects]
     archive = os.path.join(work, "libplanted.a")
     if os.path.exists(archive):
         os.remove(archive)
     r = run("ar rcs %s %s" % (archive, " ".join(objects)))
     if r.returncode != 0:
-        return "broken", "ar failed:\n" + r.stdout
-    cxx, ldflags = env("PLANT_CXX"), env("PLANT_LDFLAGS")
+        return None, ("broken", "ar failed:\n" + r.stdout)
+    return archive, None
+
+
+def build_and_test(work, edits):
+    """Build the library with `edits` (list of (file, old, new)) and run everything.
+
+    Returns ("pass" | "fail" | "broken", log). A build that does not compile or
+    link is "broken": it says nothing about the tests, so it is never counted
+    as a plant caught."""
+    archive, early = plant_archive(work, edits)
+    if early:
+        return early
     ld_path = env("PLANT_LD_PATH")
+    cxx, ldflags = env("PLANT_CXX"), env("PLANT_LDFLAGS")
     log = []
     failed = False
     for t in env("PLANT_TEST_OBJS").split():
@@ -1280,6 +1366,7 @@ def main():
     work = env("PLANT_WORK")
     shutil.rmtree(work, ignore_errors=True)
     everything = [(rule, [(path, old, new)], what) for rule, path, old, new, what in PLANTS] + PAIRED
+    everything += [(rule, [(path, old, new)], what) for rule, path, old, new, what in TEXT_DIFF_PLANTS]
     stale = stale_anchors(everything)
     if stale:
         print("check-planted: %d plants name text that is not in the source exactly once:\n  %s" % (len(stale), "\n  ".join(stale)), file=sys.stderr)
@@ -1287,7 +1374,7 @@ def main():
     if os.environ.get("PLANT_ANCHORS_ONLY"):
         print("check-planted: all %d plants name text that is in the source exactly once" % len(everything))
         return 0
-    if not os.environ.get("PLANT_BUILD_ONLY"):
+    if not os.environ.get("PLANT_BUILD_ONLY") and not (os.environ.get("PLANT_ONLY") or "").startswith("TF"):
         status, log = build_and_test(os.path.join(work, "control"), [])
         if status != "pass":
             print("check-planted: the control (no plant) fails, so no plant can be judged:\n" + log, file=sys.stderr)
@@ -1328,7 +1415,20 @@ def main():
     if missed:
         print("check-planted: %d of %d plants were not caught" % (missed, len(cases)), file=sys.stderr)
         return 1
-    print("check-planted: all %d plants caught, control passes" % len(cases))
+    if cases:
+        print("check-planted: all %d plants caught, control passes" % len(cases))
+    # The text-diff gate has plants of its own, which run the gate, not the unit tests: in the first shard only, not on a resume or a dry
+    # run, and with a prefix or a file list only when they are the ones asked for.
+    td_only = bool(only) and only.startswith("TF")
+    td_wanted = not start and not os.environ.get("PLANT_BUILD_ONLY") and (not shard or int(shard.split("/")[0]) == 0)
+    td_wanted = td_wanted and (not only or td_only)
+    td_wanted = td_wanted and (not files or any(plant[1] in set(files.split(",")) for plant in TEXT_DIFF_PLANTS))
+    if td_wanted:
+        bad = text_diff_stage(os.path.join(work, "text-diff"), only if only and only.startswith("TF") else None, False)
+        if bad:
+            print("check-planted: %d expectations of the text-diff gate did not hold" % bad, file=sys.stderr)
+            return 1
+        print("check-planted: the text-diff gate fails on its planted defects and passes its controls")
     return 0
 
 

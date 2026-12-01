@@ -107,6 +107,11 @@ installed into a prefix (the suite repository's `install.sh` builds them all in 
   generators in `tools/` write.
 * `check-lower-gate`: every fixture of `tests/data/svg-lower` lowered into a list and into a published edit gives two
   equal lists that render to the same raster, and matches its golden file.
+* `check-text-diff`: the text layout's output (lines, glyphs, runs and diagnostics of 683 documents: a case for each behaviour
+  the layout could change, the other documents with text, and the conformance corpus's) equals the frozen reference in
+  `tests/ref-text`, or every difference is accepted by a line of its classification, and every line accepts one; the
+  comparison is shown failing on planted differences, and `check-planted` shows it failing on defects planted in the
+  lowering. See `tests/ref-text/README.md`.
 * `fuzz-replay`: every seed through the load fuzzer (which also lowers each document both ways and requires the
   equality gate) and the style fuzzer, whose invariants abort on a violation.
 * `check-tables`, `check-doc-oracle`: the element and attribute tables are what the pinned specification pages
