@@ -478,7 +478,7 @@ def shuffled_definitions(definitions, work):
     out = []
     for name, root, files, fonts, aliases, flags, available in definitions:
         copies = []
-        for i, directory in enumerate(fonts):
+        for i, directory in enumerate(fonts if available else []):  # a set that is not available (no corpus) has no fonts to copy
             dst = os.path.join(work, name, str(i))
             shutil.rmtree(dst, ignore_errors=True)
             os.makedirs(dst)
@@ -747,7 +747,8 @@ def selftest():
             write(os.path.join(fonts_dir, name), name)
         svg = os.path.join(work, "cases4", "one.svg")
         write(svg, "<svg/>")
-        definitions = [("t", os.path.join(work, "cases4"), [svg], [fonts_dir], [], [], True)]
+        definitions = [("t", os.path.join(work, "cases4"), [svg], [fonts_dir], [], [], True),
+                       ("absent", os.path.join(work, "no-corpus"), [], [os.path.join(work, "no-corpus", "fonts")], [], [], False)]  # a set that is not there
         for label, body, expect_fail in (("a dump that takes the first font file it finds", "names = sorted(os.listdir(fonts[0]))\ntext = names[0].split('-')[-1]\n", True),
                                          ("a dump that does not look at the order", "text = 'same'\n", False)):
             tool = os.path.join(work, "fake-dump-%d" % int(expect_fail))
