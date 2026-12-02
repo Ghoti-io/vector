@@ -12,12 +12,14 @@
   reference image beside each, as the conformance runner takes them.
 
 `INDEX.tsv` lists every file here with its SHA-256 and records the commit the reference was made at. `classify.tsv` is the list of
-differences that have been looked at and accepted (empty while the code is the code the reference was made from).
+differences that have been looked at and accepted: the text layout moved onto the paragraph layout after the reference was made, and each cause of a
+difference is one entry there (the grid of the layout's positions, text-autospace and text-spacing-trim, a composition's spacing, the bidirectional
+algorithm over the whole chunk, the line separators and the range of sizes), with the evidence that decided it.
 
 ## What was made at which commit
 
 The reference was made with the code of vector commit `c460d1ee6321b45d8b5e5e5d41aaedbc789fa47d` (`INDEX.tsv` records it), whose text
-lowering is that of `9d38496`, the last commit before the text layout moves onto the paragraph layout: between the two, the lowering
+lowering is that of `9d38496`, the last commit before the text layout moved onto the paragraph layout: between the two, the lowering
 changed only by the test probe that the dump reads (`gvec_lw_text_probe`, and its entry in the namespace header), which only observes and has a test that the list a lowering
 makes is the same with it and without it. The cases of the reference are those of the commit that records it (a new case and its
 reference are one change). It was made on the compiler of the pinned build image (GCC 16.2.0), and the dump was run twice and the two

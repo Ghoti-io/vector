@@ -22,7 +22,7 @@
  * @file lower_text_types.h
  *
  * What the lowering of `text` is made of: the spans' styles, the characters with the positions they were given, the lists and lengths and decorations of the
- * elements, and the glyphs a layout puts down. `lower_text.c` reads the content and lays it out; `lower_text_wrap.c` breaks it into the lines of a wrapping
+ * elements, and the glyphs a layout puts down. `lower_text.c` reads the content and lays it out; `lower_text_shape.c` shapes and places a chunk's characters with the paragraph layout; `lower_text_wrap.c` breaks it into the lines of a wrapping
  * area (SVG 2, 11.7) before that layout runs.
  */
 
@@ -88,8 +88,8 @@ typedef struct tstyle {
   bool emphasis_left;          ///< ...and `left` (else `right`).
   GVEC_Svg_Color emphasis_color; ///< `text-emphasis-color`; `currentcolor` is the waist's foreground, as `color` is.
   int combine;                 ///< `text-combine-upright`: 0 none, 1 all, or 2 to 4 for `digits` and its integer.
-  /* `text-autospace` and `text-spacing-trim` (CSS Text 4), read and kept, and not applied: nothing of the text layout reads them yet, and
-   * same_font() leaves them out, so they change neither the shaping nor the lines. */
+  /* `text-autospace` and `text-spacing-trim` (CSS Text 4): the paragraph's, which are those of the text element (the first character's span), handed to the paragraph layout
+   * by lower_text_shape.c. same_font() leaves them out: they are not a span's, and change neither the shaping nor where a span ends. */
   unsigned autospace;          ///< `text-autospace` as AUTOSPACE_* bits: `normal` is ALPHA and NUMERIC, `no-autospace` is none, `auto` is AUTOSPACE_AUTO.
   int trim_kind;               ///< `text-spacing-trim`: TRIM_KEYWORDS (the three positions below), TRIM_AUTO or TRIM_ALL.
   int trim_start, trim_adjacent, trim_end; ///< For TRIM_KEYWORDS: the TRIM_START_*, TRIM_ADJACENT_* and TRIM_END_* of the three positions.
@@ -295,8 +295,11 @@ static inline bool same_coords(const tglyph * a, const tglyph * b) {
 /** A length of a text's style (a spacing, a line height) in user units: `normal` is 0; a percentage is of the font size when `percent_of_font`, else of the viewport's width. False when it is in a unit this does not read. */
 GVEC_INTERNAL_API bool gvec_lw_text_spacing_of(const GVEC_Svg_Instance * inst, const GVEC_Svg_Style_Value * v, double font_size, bool percent_of_font, double * out);
 
-/** Shape the characters `from` to `to` (one span's font) from the pen, appending glyphs. */
-GVEC_INTERNAL_API GVEC_Result gvec_lw_text_shape_run(tctx * t, const GVEC_Fonts * fonts, size_t from, size_t to, double * pen_x, double * pen_y, tglyph * glyphs, size_t * glyph_count);
+/** Shape and place the characters `from` to `to` (any number of spans) on one line from the pen, appending glyphs in the order they are drawn: the paragraph layout
+ * does it (`lower_text_shape.c`), at unbounded width, and the `dx` and `dy` of the characters move the pen. `*pen_x` and `*pen_y` are left at the end of the line. At most
+ * `glyph_capacity` glyphs are held in all; more is refused (and `t->refused` set). */
+GVEC_INTERNAL_API GVEC_Result gvec_lw_text_shape_run(tctx * t, const GVEC_Fonts * fonts, size_t from, size_t to, double * pen_x, double * pen_y, tglyph * glyphs, size_t * glyph_count,
+    size_t glyph_capacity);
 
 /** Lay the text of the element out in its wrapping area (SVG 2, 11.7): the lines are broken and each puts its first character at the place it begins, the
  * other positions dropped, and the characters the lines do not keep (the spaces and line feeds at their ends) removed. `*wrapped` is false (and nothing is

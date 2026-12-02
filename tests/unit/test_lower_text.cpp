@@ -2227,3 +2227,210 @@ TEST(LowerText, LithuanianKeepsTheDotOfALowercaseIBeforeAnAccent) {
   ASSERT_TRUE(ReadRun(lt, 0, b));
   EXPECT_EQ(b.glyph_count, a.glyph_count + 1);
 }
+
+// The text layout is the paragraph layout's (`lower_text_shape.c`): what it adds to the lowering's own shaping is the CSS Text 4 properties that
+// space characters apart by script, and the rules of a line that is not wrapped.
+
+namespace {
+
+/** The x of each glyph of a text at `x=0`, in the order the runs are drawn, in a font size of 100 (so the test font's advance is 60). */
+std::vector<double> GlyphXs(Fonts & f, const std::string & attributes, const std::string & content) {
+  Lowered l;
+  std::vector<double> xs;
+  EXPECT_TRUE(LowerText(f, "x=\"0\" y=\"50\" " + attributes, content, l)) << attributes << " " << content;
+  GSHSCENE_Glyph_Run run;
+  for (size_t at = 0; ReadRun(l, at, run); at++) {
+    for (size_t i = 0; i < run.glyph_count; i++) {
+      xs.push_back(run.glyphs[i].x);
+    }
+  }
+  return xs;
+}
+
+const char * const kIdeograph = "\xE4\xBA\xBA"; // U+4EBA, the one ideograph of the test font, as wide as a letter
+
+}  // namespace
+
+TEST(LowerText, AnIdeographBesideALetterOrADigitIsSpacedApartByDefaultAndTheValueAsksForWhichSides) {
+  Fonts f;
+  const std::string ideograph = kIdeograph;
+  // the initial value is `normal`, the specification's (the browsers compute `no-autospace` for SVG text, which the style oracle records)
+  const auto letter = GlyphXs(f, "", ideograph + "A");
+  ASSERT_EQ(letter.size(), (size_t) 2);
+  const double gap = letter[1] - 60.0;
+  EXPECT_GT(gap, 0.0) << "an ideograph and a letter are spaced apart";
+  EXPECT_LE(gap, 25.0) << "by a small part of the em (an eighth of the ideograph's advance measure)";
+  EXPECT_EQ(GlyphXs(f, "", "A" + ideograph)[1], 60.0 + gap) << "on either side";
+  EXPECT_EQ(GlyphXs(f, "", ideograph + "1")[1], 60.0 + gap) << "and a digit";
+  EXPECT_EQ(GlyphXs(f, "", "AB")[1], 60.0) << "two letters are not";
+  EXPECT_EQ(GlyphXs(f, "", ideograph + " A")[2], 90.0) << "a space between the two is the gap already: its own 30 and nothing more";
+  EXPECT_EQ(GlyphXs(f, "style=\"text-autospace: no-autospace\"", ideograph + "A")[1], 60.0) << "`no-autospace` sets none";
+  EXPECT_EQ(GlyphXs(f, "style=\"text-autospace: normal\"", ideograph + "A")[1], 60.0 + gap);
+  EXPECT_EQ(GlyphXs(f, "style=\"text-autospace: ideograph-alpha\"", ideograph + "A")[1], 60.0 + gap) << "letters only";
+  EXPECT_EQ(GlyphXs(f, "style=\"text-autospace: ideograph-alpha\"", ideograph + "1")[1], 60.0) << "and not digits";
+  EXPECT_EQ(GlyphXs(f, "style=\"text-autospace: ideograph-numeric\"", ideograph + "1")[1], 60.0 + gap) << "digits only";
+  EXPECT_EQ(GlyphXs(f, "style=\"text-autospace: ideograph-numeric\"", ideograph + "A")[1], 60.0) << "and not letters";
+  EXPECT_EQ(GlyphXs(f, "style=\"text-autospace: auto\"", ideograph + "A")[1], 60.0 + gap) << "`auto` is the user agent's: `normal`";
+  // a span boundary that changes only the paint is no boundary: the characters beside it are spaced as they are anywhere
+  EXPECT_EQ(GlyphXs(f, "", ideograph + "<tspan fill=\"red\">A</tspan>")[1], 60.0 + gap);
+  // the space is that of the text's own value, on the element that is the text
+  EXPECT_EQ(GlyphXs(f, "", ideograph + "<tspan style=\"text-autospace: no-autospace\">A</tspan>")[1], 60.0 + gap);
+}
+
+TEST(LowerText, TheSpacingAnIdeographTakesIsInTheBoxOfItsGlyphAndNotTheAdvance) {
+  Fonts f;
+  Lowered l;
+  ASSERT_TRUE(LowerText(f, "x=\"0\" y=\"50\"", std::string(kIdeograph) + "A", l));
+  GSHSCENE_Glyph_Run run;
+  ASSERT_TRUE(ReadRun(l, 0, run));
+  ASSERT_EQ(run.glyph_count, (size_t) 2);
+  // the glyph's own advance is the face's; what the text adds after it is the spacing, which a textLength and a text-anchor count in the line
+  Lowered anchored;
+  ASSERT_TRUE(LowerText(f, "x=\"200\" y=\"50\" text-anchor=\"end\"", std::string(kIdeograph) + "A", anchored));
+  GSHSCENE_Glyph_Run end;
+  ASSERT_TRUE(ReadRun(anchored, 0, end));
+  EXPECT_NEAR(end.glyphs[0].x, 200.0 - run.glyphs[1].x - 60.0, 1e-9) << "the line ends at x, the space inside it counted";
+}
+
+namespace {
+
+/** The font set of tests/data/fonts and the fixture that has the CJK punctuation `text-spacing-trim` is about (every glyph of it a full em wide). */
+struct CjkFonts {
+  GFNT_FontSet * set = nullptr;
+  GVEC_Fonts * fonts = nullptr;
+  CjkFonts() {
+    const char * dirs[] = {"tests/data/fonts", "tests/data/text-diff/fonts"};
+    static const GFNT_FontAlias aliases[] = {{"sans-serif", "Vector Test"}, {"serif", "Vector Test"}};
+    EXPECT_EQ(gfnt_fontset_scan(dirs, 2, aliases, 2, nullptr, &set, nullptr), GFNT_OK);
+    EXPECT_EQ(gvec_fonts_new(set, nullptr, &fonts), GVEC_OK);
+  }
+  ~CjkFonts() {
+    gvec_fonts_free(fonts);
+    gfnt_fontset_free(set);
+  }
+};
+
+std::vector<double> CjkXs(CjkFonts & f, const std::string & style, const std::string & content) {
+  GVEC_Lower_Options options;
+  memset(&options, 0, sizeof options);
+  options.fonts = f.fonts;
+  Lowered l;
+  LowerSvg(Svg("width=\"600\" height=\"200\" font-size=\"40\" font-family=\"Ghoti Fixture Vertical Text\"",
+               "<text x=\"10\" y=\"50\" style=\"" + style + "\">" + content + "</text>"),
+      l, 0, 0, &options);
+  std::vector<double> xs;
+  GSHSCENE_Glyph_Run run;
+  if (l.Items() >= 1 && ReadRun(l, 0, run)) {
+    for (size_t i = 0; i < run.glyph_count; i++) {
+      xs.push_back(run.glyphs[i].x);
+    }
+  }
+  return xs;
+}
+
+}  // namespace
+
+TEST(LowerText, FullWidthPunctuationBesideOtherPunctuationIsTrimmedByDefaultAndSpaceAllKeepsItWhole) {
+  CjkFonts f;
+  // U+65E5 U+672C U+3001 U+3002: a comma then a full stop, each a full em wide
+  const std::string text = "&#x65E5;&#x672C;&#x3001;&#x3002;";
+  const auto normal = CjkXs(f, "text-autospace: no-autospace", text);
+  ASSERT_EQ(normal.size(), (size_t) 4);
+  EXPECT_EQ(normal[2] - normal[1], 40.0) << "an ideograph is not trimmed";
+  EXPECT_EQ(normal[3] - normal[2], 20.0) << "the comma next to the full stop gives up half of its em";
+  const auto whole = CjkXs(f, "text-autospace: no-autospace; text-spacing-trim: space-all", text);
+  ASSERT_EQ(whole.size(), (size_t) 4);
+  EXPECT_EQ(whole[3] - whole[2], 40.0) << "`space-all` trims nothing";
+  // an opening bracket at the start of the line: `normal` keeps its em, `trim-start` gives up half
+  const std::string opened = "&#x300C;&#x65E5;";
+  EXPECT_EQ(CjkXs(f, "text-autospace: no-autospace", opened)[1] - 10.0, 40.0);
+  EXPECT_EQ(CjkXs(f, "text-autospace: no-autospace; text-spacing-trim: trim-start", opened)[1] - 10.0, 20.0);
+  EXPECT_EQ(CjkXs(f, "text-autospace: no-autospace; text-spacing-trim: auto", text)[3], normal[3]) << "`auto` is the user agent's: `normal`";
+}
+
+TEST(LowerText, ACharacterThatBreaksALineIsASpaceInTextThatIsNotWrapped) {
+  Fonts f;
+  // U+2028 and U+2029 (from character references): one space each (30 wide at this size in the test font), and nothing breaks
+  for (const char * separator : {"&#x2028;", "&#x2029;"}) {
+    const auto xs = GlyphXs(f, "xml:space=\"preserve\"", std::string("A") + separator + "B");
+    ASSERT_EQ(xs.size(), (size_t) 3) << separator;
+    EXPECT_EQ(xs[1] - xs[0], 60.0) << separator;
+    EXPECT_EQ(xs[2] - xs[1], 30.0) << separator << " takes the room of a space and draws no line";
+  }
+  // a control (NEL) is drawn as a glyph of its own, the missing-glyph box, 60 wide
+  const auto nel = GlyphXs(f, "xml:space=\"preserve\"", "A&#x85;B");
+  ASSERT_EQ(nel.size(), (size_t) 3);
+  EXPECT_EQ(nel[2] - nel[1], 60.0);
+}
+
+TEST(LowerText, AnOverrideOrdersItsOwnTextAndTheTextAroundItIsWhereItWas) {
+  Fonts f;
+  Lowered plain, over;
+  ASSERT_TRUE(LowerText(f, "x=\"10\" y=\"50\"", "AB<tspan fill=\"red\">CD</tspan>EF", plain));
+  ASSERT_TRUE(LowerText(f, "x=\"10\" y=\"50\"", "AB<tspan fill=\"red\" direction=\"rtl\" unicode-bidi=\"bidi-override\">CD</tspan>EF", over));
+  auto glyphs = [](const Lowered & l, std::vector<uint32_t> & ids, std::vector<double> & xs) {
+    GSHSCENE_Glyph_Run run;
+    for (size_t at = 0; ReadRun(l, at, run); at++) {
+      for (size_t i = 0; i < run.glyph_count; i++) {
+        ids.push_back(run.glyphs[i].id);
+        xs.push_back(run.glyphs[i].x);
+      }
+    }
+  };
+  std::vector<uint32_t> a, b;
+  std::vector<double> ax, bx;
+  glyphs(plain, a, ax);
+  glyphs(over, b, bx);
+  ASSERT_EQ(a.size(), (size_t) 6);
+  ASSERT_EQ(b.size(), (size_t) 6);
+  const size_t order[6] = {0, 1, 3, 2, 4, 5}; // the span's two letters in the opposite order, the others in theirs
+  for (size_t i = 0; i < 6; i++) {
+    EXPECT_EQ(b[i], a[order[i]]) << i;
+    EXPECT_EQ(bx[i], 10.0 + 60.0 * (double) i) << "the pen runs on across the span's edges";
+  }
+}
+
+TEST(LowerText, SizesFurtherApartThanTheParagraphLayoutTakesAreRefusedAsALimitAndNearerOnesAreDrawn) {
+  Fonts f;
+  // 100 and 0.0001: a span a million times smaller than the largest cannot be told from nothing on the layout's grid (its design, section 3)
+  Lowered far;
+  EXPECT_FALSE(LowerText(f, "x=\"10\" y=\"50\"", "A<tspan font-size=\"0.0001\">B</tspan>", far));
+  EXPECT_NE(far.Refusal(GVEC_LOWER_LIMIT), nullptr);
+  EXPECT_EQ(far.Refusal(GVEC_LOWER_TEXT), nullptr) << "a limit, not a failure to shape";
+  // a thousandfold is drawn, with the small span's advance
+  Lowered near;
+  ASSERT_TRUE(LowerText(f, "x=\"10\" y=\"50\" font-size=\"100\"", "A<tspan font-size=\"0.1\">B</tspan>", near));
+  GSHSCENE_Glyph_Run run;
+  ASSERT_TRUE(ReadRun(near, 0, run));
+  EXPECT_NEAR(run.glyphs[0].x, 10.0, 1e-9);
+}
+
+TEST(LowerText, CharactersOfASizeOfNothingTakeNoRoomAndDrawNothingAndTheRestIsSetAsIfTheyWereNotThere) {
+  Fonts f;
+  const auto xs = GlyphXs(f, "", "A<tspan font-size=\"0\">B</tspan>C");
+  ASSERT_EQ(xs.size(), (size_t) 2) << "the glyph of the character of size 0 is not drawn";
+  EXPECT_EQ(xs[0], 0.0);
+  EXPECT_EQ(xs[1], 60.0) << "and it takes no room: C follows A";
+  // between spans of one style, the characters on either side are still one stretch
+  const auto spaced = GlyphXs(f, "style=\"letter-spacing: 5px\"", "A<tspan font-size=\"0\">B</tspan>C");
+  ASSERT_EQ(spaced.size(), (size_t) 2);
+  EXPECT_EQ(spaced[1], 65.0);
+}
+
+TEST(LowerText, TheDxOfACharacterMovesThePenAndSoTheLineAnchorAndWhatFollows) {
+  Fonts f;
+  // x = 200, `text-anchor: end`: the line is 60 + (20 + 60) wide, so it begins at 200 - 140
+  const auto xs = GlyphXs(f, "text-anchor=\"end\"", "A<tspan dx=\"20\">B</tspan>");
+  ASSERT_EQ(xs.size(), (size_t) 2);
+  Lowered l;
+  ASSERT_TRUE(LowerText(f, "x=\"200\" y=\"50\" text-anchor=\"end\"", "A<tspan dx=\"20\">B</tspan>", l));
+  GSHSCENE_Glyph_Run a, b;
+  ASSERT_TRUE(ReadRun(l, 0, a));
+  ASSERT_TRUE(ReadRun(l, 1, b));
+  EXPECT_NEAR(a.glyphs[0].x, 60.0, 1e-9);
+  EXPECT_NEAR(b.glyphs[0].x, 140.0, 1e-9) << "A's 60, B's dx of 20";
+  // and the text after it goes on from where it ended
+  const auto after = GlyphXs(f, "", "A<tspan dx=\"20\">B</tspan>C");
+  ASSERT_EQ(after.size(), (size_t) 3);
+  EXPECT_EQ(after[2], 140.0);
+}

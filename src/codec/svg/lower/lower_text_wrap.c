@@ -643,10 +643,10 @@ GVEC_Result gvec_lw_text_wrap(tctx * t, const GVEC_Svg_Instance * inst, tglyph *
     if (glyph_count + (m - k) * 4 + 4 > glyph_capacity) {
       return gvec_lw_refuse(ctx, e, GVEC_LOWER_LIMIT, "the text has more glyphs than the lowering keeps");
     }
-    r = gvec_lw_text_shape_run(t, ctx->options ? ctx->options->fonts : NULL, k, m, &pen_x, &pen_y, glyphs, &glyph_count);
+    r = gvec_lw_text_shape_run(t, ctx->options ? ctx->options->fonts : NULL, k, m, &pen_x, &pen_y, glyphs, &glyph_count, glyph_capacity);
     k = m;
   }
-  if (r != GVEC_OK) {
+  if (r != GVEC_OK || t->refused) {
     return r;
   }
   for (size_t g = 0; g < glyph_count; g++) {
@@ -678,7 +678,7 @@ GVEC_Result gvec_lw_text_wrap(tctx * t, const GVEC_Svg_Instance * inst, tglyph *
     size_t one = 0;
     double hx = 0, hy = 0;
     t->chars[c].cp = w.hyphen_cp[c];
-    r = gvec_lw_text_shape_run(t, ctx->options ? ctx->options->fonts : NULL, c, c + 1, &hx, &hy, glyphs, &one);
+    r = gvec_lw_text_shape_run(t, ctx->options ? ctx->options->fonts : NULL, c, c + 1, &hx, &hy, glyphs, &one, glyph_capacity);
     t->chars[c].cp = 0xAD;
     if (r != GVEC_OK) {
       return r;

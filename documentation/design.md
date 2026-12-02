@@ -600,16 +600,33 @@ which maps only `xml:space="preserve"`, replace SVG 1.1's removal of every newli
 those rules say and Chromium makes it a space there too), and each `tspan` and `a` (a span that is not displayed, or whose conditions fail, adds nothing). Each
 character knows the span it is in, and the `x`, `y`, `dx` and `dy` lists of the elements apply to the characters of their own content in order (a character is a Unicode code point, as SVG 2 section 11.1.1 says: one beyond plane 0 takes one value, not two; the references index by UTF-16 unit and so differ on such text),
 an inner list after an outer one so that it wins. A character with an absolute `x` or `y` begins a **text chunk** (as does the start of the text),
-at that position, the other coordinate continuing from the pen. A chunk is shaped in stretches of consecutive characters that ask for one font,
-whatever their fill, so that kerning and joining run across a span boundary that changes only the paint; the shaper is `gfnt_faces_shape_bidi`
-over the faces the stretch's characters need: for each character, the first name of the `font-family` list that has a face mapping it (the generic
-families are the set's aliases), else the set's `serif`, else any face that maps it, in the weight, style and width the cascade gives. A glyph moves
-the pen by its advance; `dx` and `dy` of its character move the pen before it, and stay. The whole chunk is then moved by its `text-anchor` (the
-first character's) times its whole advance. A glyph run of the waist has one face and one size, so the glyphs are cut into runs where the span
-(its paint) or the face changes, each filled with the paint of its span; spans that are not visible keep their room and draw nothing. The runs are
-unhinted (the references draw outlines), the size is `font-size` in user units, and the glyphs carry their absolute positions in the element's
-user space. The face is interned in the scene through `font`'s glyph provider, so the `GVEC_Fonts` must outlive the scene. Whatever a later story
-of milestone 3 lowers (`rotate`, a writing mode, a direction, `font-size-adjust`, text on a path, `tref`) refuses the element whole.
+at that position, the other coordinate continuing from the pen. A chunk is one paragraph of the paragraph layout (`layout-inline`: the CSS text layout step
+of SVG 2, 11.10), set on one line of unbounded width: its spans are the runs of characters of one element's style, and each span says its fallback list of faces
+(for each character, the first name of the `font-family` list that has a face mapping it, the generic families being the set's aliases, else the set's `serif`,
+else any face that maps it, in the weight, style and width the cascade gives, each face at its own place in its design space), its size, language, features,
+`font-variant-caps` and `-position` with the bans on their synthesis, `font-size-adjust`, `text-orientation`, `text-combine-upright`, `letter-spacing` and
+`word-spacing`, and the direction and `unicode-bidi` of a span that has its own. Spans that ask for one font (they differ in spacing, paint or line height) are one
+stretch of shaping, so kerning and joining run across a boundary that changes only those, and letters spaced apart in any of them keep the ligatures of all off.
+The layout shapes, orders the runs by the bidirectional algorithm over the whole chunk, and places the glyphs along the line with the spacing; what it hands back for each
+glyph is its character (its cluster), face, size, place in its face's design space, its own advance apart from the spacing after it (`letter-spacing`,
+`word-spacing`, `text-autospace`, `text-spacing-trim`), and whether it is a synthetic small capital or position. The lowering reads that back into the glyphs of
+the text (`lower_text_shape.c`) and keeps what is SVG's: the `dx` and `dy` of a character, which move the pen the first time the character's glyphs are met in
+the order they are drawn; the baseline a run is set on (`dominant-baseline`, `alignment-baseline` and the shifts, from the run's own face); a glyph's cell; the turn
+of a glyph in vertical text and of a mark with its base; the chunk's `text-anchor`, `textLength`, `textPath`, the decorations, the emphasis marks and the paint. The
+characters the layout would end a line at are given to it as a space (U+000A, U+000D, U+2028, U+2029, and the tab) or as U+FFFE, which every face draws as its
+missing-glyph box (U+000B, U+000C, U+0085: CSS Text 3 shows a control as a glyph), so that the one line stays one; a character of size 0 is not in the paragraph, takes no room and draws
+nothing; a span none of whose faces has its characters, or that needs more than sixteen, is reported and left out. The limits are the lowering's own where it sets them
+(`TEXT_CHARACTERS_MAX` characters of text, four glyphs for each character, checked on what goes in and on what comes out) and the layout's where it does: a
+paragraph whose sizes are further apart than the layout's range (a span about 16,384 to 32,768 times smaller than its largest cannot be told from nothing on the layout's grid), or
+whose lengths are past it, is refused as `GVEC_LOWER_LIMIT`, any other failure of the layout as `GVEC_LOWER_TEXT` with the shaper's own words in the message, and a
+failed allocation is out of memory; the layout allocates through the lowering's allocator, so the allocation sweeps reach it. The positions are those of the layout's
+grid (a step of at most 1/1024 of the smallest em of the chunk, so a spacing or an advance at another size is rounded to it; the layout's design, section 3), the rule
+S11 of `tests/data/text-diff/GAPS.tsv`. A glyph run of the waist has one face and one size, so the glyphs are cut into runs where the span (its paint) or the face changes, each filled with the paint of its span;
+spans that are not visible keep their room and draw nothing. The runs are unhinted (the references draw outlines), the size is `font-size` in user units, and the
+glyphs carry their absolute positions in the element's user space. The face is interned in the scene through `font`'s glyph provider, so the `GVEC_Fonts` must outlive the scene.
+The one thing the lowering still does itself is the breaking of lines: text with an `inline-size` or a `shape-inside` (SVG 2, 11.7) is broken into lines by
+`lower_text_wrap.c` and `lower_text_area.c` (which also fit the shapes), and those two classes of text are the only text with a layout of the lowering's own. Their pieces are measured and
+shaped through the same call as any other text, so they have the same advances, spacing and faces, and each line is then a chunk of the paragraph layout; only where a line ends is the lowering's.
 
 **H22 Paint on text.** Each run is filled and stroked with the paint of the span it is of, in that span's `paint-order` (the scene strokes a glyph run's
 centerline, so a stroke is an item over the same run); the opacity of a span other than the text element is a group around that span's runs; and
@@ -620,7 +637,7 @@ outlines). `text-rendering: optimizeSpeed` on the text element asks for no antia
 
 **H23 Spacing and adjustment.** After a character (the last glyph of its cluster) the pen moves by the span's `letter-spacing`, except for a
 character of a cursive script (Arabic and its neighbors), which is not spaced; after a space it moves by `word-spacing` too. A percentage is of the
-viewport's width (the references take it so). Letters that are spaced apart are shaped with `liga` and `clig` off. `font-kerning: none` (read from a
+viewport's width (the references take it so). Letters that are spaced apart are shaped with `liga` and `clig` off. The space after a glyph is the paragraph layout's (H21): a negative spacing may take the pen back past a glyph's advance, and `word-spacing` applies after a no-break space as well as a space. `font-kerning: none` (read from a
 style only, and reset by a `font` shorthand nearer the text) and `kerning="0"` turn `kern` off; `font-variant: small-caps` turns `smcp` on, so the
 small capitals are the face's. A `textLength` is applied to the glyphs of its element's characters in one chunk, after the chunk is laid out and before
 it is anchored: `spacing` spreads the extra length over the gaps between the glyphs and moves what follows; `spacingAndGlyphs` leaves the positions
@@ -639,16 +656,18 @@ underline at the face's underline position, a line-through at its strikeout posi
 glyphs and as thick as the face says. An element outside the text that declares one draws it with its own fill and stroke, as SVG 2 says (the references paint it with the text's; Chromium and Firefox with the declaring element's). A decoration over
 glyphs that are rotated, or whose baseline moves with `dy` or `y`, is refused.
 
-**H26 Direction.** `direction` is the base direction of the paragraph the bidirectional algorithm is run over, so right-to-left text is
-shaped, joined and reordered as the font library does it; the glyphs of a chunk are laid from its position in visual order. `start` and
-`end` of `text-anchor` are those of the line, so a right-to-left chunk that starts at `x` ends there. `unicode-bidi: bidi-override` gives
-every character the direction of `direction` and no reordering: the text is cut into its scripts, each is shaped in that direction, and the
-stretches are laid in that direction's order. `unicode-bidi: embed` and `isolate` change nothing a single line shows.
+**H26 Direction.** `direction` of the first character of a chunk is the base direction of the paragraph the bidirectional algorithm is run over, and the algorithm runs over
+the whole chunk, across the edges of its spans (SVG 2, 11.10: the chunk is the paragraph; both browsers set a chunk of a size change inside a right-to-left run at the same positions, probed 2026-12-02), so right-to-left text is
+shaped, joined and reordered as the paragraph layout does it, and the glyphs of a chunk are laid from its position in visual order. `start` and
+`end` of `text-anchor` are those of the line, so a right-to-left chunk that starts at `x` ends there. `unicode-bidi: bidi-override` (and `isolate-override`) on a span gives
+every character of it the direction of its `direction` and no reordering within it; a span whose `direction` points the other way from the chunk's is an embedding of it,
+which the algorithm orders within itself. `unicode-bidi: isolate` and `plaintext` are not read.
 
 **H27 Vertical text.** `writing-mode` of `tb`, `tb-rl`, `vertical-rl` or `vertical-lr` on the `text` element (it applies to no other
-element, and `rl` and `lr` are the legacy spellings of a direction and an order that change nothing here) lays the text out as if it were
-horizontal in a frame turned a quarter: the line runs down, the next one to the left. The lists of positions trade axes with the frame, and
-the glyphs are put back when the layout is done. The ideographs, kana, Hangul and full-width forms stand upright, shaped on the vertical axis
+element, and `rl` and `lr` are the legacy spellings of a direction and an order that change nothing here) lays the text out in a vertical writing mode of the paragraph layout and
+reads it into a frame turned a quarter: the line runs down, the next one to the left. The lists of positions trade axes with the frame, and
+the glyphs are put back when the layout is done. Which characters stand upright is the layout's (Unicode's `Vertical_Orientation`, UAX #50, with a character that has a vertical form in the face standing upright, and each span's
+`text-orientation` over it): the ideographs, kana, Hangul and full-width forms and their punctuation stand upright, shaped on the vertical axis
 (`vert`, the face's vertical advances and origins, which put each glyph on the middle of the line); every other character lies on its side,
 shaped as horizontal text and turned a quarter about its own origin, on the central baseline. A decoration on vertical text is a rectangle laid out
 in the turned frame and turned back with the line (so an underline is on the left of the column), one across the glyphs of upright and sideways scripts
@@ -712,27 +731,30 @@ that of ruby; the line breaker does not yet give a line that room, so a mark can
 
 **H30f `text-combine-upright`.** In vertical text (CSS Writing Modes 4) `all` combines the characters of its box and `digits n` each run of at most n
 ASCII digits (2 when n is left out); a sequence that a box boundary cuts, where the character across it would continue the sequence, does not
-combine (the module's `12<span>34</span>`, at risk in the module), and spans shaped as one run are told apart by their element. A composition is shaped
-by font as one horizontal run fitted into an em (its `combine_upright`: the face's `hwid`, `twid` or `qwid` when it has them for every character,
-and compressed otherwise), and placed as one upright character of the column: an em square on the column's middle, the glyphs centered across it
-and their em box along it, the pen moved an em (and the letter-spacing once). A compressed composition draws each glyph narrower about its origin.
+combine (the module's `12<span>34</span>`, at risk in the module), and spans shaped as one run are told apart by their element. A composition is the paragraph layout's
+(shaped as one horizontal run fitted into an em: the face's `hwid`, `twid` or `qwid` when it has them for every character, and compressed otherwise), and placed as one upright character
+of the column: an em square on the column's middle, the glyphs centered across it and their em box along it, the pen moved an em, with no letter-spacing inside it or after it
+(Firefox, probed 2026-12-02: after a composition the next character starts where it does with no spacing, and the text is longer by the spacing after the other characters only). A compressed composition draws each glyph narrower about its origin.
 For emphasis it is one character, U+FFFC, which takes one mark. Firefox combines in SVG text so; Chromium does not apply the property to SVG text
 (probed 2026-11-27).
 
-**H30g `text-autospace` and `text-spacing-trim`: read, and not applied.** Both are properties of CSS Text 4 (the pinned Editors' Draft, `tools/css-text/fetch.sh`), set by a
+**H30g `text-autospace` and `text-spacing-trim`.** Both are properties of CSS Text 4 (the pinned Editors' Draft, `tools/css-text/fetch.sh`), set by a
 `style` attribute or a sheet (neither is a presentation attribute) or by the shorthand `text-spacing`, and inherited. The style layer holds their whole grammars:
 `text-autospace` is `normal | auto | no-autospace | [ ideograph-alpha || ideograph-numeric || punctuation ] || [ insert | replace ]` (initial `normal`) and `text-spacing-trim`
 is `normal | auto | trim-both | space-all | trim-all | [ trim-start | space-start | space-first ] || [ trim-adjacent | space-adjacent ] || [ trim-end | space-end | allow-end ]`
 (initial `normal`, which the draft defines in its list of values and leaves out of its Value line). The registry of `markup` has the first as the draft has it; its definition of the
 second is older and refuses most of the keywords, so this library registers the draft's (an override, `properties.md`). A value outside the grammar is dropped and reported
-(`GVEC_DIAG_STYLE_INVALID`), and the inherited value stands, as for any property. The text lowering keeps the computed value in the style of each span
-(`text-autospace` as the keywords it names, `normal` being `ideograph-alpha ideograph-numeric`; `text-spacing-trim` as `auto`, `trim-all`, or the three positions, `normal`
-being `space-start trim-adjacent allow-end`) and **applies neither**: the layout does not read them, so no value changes a glyph, a line or the scene, the two properties
-are not part of what makes two spans one shaping run, and a value that is not the initial one is not reported. This holds until the text moves onto the inline layout,
-which applies `normal` (autospace between ideographs and letters or digits, trimmed CJK punctuation); then a document that sets `no-autospace` or `space-all` gets what it asks for, and
-one that does not may see its text move. The browsers do not autospace SVG text by default: both compute `no-autospace` for the root `svg` element (Chromium takes only `normal` and
-`no-autospace`, Firefox no `punctuation` and no `replace`; Chromium has `text-spacing-trim` with an older set of values, Firefox none), which the style oracle records
-(`tools/doc-oracle/style_divergences.txt`). `text-autospace-size` of the same draft is not read.
+(`GVEC_DIAG_STYLE_INVALID`), and the inherited value stands, as for any property. The text lowering keeps the computed value of the text element's style (the first character's) and
+hands it to the paragraph layout, which applies it: **the initial value is the specification's `normal`**, so the text of an SVG that says nothing has space between an ideograph and
+a letter or a digit (an eighth of the ideograph's advance), and its CJK punctuation trimmed beside punctuation of the other kind (half an em given up), in horizontal and in vertical text.
+The browsers do not do either to SVG text by default: both compute `no-autospace` for the root `svg` element (Chromium takes only `normal` and `no-autospace`, Firefox no `punctuation` and no `replace`, which the style
+oracle records in `tools/doc-oracle/style_divergences.txt`), both apply `text-autospace: normal` to SVG text when a document sets it (probed 2026-12-02: six boundaries of full-width ideographs
+and Latin letters or digits at 40 add 30), and neither trims in SVG text whatever the value of `text-spacing-trim` (probed 2026-12-02: `normal`, `space-all`, `trim-start`, `trim-all` give the same advances in both), Firefox having
+no such property. This library follows the specification, with the browsers as the evidence for what is possible, so a document that sets `no-autospace` or `space-all` gets what it asks for and
+one that does not gets what CSS Text 4 gives; the difference is recorded in the frozen reference's classification (rule S12). What the paragraph layout has of the two is: `normal`, `no-autospace`, `ideograph-alpha`, `ideograph-numeric` and
+`auto` (taken as `normal`) of the first, and `normal`, `space-all`, `space-first`, `trim-start` and `auto` (as `normal`) of the second; the rest is read and kept to the nearest of those: `punctuation` and `replace` add nothing, `trim-end` and `trim-all` are `trim-start`,
+`space-adjacent` with `space-start` is `space-all`, and the keywords for the end of a line change nothing in a line that is not wrapped. `text-autospace-size` of the same draft is not read.
+Where the ideograph is narrower than its em, as in the test faces, the layout spaces by an eighth of the ideograph's own advance and the browsers by an eighth of the em; for a CJK face the two are the same.
 
 **H30c `text-underline-position`.** Read from the element that declares the decoration (CSS Text Decoration 4: "It affects all decorations originating from this element"),
 with the zero position and direction of its table "Underline Offset Origin (Zero Position)", the line lying outside the zero position. `auto` is this library's choice: the
@@ -1209,9 +1231,9 @@ animation is discrete from it.
 
 ## The text layout's frozen output (the text-diff gate)
 
-The text layout is the part of the lowering that decides where each glyph goes: shaping, bidirectional order, white space, line breaking,
-alignment and justification, shapes, vertical text, baselines and the line boxes (`lower_text*.c`). Its output is large and changes with
-any decision in it, so a change of it, or of what lays it out, must be seen and judged, not discovered in a golden hash. The gate that
+The text layout is what decides where each glyph goes: the paragraph layout's shaping, bidirectional order, spacing and vertical orientation (H21), and the lowering's
+white space, line breaking of wrapped text, alignment and justification, shapes, baselines and line boxes (`lower_text*.c`). Its output is large and changes with
+any decision in it, so a change of it, or of what lays it out (the libraries under this one included), must be seen and judged, not discovered in a golden hash. The gate that
 shows it is `check-text-diff`.
 
 **What it compares.** `tools/text-diff/dump.c` lowers an SVG document and writes what the text layout made of it as a canonical text:

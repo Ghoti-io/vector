@@ -88,7 +88,9 @@ make install PREFIX=/your/prefix
 
 Dependencies are found by pkg-config only: `cutil`, `compress`, `unicode`, `markup`, `shape-scene`,
 `shape-geometry`, `color`, `math`, `font`, `layout-inline` and `image`, each
-installed into a prefix (the suite repository's `install.sh` builds them all in order).
+installed into a prefix (the suite repository's `install.sh` builds them all in order). Text is shaped and
+placed by `layout-inline` (and `font` under it); the library keeps what is SVG's: per-character positions, `textPath`,
+`text-anchor`, `textLength`, decorations, emphasis marks and paint.
 `make help` lists every target.
 
 ## The gates

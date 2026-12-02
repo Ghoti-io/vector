@@ -238,8 +238,11 @@ void SweepEveryAllocation(const std::string & text, const GVEC_Fonts * fonts, lo
     alloc.fail_at = fail_at;
     GVEC_Result result;
     long after_load = 0;
-    LowerWith(alloc, text, fonts, &result, &after_load);
+    const long made = LowerWith(alloc, text, fonts, &result, &after_load);
     EXPECT_TRUE(result == GVEC_OK || result == GVEC_ERR_OOM) << "failing allocation " << fail_at << ": " << gvec_result_string(result);
+    if (result == GVEC_OK) {
+      EXPECT_EQ(made, items) << "failing allocation " << fail_at << " was not out of memory, and the lowering is not as it was (a refusal of the text in its place?)";
+    }
     EXPECT_EQ(alloc.outstanding, 0) << "leak after failing allocation " << fail_at;
   }
 }
