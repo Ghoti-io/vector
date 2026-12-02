@@ -363,6 +363,7 @@ class Result:
         self.accepted = 0
         self.unaccepted = []     # [Difference]
         self.stale = []          # [Entry] that matched nothing
+        self.unchecked = []      # [Entry] that matched nothing and name a case of a set that was not compared
         self.blocked = 0
         self.skipped = {}        # set -> number of reference cases not compared
         self.problems = []       # messages that fail the gate on their own
@@ -418,7 +419,12 @@ def compare_sets(ref_dir, out_dir, index_files, entries, compared_sets):
                 r.unclassified += 1
             else:
                 r.classified += 1
-    r.stale = [e for e in entries if e.matched == 0]
+    # An entry for a case of a set that was not compared (the conformance corpus, when it is not fetched) cannot be judged: it is not stale, and the
+    # summary says the set was skipped.
+    skipped = ["%s/%s" % (s, c) for (s, c) in index_files if s not in compared_sets]
+    unmatched = [e for e in entries if e.matched == 0]
+    r.unchecked = [e for e in unmatched if any(fnmatch.fnmatchcase(case, e.case) for case in skipped)]
+    r.stale = [e for e in unmatched if e not in r.unchecked]
     return r
 
 
@@ -430,6 +436,8 @@ def report(r, out=sys.stdout, limit=12):
         "; SKIPPED %s" % ", ".join("%s (%d reference cases not compared)" % kv for kv in r.skipped.items()) if r.skipped else ""), file=out)
     print("check-text-diff: %d differences, %d accepted by the classification, %d unaccepted; %d classification entries, %d stale" % (
         r.differences, r.accepted, len(r.unaccepted), r.entries, len(r.stale)), file=out)
+    if r.unchecked:
+        print("check-text-diff: %d classification entries name cases of a set that was not compared, and were not checked" % len(r.unchecked), file=out)
     for p in r.problems:
         print("check-text-diff: FAIL: " + p, file=out)
     shown = {}
@@ -686,6 +694,16 @@ def selftest():
         expect("STALE: an entry that matches no difference fails", isinstance(r, Result) and not r.ok and len(r.stale) == 1 and r.unclassified == 0)
         r = scenario(moved, entry + "t/s1\tpiece\tG2\tany\tnothing differs there\t2026-12-01\n")
         expect("STALE: one stale entry among live ones fails", isinstance(r, Result) and not r.ok and len(r.stale) == 1)
+
+        # an entry for a set that was not compared is not stale (the corpus is not fetched), and one for a set that was compared still is
+        scenario(SAMPLE, empty)
+        elsewhere = {("t", "s1"): sha256(os.path.join(work, "ref", "t", "s1.txt")), ("u", "s2"): "0" * 64}
+        entries = [Entry(1, "u/*", "*", "G1", "any", "a case of a set that was not run", "2026-12-01")]
+        r = compare_sets(os.path.join(work, "ref"), os.path.join(work, "out"), elsewhere, entries, {"t": ["s1"]})
+        expect("an entry for a set that was not compared is not stale", not r.stale and r.ok)
+        entries = [Entry(1, "t/*", "*", "G1", "any", "a case of a set that was run, with no difference", "2026-12-01")]
+        r = compare_sets(os.path.join(work, "ref"), os.path.join(work, "out"), elsewhere, entries, {"t": ["s1"]})
+        expect("an entry for a set that was compared and matches nothing is stale even when another set was not run", len(r.stale) == 1 and not r.ok)
 
         for name, text in [("a bad selector", "t/s1\tglyphs\tG1\tany\tx\t2026-12-01\n"), ("a bad date", "t/s1\tglyph\tG1\tany\tx\t12/01/2026\n"),
                            ("a bad tolerance", "t/s1\tglyph\tG1\tmuch\tx\t2026-12-01\n"), ("a missing justification", "t/s1\tglyph\tG1\tany\t \t2026-12-01\n"),

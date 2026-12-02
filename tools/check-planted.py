@@ -1230,10 +1230,14 @@ def text_diff_stage(work, only, quiet):
     stale = os.path.join(work, "stale.tsv")
     accepted = os.path.join(work, "accepted.tsv")
     os.makedirs(work, exist_ok=True)
+    # The real classification, with one more entry: the library's own differences from the reference are accepted by it, so what the gate says of the
+    # planted entry is all that changes.
+    with open(os.path.join(ROOT, "tests/ref-text/classify.tsv")) as f:
+        real = f.read()
     with open(stale, "w") as f:
-        f.write("cases/g01-caps-small-banned\tglyph:0\tTF\tany\tnothing differs there on the unplanted library\t2026-12-01\n")
+        f.write(real + "cases/g01-caps-small-banned\tdiag:0\tTF\tany\tnothing differs there on the unplanted library\t2026-12-01\n")
     with open(accepted, "w") as f:
-        f.write("*\tpg\tTF\tany\tthe planted scene shift, accepted\t2026-12-01\n")
+        f.write(real + "*\tpg\tTF\tany\tthe planted scene shift, accepted\t2026-12-01\n")
     scenarios.append(("TF5", [], stale, False, "a classification entry that accepts no difference is stale and fails the gate"))
     scenarios.append(("TF6", [(TX, "        list[k - g].x = glyphs[k].x;", "        list[k - g].x = glyphs[k].x + 0.125;")], accepted, True,
                       "a planted shift that a classification entry accepts passes (the classification works end to end)"))
