@@ -91,7 +91,9 @@ Dependencies are found by pkg-config only: `cutil`, `compress`, `unicode`, `mark
 installed into a prefix (the suite repository's `install.sh` builds them all in order). All text is shaped, broken
 into lines (`inline-size`, `shape-inside`), aligned and placed by `layout-inline` (and `font` under it): the library has no
 line breaker and no cross-section of a shape of its own, and keeps what is SVG's: per-character positions, `textPath`,
-`text-anchor`, `textLength`, reading a shape's references and flattening it, decorations, emphasis marks and paint.
+`text-anchor`, `textLength`, reading a shape's references and flattening it, decorations, emphasis marks and paint. The CSS Text 4 properties of the spacing of CJK text
+(`text-autospace`, `text-autospace-size`, `text-spacing-trim` and the shorthand `text-spacing`) are read with their whole grammars and applied to every text, wrapped or not,
+horizontal or vertical; `text-autospace: punctuation` is refused, because the text defines it only by typographic guidelines outside the specification it follows.
 `make help` lists every target.
 
 ## The gates

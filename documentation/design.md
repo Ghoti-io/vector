@@ -200,10 +200,10 @@ properties). The generator fails when a property of either page is not in the fi
 for each) and `documentation/properties.md`, and `check-tables` fails when they differ.
 
 **C2 Registration and overrides.** Each property is `generated` (the pin the registry of `markup` is made from defines it
-and the definition stands), `registered` (the pin lacks it: `color-rendering`, `glyph-orientation-horizontal`) or
+and the definition stands), `registered` (the pin lacks it: `color-rendering`, `glyph-orientation-horizontal`, `shape-subtract`, `text-autospace-size`) or
 `overridden` (the pin defines it differently from the CR or cannot decide a value for it: `fill` and `stroke`, whose
 `<paint>` has no `<color>` in Fill and Stroke 3; `stroke-width`, which that module makes a list; `stop-color` and
-`stop-opacity`, which have no initial value; `glyph-orientation-vertical`; `text-spacing-trim`, whose pin is older than CSS Text 4 and refuses most of its keywords). An override is never silent:
+`stop-opacity`, which have no initial value; `glyph-orientation-vertical`; `text-spacing-trim`, whose pin is older than CSS Text 4 and refuses most of its keywords, and the shorthand `text-spacing`, which takes that grammar and expands it here). An override is never silent:
 `gvec_svg_style_context_override_at()` lists them with the sentence they rest on, and building the registry fails if a
 `generated` property is not in the pin or a `registered` one is.
 
@@ -739,22 +739,40 @@ of the column: an em square on the column's middle, the glyphs centered across i
 For emphasis it is one character, U+FFFC, which takes one mark. Firefox combines in SVG text so; Chromium does not apply the property to SVG text
 (probed 2026-11-27).
 
-**H30g `text-autospace` and `text-spacing-trim`.** Both are properties of CSS Text 4 (the pinned Editors' Draft, `tools/css-text/fetch.sh`), set by a
-`style` attribute or a sheet (neither is a presentation attribute) or by the shorthand `text-spacing`, and inherited. The style layer holds their whole grammars:
-`text-autospace` is `normal | auto | no-autospace | [ ideograph-alpha || ideograph-numeric || punctuation ] || [ insert | replace ]` (initial `normal`) and `text-spacing-trim`
+**H30g `text-autospace`, `text-autospace-size`, `text-spacing-trim` and `text-spacing`.** All are properties of CSS Text 4 (the pinned Editors' Draft, `tools/css-text/fetch.sh`), set by a
+`style` attribute or a sheet (none is a presentation attribute), and inherited. The style layer holds their whole grammars:
+`text-autospace` is `normal | auto | no-autospace | [ ideograph-alpha || ideograph-numeric || punctuation ] || [ insert | replace ]` (initial `normal`), `text-spacing-trim`
 is `normal | auto | trim-both | space-all | trim-all | [ trim-start | space-start | space-first ] || [ trim-adjacent | space-adjacent ] || [ trim-end | space-end | allow-end ]`
-(initial `normal`, which the draft defines in its list of values and leaves out of its Value line). The registry of `markup` has the first as the draft has it; its definition of the
-second is older and refuses most of the keywords, so this library registers the draft's (an override, `properties.md`). A value outside the grammar is dropped and reported
-(`GVEC_DIAG_STYLE_INVALID`), and the inherited value stands, as for any property. The text lowering keeps the computed value of the text element's style (the first character's) and
-hands it to the paragraph layout, which applies it: **the initial value is the specification's `normal`**, so the text of an SVG that says nothing has space between an ideograph and
-a letter or a digit (an eighth of 1ic), and its CJK punctuation trimmed beside punctuation of the other kind (half an em given up), in horizontal and in vertical text.
-The browsers do not do either to SVG text by default: both compute `no-autospace` for the root `svg` element (Chromium takes only `normal` and `no-autospace`, Firefox no `punctuation` and no `replace`, which the style
-oracle records in `tools/doc-oracle/style_divergences.txt`), both apply `text-autospace: normal` to SVG text when a document sets it (probed 2026-12-02: six boundaries of full-width ideographs
-and Latin letters or digits at 40 add 30), and neither trims in SVG text whatever the value of `text-spacing-trim` (probed 2026-12-02: `normal`, `space-all`, `trim-start`, `trim-all` give the same advances in both), Firefox having
-no such property. This library follows the specification, with the browsers as the evidence for what is possible, so a document that sets `no-autospace` or `space-all` gets what it asks for and
-one that does not gets what CSS Text 4 gives; the difference is recorded in the frozen reference's classification (rule S12). What the paragraph layout has of the two is: `normal`, `no-autospace`, `ideograph-alpha`, `ideograph-numeric` and
-`auto` (taken as `normal`) of the first, and `normal`, `space-all`, `space-first`, `trim-start` and `auto` (as `normal`) of the second; the rest is read and kept to the nearest of those: `punctuation` and `replace` add nothing, `trim-end` and `trim-all` are `trim-start`,
-`space-adjacent` with `space-start` is `space-all`, and the keywords for the end of a line change nothing in a line that is not wrapped. `text-autospace-size` of the same draft is not read.
+(initial `normal`, which the draft defines in its list of values and leaves out of its Value line), `text-autospace-size` is `<number [0,∞]>` (initial 0.125), and the shorthand
+`text-spacing` is `none | auto | <spacing-trim> || <autospace>`. The registry of `markup` has `text-autospace` as the draft has it; its `text-spacing-trim` is older and refuses most of the
+keywords, it has no `text-autospace-size`, and its `text-spacing` takes the older grammar, so this library registers the draft's for the three (two overrides and one registration, `properties.md`).
+The shorthand is expanded here: `none` is `space-all` and `no-autospace`, `auto` is `auto` for both, `normal` is `normal` for both (the draft's note says so, its grammar does not list it), and
+a value is its `<autospace>` keywords for `text-autospace` and the others for `text-spacing-trim`, a longhand left out being its initial value; it does not set `text-autospace-size`.
+A value outside a grammar is dropped and reported (`GVEC_DIAG_STYLE_INVALID`), and the inherited value stands, as for any property.
+**The computed value of `text-spacing-trim` is the draft's**: the keyword `auto`, the keyword `trim-all`, or three keywords, one for each of the start, adjacent and end positions, with
+the keywords a value leaves out taken from `trim-start trim-adjacent allow-end` ("Omitted values are taken from the set ..."), so `normal` is `space-start trim-adjacent allow-end`, `space-all` is
+`space-start space-adjacent space-end`, `trim-both` is `trim-start trim-adjacent trim-end`, and `trim-end` is `trim-start trim-adjacent trim-end`. The registry computes a keyword grammar as specified,
+so `gvec_svg_get()` writes it so (`svg_get.c`); `text-autospace` is computed as the draft says, the specified keywords.
+
+The text lowering keeps the computed values of the text element's style (the first character's) and hands them to the paragraph layout, which applies them to the whole text: it takes one value of
+each for a paragraph, so a span inside the text that sets another value does not change the text's. **The initial value is the specification's `normal`**, so the text of an SVG that says nothing has
+space between an ideograph and a letter or a digit (an eighth of 1ic), and its CJK punctuation trimmed beside punctuation of the other kind (half an ic given up), in horizontal and in vertical text.
+What is handed over: `text-autospace` as `normal`, `no-autospace`, `ideograph-alpha` or `ideograph-numeric` (`auto` is the user agent's choice, and `normal` is one) with `insert` or `replace`
+(`text_autospace_replace`: a U+0020 between an ideograph and a letter or digit that the keywords space is replaced by the gap, and without it the gap goes only where there is no space of any kind);
+`text-autospace-size` as the number (`text_autospace_size`; the gap is that many times 1ic, 1ic being the advance of U+6C34 in the first face that has it and the em when none does, which the test
+faces do not); and `text-spacing-trim` as its three positions (`GLAYINLINE_TEXT_SPACING_TRIM_POSITIONS` with start, adjacent and end), or `trim-all` as itself; `auto` is the user agent's choice and
+is `normal`'s three. **`text-autospace: punctuation` is refused**, not drawn as another value: the pinned text defines it only by "narrow no-break space (U+202F) and no-break space (U+00A0) is inserted
+where required by French typographic guidelines", and the guidelines are an archived page that is not part of the pin, so what to insert and where would be written from memory. The element is
+refused (`GVEC_LOWER_TEXT`, counted like every refusal, with the reason in its message) and draws nothing; neither pinned browser has the value. Every other value is applied, with no nearest value
+standing for one it does not have. The positions are held by `tests/unit/test_lower_text_spacing.cpp` on a line that is not wrapped, wrapped, justified and vertical.
+The browsers do not apply the two properties of the text by default: both compute `no-autospace` for the root `svg` element, Chromium (156.0.8078.47) takes only `normal` and `no-autospace` for
+`text-autospace`, Firefox (158.0.1) has no `punctuation` and no `replace`, neither has `text-autospace-size` or `text-spacing` (an unknown property computes to the empty string, probed 2026-12-02),
+Chromium has `text-spacing-trim` with the values of an older draft (`normal`, `space-all`, `trim-start`, `space-first`) and Firefox has none; the style oracle records each difference in
+`tools/doc-oracle/style_divergences.txt`. Both apply `text-autospace: normal` to SVG text when a document sets it (probed 2026-12-02: six boundaries of full-width ideographs and Latin letters
+or digits at 40 add 30), and neither trims in SVG text whatever the value of `text-spacing-trim` (probed 2026-12-02: `normal`, `space-all`, `trim-start`, `trim-all` give the same advances in both).
+This library follows the specification, with the browsers as the evidence for what is possible, so a document that sets `no-autospace` or `space-all` gets what it asks for and one that does
+not gets what CSS Text 4 gives; the difference is recorded in the frozen reference's classification (rule S12). Not passed to the layout: the content language (`lang`) of a span, which the
+layout reads for the class of the colon and dot marks under `text-spacing-trim` and for the Japanese line breaking, so those marks are classed as for no language (Simplified Chinese).
 The gap is an eighth of 1ic, the advance of U+6C34 in the first face that has it and the em when none does, which is what the browsers add: the test faces have no U+6C34, so it is an eighth of the em.
 
 **H30c `text-underline-position`.** Read from the element that declares the decoration (CSS Text Decoration 4: "It affects all decorations originating from this element"),
@@ -1056,7 +1074,7 @@ the layout), and handed to the paragraph layout as polygons with their fill rule
 box is put where its stretches lie inside the shape at every height of the box and clear of every `shape-subtract` shape at every height of it (the padding insets the shape and the margin
 outsets each subtracted one by the distance, as a disc moved along the box, the rounding sampled so that a stretch is taken out and never added), on an exact integer grid of 1/64 of a unit
 or finer, so an edge is within `g*(2+s/2)` of the exact cross-section (`s` the steepest slope of the edge, the layout's design 2.12) and a line that ends exactly at a shape's edge may be one step
-beyond it. A line box is asked of the shape at its own height (not the tallest span's, for every line). A box has up to 64 stretches, filled in turn from the left (from the right in a
+beyond it. A box on the shape's top or bottom edge is inside it, and one on a subtracted region's edge is clear of it (the inside is closed and a subtracted region open), which the tests of a line that begins on the top edge, one that ends on the bottom edge and a line box between two subtracted stretches hold. A line box is asked of the shape at its own height (not the tallest span's, for every line); the layout's first question about a box has no height, and the shape's answer to that where the inside has more than one stretch (the ring of an even-odd path) is wrong in layout-inline 8131e38, so the lowering asks it at one grid step of the shape, which differs from the true answer only where the shape changes within that step. A box has up to 64 stretches, filled in turn from the left (from the right in a
 right-to-left text), a line feed ending the line box; each is a line of its own (its own breaks, alignment, indent and tab stops), and one the next piece does not fit even when broken is skipped:
 the text goes to the next, or lower, to the highest position at which a stretch takes it (the layout's search, with hints from the shape where it has them). A shape wins over the `inline-size`.
 **What does not fit the shape is not drawn**, as `flowRoot` of SVG 1.2 did, and that is only where the shape ends: a search for room that runs out of its budget, a box with more than 64 stretches
