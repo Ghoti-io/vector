@@ -423,11 +423,8 @@ GVEC_Result gvec_lw_text_flow(tctx * t, const GVEC_Svg_Instance * inst, tglyph *
     full_c[li] = end;
     for (size_t k = 0; k < line->run_count; k++) {
       if (line->runs[k].hanging && line->runs[k].start < para.length && para.char_at[line->runs[k].start] < end) {
-        end = para.char_at[line->runs[k].start]; /* the spaces that hang off a line's end are not on it */
+        end = para.char_at[line->runs[k].start]; /* the spaces that hang off a line's end, and the line feed that ends it, are not on it */
       }
-    }
-    while (end > first && t->chars[end - 1].newline) {
-      end--; /* the line feed that ended it */
     }
     from_c[li] = first;
     to_c[li] = end > first ? end : first;

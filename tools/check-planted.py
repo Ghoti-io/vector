@@ -1070,7 +1070,7 @@ PAIRED = [
 PLANTS += [
     # Wrapped text: the lines of an inline-size and of the shapes a text flows into (SVG 2, 11.7).
     # Wrapped text: the paragraph layout breaks the lines and fills the shapes, and has plants of its own for how it does; these are what this library does of it (design.md S17).
-    ('WR4', FL, '      shift_along += band_left + anchor * (band_width - line->extent) - line->offset;', '      shift_along += band_left - line->offset;', 'text-anchor does not put a wrapped line in its stretch'),
+    ('WR4', FL, '      shift_along += band_left + anchor * (band_width - line->extent) - line->offset;', '      shift_along += band_left + anchor * 0 * (band_width - line->extent) - line->offset;', 'text-anchor does not put a wrapped line in its stretch'),
     ('WR4', FL, '      if (line_rtl && anchor != 0.5) {\n        anchor = 1.0 - anchor;\n      }', '      if (false && line_rtl && anchor != 0.5) {\n        anchor = 1.0 - anchor;\n      }', 'start and end are not the other way round in a right-to-left line'),
     ('WR5', TS, '  if (newline) {\n    return 0x0A; /* a line feed the white space keeps as a break', '  if (false && newline) {\n    return 0x0A; /* a line feed the white space keeps as a break', 'a line feed that the white space keeps does not end a line'),
     ('WR8', FL, '  o->text_wrap_style = gvec_lw_keyword_is(&v, "balance") ? GLAYINLINE_TEXT_WRAP_BALANCE : GLAYINLINE_TEXT_WRAP_AUTO;', '  o->text_wrap_style = GLAYINLINE_TEXT_WRAP_AUTO;', 'text-wrap: balance is not applied'),
@@ -1084,7 +1084,6 @@ PLANTS += [
     ('WR16', FL, '  return t->vertical_lr ? -across : layout->width - across;', '  return layout->width - across;', 'the columns of vertical-lr text go to the left'),
     ('WR18', FL, '  t->length_count = 0; /* textLength is not applied to wrapped text (SVG 2, 11.2.1) */', '  /* textLength is applied to wrapped text */', 'textLength is applied to wrapped text'),
     ('WR19', FL, '    c->has_x = c->has_y = c->has_dy = c->has_rotate = c->chunk_start = false;\n    c->x = c->y = c->dx = c->dy = c->rotate = 0;', '    c->chunk_start = false;', 'the positions of the characters of a wrapped text are kept'),
-    ('WR20', FL, '    while (end > first && t->chars[end - 1].newline) {', '    while (false && end > first && t->chars[end - 1].newline) {', 'a line feed that ends a line stays on it'),
     ('WR21', TS, '      if (run->hanging) {\n        continue; /* a space that hangs off the line\'s end is not on the line */', '      if (false && run->hanging) {\n        continue; /* a space that hangs off the line\'s end is not on the line */', 'the spaces that hang off a line are drawn on it'),
     ('WR22', TS, '        if (!run->hyphen && ch == shy_char) {', '        if (false && !run->hyphen && ch == shy_char) {', 'a soft hyphen the line ends at is drawn as well as its hyphen'),
     ('WR23', TS, '  const bool zero_counts = wrap != NULL;', '  const bool zero_counts = false;', 'the space of a span of size 0 is no place to break a wrapped line'),
@@ -1092,7 +1091,7 @@ PLANTS += [
     ('WR25', TS, '      if (!st->emphasis || !(st->size > 0)) {', '      if (true) {', 'the marks of a wrapped text take no room in its lines'),
     ('WF1', FL, '      flow.policy = GLAYINLINE_FLOW_STOP; /* the text that does not fit in the shape is not drawn */', '      flow.policy = GLAYINLINE_FLOW_PROGRESS;', 'the text that does not fit the shape is drawn over its edge'),
     ('WF3', FL, '  return glayinline_shape_boxes(f->shape, top, height > 0 ? height : f->step, segments, capacity, count, next_top);', '  return glayinline_shape_boxes(f->shape, top, height, segments, capacity, count, next_top);', 'a line that begins at the shape\'s top edge is put a step below it'),
-    ('AR3', "src/codec/svg/lower/lower_text_area.c", '  out->even_odd = even_odd;', '  out->even_odd = false;', 'an even-odd shape has no hole'),
+    ('AR3', "src/codec/svg/lower/lower_text_area.c", '  out->even_odd = even_odd;', '  out->even_odd = even_odd && false;', 'an even-odd shape has no hole'),
     ('AR4', "src/codec/svg/lower/lower_text_area.c", '        fy = -x;\n      }', '        fy = x;\n      }', 'the columns of vertical text start at the left'),
     ('AR5', "src/codec/svg/lower/lower_text_area.c", '      if (t->vertical_lr) {\n        fy = -fy;\n      }', '      if (false) {\n        fy = -fy;\n      }', 'the shape of vertical-lr text is not mirrored'),
     ('AR9', "src/codec/svg/lower/lower_text_area.c", '  options.padding = area->padding;', '  options.padding = 0;', 'the padding does not inset the shape'),
@@ -1236,8 +1235,11 @@ def text_diff_stage(work, only, quiet):
         real = f.read()
     with open(stale, "w") as f:
         f.write(real + "cases/g01-caps-small-banned\tdiag:0\tTF\tany\tnothing differs there on the unplanted library\t2026-12-01\n")
+    # The entries of the real classification that name the scene's glyphs (`pg`) are left out of this one: the planted shift is beyond their tolerance, so
+    # they would accept nothing in it and be stale, and what is shown is that an entry that accepts the shift makes the gate pass.
+    kept = "".join(l + "\n" for l in real.splitlines() if not (len(l.split("\t")) > 1 and l.split("\t")[1].split(".")[0] in ("pg", "T0/pg")))
     with open(accepted, "w") as f:
-        f.write(real + "*\tpg\tTF\tany\tthe planted scene shift, accepted\t2026-12-01\n")
+        f.write(kept + "*\tpg\tTF\tany\tthe planted scene shift, accepted\t2026-12-01\n")
     scenarios.append(("TF5", [], stale, False, "a classification entry that accepts no difference is stale and fails the gate"))
     scenarios.append(("TF6", [(TX, "        list[k - g].x = glyphs[k].x;", "        list[k - g].x = glyphs[k].x + 0.125;")], accepted, True,
                       "a planted shift that a classification entry accepts passes (the classification works end to end)"))

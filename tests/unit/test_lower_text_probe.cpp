@@ -191,6 +191,14 @@ TEST(LowerTextProbe, TheLineFeedThatEndsALineIsOnNoLine) {
   EXPECT_EQ(seen.lines[0].dropped, (size_t) 1);
   EXPECT_TRUE(seen.lines[0].last) << "a forced break ends a paragraph";
   EXPECT_EQ(seen.lines[1].from, (size_t) 2) << "the numbering is of the characters that are kept, and the line feed is not one of them";
+  // the same where the spaces do not hang (nowrap is `pre` to the layout): the line feed is still on no line
+  Seen pre;
+  gvec_lw_text_probe pre_probe = {&pre, OnLines, OnGlyphs, nullptr};
+  Lowered m;
+  Lower(f, "style=\"inline-size: 300px; white-space-collapse: preserve; text-wrap-mode: nowrap\"", "AA\nBB", &pre_probe, m);
+  ASSERT_EQ(pre.lines.size(), (size_t) 2);
+  EXPECT_EQ(pre.lines[0].to, (size_t) 2) << "the line feed is not on the line it ends, whether or not it hangs";
+  EXPECT_EQ(pre.lines[1].from, (size_t) 2);
 }
 
 TEST(LowerTextProbe, TheMarksOfEmphasisTakeRoomInTheLinesOfAWrappedText) {

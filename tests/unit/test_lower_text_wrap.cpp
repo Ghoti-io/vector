@@ -243,6 +243,15 @@ TEST(LowerTextWrap, TheLineHeightMakesTheLineBoxesAndTheHalfLeadingIsEven) {
   EXPECT_EQ(percent[5].y - percent[0].y, 50.0);
 }
 
+TEST(LowerTextWrap, TheTextElementsOwnStyleIsAStrutOnEveryLineAlsoWhenAllTheTextIsInASmallerSpan) {
+  Fonts f;
+  // everything is in a span of font size 20 (letters 12 wide: "AA" is 24, "AA BB" 54, in 40): two lines. The line box has the strut of the text element, at 100, as well as the 20 span
+  auto g = Wrapped(f, "inline-size=\"40\"", "<tspan font-size=\"20\">AA BB</tspan>");
+  auto b = Baselines(g);
+  ASSERT_EQ(b.size(), (size_t) 2);
+  EXPECT_EQ(b[1] - b[0], 100.0) << "the lines are a strut apart, not the 20 of the text on them";
+}
+
 TEST(LowerTextWrap, ALargerSpanMakesItsLineTaller) {
   Fonts f;
   // the second line has a span of size 200: its box is 200 tall (160 above, 40 below), the first's 100 (80, 20)
