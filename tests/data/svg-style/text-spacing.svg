@@ -54,5 +54,22 @@
   <g id="s5" style="text-spacing: normal"/>
   <g id="s6" style="text-spacing: trim-both"/>
   <g id="s7" style="text-spacing: ideograph-numeric replace"/>
+  <g id="s8" style="text-spacing: trim-end space-adjacent"/>
+  <g id="s9" style="text-spacing: space-adjacent"/>
+  <g id="s10" style="text-spacing: space-first ideograph-alpha"/>
+  <g id="s11" style="text-spacing: trim-start trim-adjacent trim-end replace"/>
+  <g id="s12" style="text-spacing: ideograph-numeric punctuation insert"/>
+  <g id="s13" style="text-spacing: trim-all no-autospace"/>
+  <g id="s14" style="text-spacing: bogus"/>
+  <g id="s15" style="text-spacing: none auto"/>
+  <g id="s16" style="text-spacing: replace"/>
+  <g id="z1" style="text-autospace-size: 0.25"><g id="z1c"/></g>
+  <g id="z2" style="text-autospace-size: 0"/>
+  <g id="z3" style="text-autospace-size: 1e1"/>
+  <g id="z4" style="text-autospace-size: -1"/>
+  <g id="z5" style="text-autospace-size: 2px"/>
+  <g id="z6" style="text-autospace-size: initial"/>
+  <g id="z7" style="text-autospace-size: 0.5"><g id="z7i" style="text-autospace-size: inherit"/><g id="z7u" style="text-autospace-size: unset"/></g>
+  <g id="z8" style="text-autospace-size: auto"/>
   <g style="text-spacing: none" id="sg"><g id="sinherit" style="text-autospace: ideograph-alpha"/></g>
 </svg>

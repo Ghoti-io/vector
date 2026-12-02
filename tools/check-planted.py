@@ -592,7 +592,7 @@ PLANTS = [
     # the text layout is the paragraph layout's (design.md H21): what the lowering keeps of the call is the characters it gives, how it reads the glyphs back, and the limits
     ("PL1", TS, "  if (cp == 0x09 || cp == 0x0A || cp == 0x0D || cp == 0x2028 || cp == 0x2029) {", "  if (cp == 0x09 || cp == 0x0A || cp == 0x0D) {",
      "a line separator in text that is not wrapped is given to the paragraph layout as it is, which ends a line there"),
-    ("PL2", TS, "  opts->text_spacing_trim = trim;\n", "  trim = GLAYINLINE_TEXT_SPACING_TRIM_SPACE_ALL;\n  opts->text_spacing_trim = trim;\n", "text-spacing-trim is not handed to the layout"),
+    ("PL2", TS, "  else if (first->trim_kind == TRIM_KEYWORDS) {", "  else if (false) {", "text-spacing-trim is not handed to the layout"),
     ("PL3", TS, "  const unsigned bits = first->autospace & (AUTOSPACE_IDEOGRAPH_ALPHA | AUTOSPACE_IDEOGRAPH_NUMERIC);", "  const unsigned bits = 0;",
      "text-autospace is not handed to the layout"),
     ("PL4", TS, "    if (!(st->size > 0 || (zero_counts && st->size == 0)) || st->size - st->size != 0) {\n      open_style = SIZE_MAX;", "    if (st->size < 0) {\n      open_style = SIZE_MAX;",
@@ -1171,8 +1171,21 @@ PLANTS += [
     ('TS2', 'src/codec/svg/lower/lower_text.c', '        bits |= AUTOSPACE_IDEOGRAPH_NUMERIC;', '        bits |= AUTOSPACE_IDEOGRAPH_ALPHA;', 'ideograph-numeric is kept as ideograph-alpha'),
     ('TS3', 'src/codec/svg/lower/lower_text.c', '      st->autospace |= bits;', '      st->autospace = bits;', 'replace alone loses the keywords of normal'),
     ('TS4', 'src/codec/svg/lower/lower_text.c', '      st->trim_kind = TRIM_ALL;', '      st->trim_kind = TRIM_AUTO;', 'text-spacing-trim: trim-all is kept as auto'),
-    ('TS5', 'src/codec/svg/lower/lower_text.c', '      /* The keywords left out are those of `trim-start trim-adjacent allow-end`. */\n      st->trim_start = TRIM_START_TRIM;', '      /* The keywords left out are those of `trim-start trim-adjacent allow-end`. */\n      st->trim_start = TRIM_START_SPACE;', 'a keyword left out of text-spacing-trim is taken from normal'),
+    ('TS5', 'src/codec/svg/lower/lower_text.c', '  st->trim_adjacent = TRIM_ADJACENT_TRIM;\n  st->trim_end = TRIM_END_ALLOW;\n  r = read_style(t->lw, inst, GVEC_SVG_PROP_TEXT_SPACING_TRIM', '  st->trim_adjacent = TRIM_ADJACENT_SPACE;\n  st->trim_end = TRIM_END_ALLOW;\n  r = read_style(t->lw, inst, GVEC_SVG_PROP_TEXT_SPACING_TRIM', 'the initial text-spacing-trim does not collapse adjacent punctuation'),
     ('TS6', 'src/codec/svg/lower/lower_text.c', '          st->trim_end = TRIM_END_SPACE;\n        }\n        else if (word_is(word, n, "allow-end")', '          st->trim_end = TRIM_END_TRIM;\n        }\n        else if (word_is(word, n, "allow-end")', 'space-end is kept as trim-end'),
+    ('TS7', 'src/codec/svg/lower/lower_text.c', '  if (st->autospace & AUTOSPACE_PUNCTUATION) {', '  if (false) {', 'text-autospace: punctuation is not refused'),
+    ('TS8', 'src/codec/svg/lower/lower_text.c', '  st->autospace_size = v.kind == GVEC_SVG_STYLE_NUMBER ? v.number : 0.125;', '  st->autospace_size = 0.125;', 'text-autospace-size is not read'),
+    ('TS9', 'src/codec/svg/lower/lower_text_shape.c', '  opts->text_autospace_replace = (first->autospace & AUTOSPACE_REPLACE) != 0;', '  opts->text_autospace_replace = false;', 'text-autospace: replace is not handed to the layout'),
+    ('TS10', 'src/codec/svg/lower/lower_text_shape.c', '  opts->text_autospace_size_set = true;', '  opts->text_autospace_size_set = false;', 'text-autospace-size is not handed to the layout'),
+    ('TS11', 'src/codec/svg/lower/lower_text_shape.c', '    opts->text_spacing_trim = GLAYINLINE_TEXT_SPACING_TRIM_POSITIONS;', '    opts->text_spacing_trim = GLAYINLINE_TEXT_SPACING_TRIM_NORMAL;', 'the three positions of text-spacing-trim are not handed to the layout'),
+    ('TS12', 'src/codec/svg/lower/lower_text_shape.c', '    opts->text_spacing_trim_adjacent = first->trim_adjacent == TRIM_ADJACENT_SPACE ? GLAYINLINE_TRIM_ADJACENT_SPACE : GLAYINLINE_TRIM_ADJACENT_TRIM;', '    opts->text_spacing_trim_adjacent = GLAYINLINE_TRIM_ADJACENT_TRIM;', 'space-adjacent is handed over as trim-adjacent'),
+    ('TS13', 'src/codec/svg/lower/lower_text_shape.c', '        : first->trim_start == TRIM_START_SPACE_FIRST ? GLAYINLINE_TRIM_START_SPACE_FIRST : GLAYINLINE_TRIM_START_SPACE;', '        : first->trim_start == TRIM_START_SPACE_FIRST ? GLAYINLINE_TRIM_START_SPACE : GLAYINLINE_TRIM_START_SPACE;', 'space-first is handed over as space-start'),
+    ('TS14', 'src/codec/svg/lower/lower_text_shape.c', '        : first->trim_end == TRIM_END_SPACE ? GLAYINLINE_TRIM_END_SPACE : GLAYINLINE_TRIM_END_ALLOW;', '        : first->trim_end == TRIM_END_SPACE ? GLAYINLINE_TRIM_END_ALLOW : GLAYINLINE_TRIM_END_ALLOW;', 'space-end is handed over as allow-end'),
+    ('TS15', 'src/codec/svg/lower/lower_text_shape.c', '    opts->text_spacing_trim = GLAYINLINE_TEXT_SPACING_TRIM_TRIM_ALL;', '    opts->text_spacing_trim = GLAYINLINE_TEXT_SPACING_TRIM_NORMAL;', 'trim-all is handed over as normal'),
+    ('TS16', 'src/codec/svg/style/svg_get.c', '    adjacent = "space-adjacent";\n    end = "space-end";', '    adjacent = "space-adjacent";\n    end = "allow-end";', 'the computed value of space-all ends in allow-end'),
+    ('TS17', 'src/codec/svg/style/svg_get.c', 'has_word(specified, "trim-end") ? "trim-end" : has_word(specified, "space-end") ? "space-end" : "allow-end";', 'has_word(specified, "trim-end") ? "trim-end" : "allow-end";', 'the computed value of space-end is allow-end'),
+    ('TS18', 'src/codec/svg/style/svg_registry.c', '      char * group = spacing_word_is_autospace(word, n) ? autospace : trim;', '      char * group = trim;', 'the shorthand text-spacing gives every keyword to text-spacing-trim'),
+    ('TS19', 'src/codec/svg/style/svg_registry.c', '    memcpy(autospace, "no-autospace", 12);\n    autospace_length = 12;', '    memcpy(autospace, "normal", 6);\n    autospace_length = 6;', 'text-spacing: none leaves text-autospace at normal'),
 ]
 
 

@@ -94,6 +94,7 @@ typedef struct tstyle {
   unsigned autospace;          ///< `text-autospace` as AUTOSPACE_* bits: `normal` is ALPHA and NUMERIC, `no-autospace` is none, `auto` is AUTOSPACE_AUTO.
   int trim_kind;               ///< `text-spacing-trim`: TRIM_KEYWORDS (the three positions below), TRIM_AUTO or TRIM_ALL.
   int trim_start, trim_adjacent, trim_end; ///< For TRIM_KEYWORDS: the TRIM_START_*, TRIM_ADJACENT_* and TRIM_END_* of the three positions.
+  double autospace_size;       ///< `text-autospace-size`: the gap `text-autospace` inserts, as a multiple of 1ic (0.125 initially).
 } tstyle;
 
 /* The bits of `text-autospace`. Neither `insert` nor `replace` is `insert`, and `insert` alone or `replace` alone leaves the keywords of `normal`. */
@@ -103,9 +104,9 @@ typedef struct tstyle {
 #define AUTOSPACE_REPLACE 8u
 #define AUTOSPACE_AUTO 16u
 
-/* The shapes of `text-spacing-trim`. The initial value, `normal`, is space-start trim-adjacent allow-end; the keywords left out of a value are
- * taken from trim-start trim-adjacent allow-end; `space-all` is space-start space-adjacent space-end and `trim-both` is trim-start trim-adjacent
- * trim-end; `trim-all` and `auto` have no positions. */
+/* The shapes of `text-spacing-trim`: the style layer's computed value is `auto`, `trim-all`, or the three positions (start, adjacent, end). The initial value,
+ * `normal`, is space-start trim-adjacent allow-end; `space-all` is space-start space-adjacent space-end and `trim-both` is trim-start trim-adjacent trim-end;
+ * `trim-all` and `auto` have no positions. */
 #define TRIM_KEYWORDS 0
 #define TRIM_AUTO 1
 #define TRIM_ALL 2

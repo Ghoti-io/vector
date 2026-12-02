@@ -624,8 +624,9 @@ static bool word_is(const char * word, size_t n, const char * keyword) {
   return strlen(keyword) == n && strncmp(word, keyword, n) == 0;
 }
 
-/* `text-autospace` and `text-spacing-trim` (CSS Text 4), as the computed keywords the style layer gives them (it validates their grammars and writes
- * the keywords in the order of the grammar). They are kept in the span's style; the text element's are handed to the paragraph layout (lower_text_shape.c). */
+/* `text-autospace`, `text-autospace-size` and `text-spacing-trim` (CSS Text 4), as the computed values the style layer gives them (it validates their grammars; the computed
+ * value of `text-autospace` is its keywords in the order of the grammar, that of `text-spacing-trim` is `auto`, `trim-all` or the three keywords of its positions, and that of
+ * `text-autospace-size` is a number). They are kept in the span's style; the text element's are handed to the paragraph layout (lower_text_shape.c). */
 static GVEC_Result read_spacing(tctx * t, const GVEC_Svg_Instance * inst, tstyle * st) {
   GVEC_Svg_Style_Value v;
   bool ok;
@@ -679,7 +680,23 @@ static GVEC_Result read_spacing(tctx * t, const GVEC_Svg_Instance * inst, tstyle
       st->autospace |= bits;
     }
   }
-  /* `normal | auto | trim-both | space-all | trim-all | [ trim-start | space-start | space-first ] || [ trim-adjacent | space-adjacent ] || [ trim-end | space-end | allow-end ]`. */
+  if (st->autospace & AUTOSPACE_PUNCTUATION) {
+    /* The pinned text gives `punctuation` only as "narrow no-break space (U+202F) and no-break space (U+00A0) is inserted where required by French typographic guidelines"
+     * and the guidelines are an archived page that is not part of the pin: the rules would be written from memory. Neither pinned browser has the value. It is refused, not
+     * drawn as another value of the property. */
+    t->refused = true;
+    return gvec_lw_refuse(t->lw, gvec_svg_instance_element(inst), GVEC_LOWER_TEXT,
+        "text-autospace: punctuation (CSS Text 4 defines it only by the French typographic guidelines, which are outside the specification this follows)");
+  }
+  /* `<number [0,∞]>`, initial 0.125: the amount of space as a multiple of 1ic. A value of the style layer is always inside the grammar. */
+  r = read_style(t->lw, inst, GVEC_SVG_PROP_TEXT_AUTOSPACE_SIZE, &v, &ok);
+  if (r != GVEC_OK || !ok) {
+    t->refused = true;
+    return r;
+  }
+  st->autospace_size = v.kind == GVEC_SVG_STYLE_NUMBER ? v.number : 0.125;
+  /* `normal | auto | trim-both | space-all | trim-all | [ trim-start | space-start | space-first ] || [ trim-adjacent | space-adjacent ] || [ trim-end | space-end | allow-end ]`,
+   * computed as `auto`, `trim-all` or one keyword for each of the three positions. */
   st->trim_kind = TRIM_KEYWORDS;
   st->trim_start = TRIM_START_SPACE;
   st->trim_adjacent = TRIM_ADJACENT_TRIM;
@@ -689,25 +706,14 @@ static GVEC_Result read_spacing(tctx * t, const GVEC_Svg_Instance * inst, tstyle
     t->refused = true;
     return r;
   }
-  if (v.kind == GVEC_SVG_STYLE_KEYWORD && v.keyword && strcmp(v.keyword, "normal") != 0) {
+  if (v.kind == GVEC_SVG_STYLE_KEYWORD && v.keyword) {
     if (strcmp(v.keyword, "auto") == 0) {
       st->trim_kind = TRIM_AUTO;
     }
     else if (strcmp(v.keyword, "trim-all") == 0) {
       st->trim_kind = TRIM_ALL;
     }
-    else if (strcmp(v.keyword, "space-all") == 0) {
-      st->trim_start = TRIM_START_SPACE;
-      st->trim_adjacent = TRIM_ADJACENT_SPACE;
-      st->trim_end = TRIM_END_SPACE;
-    }
-    else if (strcmp(v.keyword, "trim-both") == 0) {
-      st->trim_start = TRIM_START_TRIM;
-      st->trim_end = TRIM_END_TRIM;
-    }
     else {
-      /* The keywords left out are those of `trim-start trim-adjacent allow-end`. */
-      st->trim_start = TRIM_START_TRIM;
       for (const char * k = v.keyword; *k;) {
         while (*k == ' ') {
           k++;

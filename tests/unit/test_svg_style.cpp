@@ -111,7 +111,7 @@ TEST(SvgStyleProperties, TheRegistryHasEveryPropertyAndTheOverridesAreReported) 
   ASSERT_NE(s.context, nullptr);
   /* The context could be made, so every generated row exists in the pin and every registered one does not. */
   size_t overrides = gvec_svg_style_context_override_count(s.context);
-  EXPECT_EQ(overrides, 10u);
+  EXPECT_EQ(overrides, 11u);
   std::vector<std::string> names;
   for (size_t i = 0; i < overrides; i++) {
     GVEC_Svg_Property p;
@@ -122,7 +122,7 @@ TEST(SvgStyleProperties, TheRegistryHasEveryPropertyAndTheOverridesAreReported) 
     EXPECT_EQ(gvec_svg_property_source(p), GVEC_SVG_PROPERTY_OVERRIDDEN);
   }
   EXPECT_FALSE(gvec_svg_style_context_override_at(s.context, overrides, nullptr, nullptr));
-  EXPECT_EQ(names, (std::vector<std::string>{"d", "fill", "glyph-orientation-vertical", "image-rendering", "stop-color", "stop-opacity", "stroke", "stroke-linejoin", "stroke-width", "text-spacing-trim"}));
+  EXPECT_EQ(names, (std::vector<std::string>{"d", "fill", "glyph-orientation-vertical", "image-rendering", "stop-color", "stop-opacity", "stroke", "stroke-linejoin", "stroke-width", "text-spacing", "text-spacing-trim"}));
   EXPECT_EQ(gvec_svg_property_source(GVEC_SVG_PROP_COLOR_RENDERING), GVEC_SVG_PROPERTY_REGISTERED);
   EXPECT_EQ(gvec_svg_property_source(GVEC_SVG_PROP_OPACITY), GVEC_SVG_PROPERTY_GENERATED);
 }
@@ -182,27 +182,131 @@ TEST(SvgStyleCascade, TextAutospaceAndTextSpacingTrimAreReadWithTheirFullGrammar
   const auto autospace = [&](const char * id) { return std::string(s.Get(id, GVEC_SVG_PROP_TEXT_AUTOSPACE).keyword); };
   const auto trim = [&](const char * id) { return std::string(s.Get(id, GVEC_SVG_PROP_TEXT_SPACING_TRIM).keyword); };
   EXPECT_EQ(autospace("n"), "normal") << "the initial value";
-  EXPECT_EQ(trim("n"), "normal");
+  EXPECT_EQ(trim("n"), "space-start trim-adjacent allow-end") << "normal, as the three keywords the computed value is";
   EXPECT_EQ(autospace("a"), "ideograph-alpha ideograph-numeric") << "the keywords in the order of the grammar";
-  EXPECT_EQ(trim("a"), "trim-start trim-end");
+  EXPECT_EQ(trim("a"), "trim-start trim-adjacent trim-end") << "a keyword left out is taken from trim-start trim-adjacent allow-end";
   EXPECT_EQ(autospace("p"), "punctuation insert");
   EXPECT_EQ(autospace("c"), "ideograph-alpha replace") << "keywords are case-insensitive";
-  EXPECT_EQ(trim("c"), "space-adjacent");
+  EXPECT_EQ(trim("c"), "trim-start space-adjacent allow-end");
   EXPECT_EQ(autospace("sheet"), "replace");
-  EXPECT_EQ(trim("sheet"), "space-first");
+  EXPECT_EQ(trim("sheet"), "space-first trim-adjacent allow-end");
   EXPECT_EQ(autospace("i"), "no-autospace") << "both are inherited";
   EXPECT_EQ(trim("i"), "trim-all");
   EXPECT_EQ(autospace("r"), "normal");
-  EXPECT_EQ(trim("r"), "normal");
+  EXPECT_EQ(trim("r"), "space-start trim-adjacent allow-end");
   EXPECT_EQ(autospace("u"), "no-autospace") << "`unset` of an inherited property is `inherit`";
   EXPECT_EQ(trim("u"), "trim-all");
   EXPECT_EQ(autospace("s1"), "no-autospace") << "the shorthand `text-spacing`";
-  EXPECT_EQ(trim("s1"), "space-all");
+  EXPECT_EQ(trim("s1"), "space-start space-adjacent space-end");
   EXPECT_EQ(autospace("s2"), "auto");
   EXPECT_EQ(trim("s2"), "auto");
   EXPECT_EQ(autospace("s3"), "ideograph-alpha");
-  EXPECT_EQ(trim("s3"), "trim-both");
+  EXPECT_EQ(trim("s3"), "trim-start trim-adjacent trim-end");
   EXPECT_EQ(s.Count(GVEC_DIAG_STYLE_INVALID), 0u);
+}
+
+TEST(SvgStyleCascade, TextSpacingTrimIsComputedAsTheKeywordAutoTheKeywordTrimAllOrThreeKeywords) {
+  // CSS Text 4: "Computed value: the keyword auto, the keyword trim-all, or three keywords, one per controlled position (start, adjacent, end)", and "Omitted
+  // values are taken from the set trim-start trim-adjacent allow-end"; normal is space-start trim-adjacent allow-end, space-all is space-start space-adjacent
+  // space-end and trim-both is trim-start trim-adjacent trim-end.
+  struct Row {
+    const char * specified, * computed;
+  };
+  const Row rows[] = {
+      {"normal", "space-start trim-adjacent allow-end"},
+      {"auto", "auto"},
+      {"trim-all", "trim-all"},
+      {"space-all", "space-start space-adjacent space-end"},
+      {"trim-both", "trim-start trim-adjacent trim-end"},
+      {"trim-start", "trim-start trim-adjacent allow-end"},
+      {"space-start", "space-start trim-adjacent allow-end"},
+      {"space-first", "space-first trim-adjacent allow-end"},
+      {"trim-adjacent", "trim-start trim-adjacent allow-end"},
+      {"space-adjacent", "trim-start space-adjacent allow-end"},
+      {"trim-end", "trim-start trim-adjacent trim-end"},
+      {"space-end", "trim-start trim-adjacent space-end"},
+      {"allow-end", "trim-start trim-adjacent allow-end"},
+      {"trim-start trim-end", "trim-start trim-adjacent trim-end"},
+      {"trim-end trim-start", "trim-start trim-adjacent trim-end"},
+      {"space-first space-adjacent allow-end", "space-first space-adjacent allow-end"},
+      {"space-adjacent space-end space-start", "space-start space-adjacent space-end"},
+      {"space-end space-adjacent", "trim-start space-adjacent space-end"},
+      {"TRIM-ALL", "trim-all"},
+  };
+  for (const Row & row : rows) {
+    Styled s(Svg("", std::string("<g id=\"g\" style=\"text-spacing-trim: ") + row.specified + "\"><g id=\"child\"/></g>"));
+    EXPECT_STREQ(s.Get("g", GVEC_SVG_PROP_TEXT_SPACING_TRIM).keyword, row.computed) << row.specified;
+    EXPECT_STREQ(s.Get("child", GVEC_SVG_PROP_TEXT_SPACING_TRIM).keyword, row.computed) << row.specified << ": inherited as computed";
+    GVEC_Svg_Style_Specified specified;
+    ASSERT_EQ(gvec_svg_get_specified(s.context, s.Of("g"), GVEC_SVG_PROP_TEXT_SPACING_TRIM, &specified), GVEC_OK);
+    EXPECT_STREQ(specified.computed, row.computed) << row.specified << ": the same in the specified value's computed text";
+    EXPECT_EQ(s.Count(GVEC_DIAG_STYLE_INVALID), 0u) << row.specified;
+  }
+}
+
+TEST(SvgStyleCascade, TextSpacingSetsTextSpacingTrimAndTextAutospaceWithTheFullGrammarOfBoth) {
+  // `none | auto | <spacing-trim> || <autospace>`: a group that is left out is the longhand's initial value, none is space-all and no-autospace
+  struct Row {
+    const char * value, * trim, * autospace;
+  };
+  const char * kNormalTrim = "space-start trim-adjacent allow-end";
+  const Row rows[] = {
+      {"none", "space-start space-adjacent space-end", "no-autospace"},
+      {"auto", "auto", "auto"},
+      {"normal", kNormalTrim, "normal"},
+      {"trim-end space-adjacent", "trim-start space-adjacent trim-end", "normal"},
+      {"space-adjacent", "trim-start space-adjacent allow-end", "normal"},
+      {"space-first ideograph-alpha", "space-first trim-adjacent allow-end", "ideograph-alpha"},
+      {"ideograph-alpha space-first", "space-first trim-adjacent allow-end", "ideograph-alpha"},
+      {"trim-start trim-adjacent trim-end replace", "trim-start trim-adjacent trim-end", "replace"},
+      {"trim-both ideograph-numeric insert", "trim-start trim-adjacent trim-end", "ideograph-numeric insert"},
+      {"space-all no-autospace", "space-start space-adjacent space-end", "no-autospace"},
+      {"trim-all ideograph-alpha ideograph-numeric punctuation", "trim-all", "ideograph-alpha ideograph-numeric punctuation"},
+      {"ideograph-numeric punctuation insert", kNormalTrim, "ideograph-numeric punctuation insert"},
+      {"replace", kNormalTrim, "replace"},
+      {"allow-end", "trim-start trim-adjacent allow-end", "normal"},
+  };
+  for (const Row & row : rows) {
+    Styled s(Svg("", std::string("<g id=\"g\" style=\"text-autospace: no-autospace; text-autospace-size: 0.5; text-spacing: ") + row.value + "\"/>"));
+    EXPECT_STREQ(s.Get("g", GVEC_SVG_PROP_TEXT_SPACING_TRIM).keyword, row.trim) << row.value;
+    EXPECT_STREQ(s.Get("g", GVEC_SVG_PROP_TEXT_AUTOSPACE).keyword, row.autospace) << row.value;
+    EXPECT_EQ(s.Get("g", GVEC_SVG_PROP_TEXT_AUTOSPACE_SIZE).number, 0.5) << row.value << ": the shorthand does not set text-autospace-size";
+    EXPECT_EQ(s.Count(GVEC_DIAG_STYLE_INVALID), 0u) << row.value;
+  }
+  for (const char * bad : {"bogus", "none auto", "none no-autospace", "auto trim-all", "trim-start trim-start", "space-all trim-end", "trim-all trim-start", "1px",
+           "ideograph-alpha ideograph-alpha", "no-autospace insert", "insert replace", "trim-start space-start", "normal ideograph-alpha", "normal normal", ""}) {
+    Styled s(Svg("", std::string("<g style=\"text-autospace: no-autospace; text-spacing-trim: trim-all\"><g id=\"t\" style=\"text-spacing: ") + bad + "\"/></g>"));
+    EXPECT_STREQ(s.Get("t", GVEC_SVG_PROP_TEXT_AUTOSPACE).keyword, "no-autospace") << bad << ": the declaration is dropped";
+    EXPECT_STREQ(s.Get("t", GVEC_SVG_PROP_TEXT_SPACING_TRIM).keyword, "trim-all") << bad;
+  }
+  // inherited and reset by the CSS-wide keywords
+  Styled s(Svg("", "<g id=\"p\" style=\"text-spacing: trim-both replace\"><g id=\"i\"/><g id=\"r\" style=\"text-spacing: initial\"/><g id=\"h\" style=\"text-spacing: inherit\"/></g>"));
+  EXPECT_STREQ(s.Get("i", GVEC_SVG_PROP_TEXT_SPACING_TRIM).keyword, "trim-start trim-adjacent trim-end");
+  EXPECT_STREQ(s.Get("i", GVEC_SVG_PROP_TEXT_AUTOSPACE).keyword, "replace");
+  EXPECT_STREQ(s.Get("r", GVEC_SVG_PROP_TEXT_SPACING_TRIM).keyword, "space-start trim-adjacent allow-end");
+  EXPECT_STREQ(s.Get("r", GVEC_SVG_PROP_TEXT_AUTOSPACE).keyword, "normal");
+  EXPECT_STREQ(s.Get("h", GVEC_SVG_PROP_TEXT_AUTOSPACE).keyword, "replace");
+}
+
+TEST(SvgStyleCascade, TextAutospaceSizeIsANumberOfZeroOrMoreInheritedFromAnInitialValueOfAnEighth) {
+  Styled s(Svg("", "<g id=\"n\"/><g id=\"a\" style=\"text-autospace-size: 0.25\"><g id=\"inherits\"/><g id=\"r\" style=\"text-autospace-size: initial\"/></g>"
+                   "<g id=\"z\" style=\"text-autospace-size: 0\"/><g id=\"e\" style=\"text-autospace-size: 1e1\"/><g id=\"c\" style=\"text-autospace-size: calc(0.25 + 0.5)\"/>"));
+  EXPECT_EQ(s.Get("n", GVEC_SVG_PROP_TEXT_AUTOSPACE_SIZE).number, 0.125) << "the initial value";
+  EXPECT_EQ(s.Get("a", GVEC_SVG_PROP_TEXT_AUTOSPACE_SIZE).number, 0.25);
+  EXPECT_EQ(s.Get("inherits", GVEC_SVG_PROP_TEXT_AUTOSPACE_SIZE).number, 0.25) << "inherited";
+  EXPECT_EQ(s.Get("r", GVEC_SVG_PROP_TEXT_AUTOSPACE_SIZE).number, 0.125);
+  EXPECT_EQ(s.Get("z", GVEC_SVG_PROP_TEXT_AUTOSPACE_SIZE).number, 0.0) << "0 is a value";
+  EXPECT_EQ(s.Get("e", GVEC_SVG_PROP_TEXT_AUTOSPACE_SIZE).number, 10.0);
+  EXPECT_EQ(s.Get("c", GVEC_SVG_PROP_TEXT_AUTOSPACE_SIZE).number, 0.75);
+  EXPECT_EQ(s.Count(GVEC_DIAG_STYLE_INVALID), 0u);
+  EXPECT_EQ(gvec_svg_property_source(GVEC_SVG_PROP_TEXT_AUTOSPACE_SIZE), GVEC_SVG_PROPERTY_REGISTERED);
+  for (const char * bad : {"-1", "-0.001", "2px", "10%", "auto", "normal", "bogus", "0.1 0.2", "ic"}) {
+    Styled d(Svg("", std::string("<g style=\"text-autospace-size: 0.5\"><g id=\"t\" style=\"text-autospace-size: ") + bad + "\"/></g>"));
+    EXPECT_EQ(d.Get("t", GVEC_SVG_PROP_TEXT_AUTOSPACE_SIZE).number, 0.5) << bad << ": the declaration is dropped, so the inherited value stands";
+    EXPECT_GE(d.Count(GVEC_DIAG_STYLE_INVALID), 1u) << bad;
+  }
+  Styled attribute(Svg("", "<g id=\"t\" text-autospace-size=\"1\"/>"));
+  EXPECT_EQ(attribute.Get("t", GVEC_SVG_PROP_TEXT_AUTOSPACE_SIZE).number, 0.125) << "not a presentation attribute";
 }
 
 TEST(SvgStyleCascade, ValuesOutsideTheGrammarOfTextAutospaceAndTextSpacingTrimAreDroppedAndReported) {
@@ -220,7 +324,7 @@ TEST(SvgStyleCascade, ValuesOutsideTheGrammarOfTextAutospaceAndTextSpacingTrimAr
   /* The properties of a presentation attribute are not in the lists of SVG 2: an attribute is not a declaration. */
   Styled attribute(Svg("", "<text id=\"t\" text-autospace=\"no-autospace\" text-spacing-trim=\"trim-all\">x</text>"));
   EXPECT_STREQ(attribute.Get("t", GVEC_SVG_PROP_TEXT_AUTOSPACE).keyword, "normal");
-  EXPECT_STREQ(attribute.Get("t", GVEC_SVG_PROP_TEXT_SPACING_TRIM).keyword, "normal");
+  EXPECT_STREQ(attribute.Get("t", GVEC_SVG_PROP_TEXT_SPACING_TRIM).keyword, "space-start trim-adjacent allow-end");
 }
 
 TEST(SvgStyleCascade, StyleBeatsPresentationAndImportantBeatsBoth) {

@@ -27,6 +27,7 @@
 
 #include <ghoti.io/vector/macros.h>
 
+#include <stdio.h>
 #include <string.h>
 
 #include <ghoti.io/math/basic.h>
@@ -177,6 +178,70 @@ static GVEC_Result serialize_value(GVEC_Svg_Style_Context * context, const GMARK
   return GVEC_OK;
 }
 
+/* The words of a keyword list. */
+static bool has_word(const char * list, const char * word) {
+  const size_t n = strlen(word);
+  for (const char * k = list; *k;) {
+    while (*k == ' ') {
+      k++;
+    }
+    const char * start = k;
+    while (*k && *k != ' ') {
+      k++;
+    }
+    if ((size_t) (k - start) == n && memcmp(start, word, n) == 0) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/* The computed value of `text-spacing-trim` (CSS Text 4, "CJK Punctuation Spacing"): "the keyword auto, the keyword trim-all, or three keywords, one per controlled
+ * position (start, adjacent, end)". The registry keeps a keyword grammar as specified, so the value it holds (`normal`, `trim-end`, `space-all`) is expanded here: `normal`
+ * is `space-start trim-adjacent allow-end`, `space-all` is `space-start space-adjacent space-end`, `trim-both` is `trim-start trim-adjacent trim-end`, and a value of
+ * keywords for some positions takes the others from `trim-start trim-adjacent allow-end` ("Omitted values are taken from the set trim-start trim-adjacent allow-end").
+ * The text is written to `out`, which holds the longest of them. */
+static void spacing_trim_computed(const char * specified, char out[48]) {
+  const char * start = "trim-start", * adjacent = "trim-adjacent", * end = "allow-end";
+  if (strcmp(specified, "auto") == 0 || strcmp(specified, "trim-all") == 0) {
+    snprintf(out, 48, "%s", specified);
+    return;
+  }
+  if (strcmp(specified, "normal") == 0) {
+    start = "space-start";
+  }
+  else if (strcmp(specified, "space-all") == 0) {
+    start = "space-start";
+    adjacent = "space-adjacent";
+    end = "space-end";
+  }
+  else if (strcmp(specified, "trim-both") == 0) {
+    end = "trim-end";
+  }
+  else {
+    start = has_word(specified, "space-start") ? "space-start" : has_word(specified, "space-first") ? "space-first" : "trim-start";
+    adjacent = has_word(specified, "space-adjacent") ? "space-adjacent" : "trim-adjacent";
+    end = has_word(specified, "trim-end") ? "trim-end" : has_word(specified, "space-end") ? "space-end" : "allow-end";
+  }
+  snprintf(out, 48, "%s %s %s", start, adjacent, end);
+}
+
+/* The computed value of a property as text: the registry's, but for the properties whose computed value the registry cannot hold (the one above). */
+static GVEC_Result serialize_computed(GVEC_Svg_Style_Context * context, GVEC_Svg_Property property, const GMARK_CSS_Value * v, const char ** out) {
+  GVEC_Result r = serialize_value(context, v, out);
+  if (r != GVEC_OK || property != GVEC_SVG_PROP_TEXT_SPACING_TRIM) {
+    return r;
+  }
+  char expanded[48];
+  spacing_trim_computed(*out, expanded);
+  const char * kept = gvec_svg_pool_string(context, expanded, strlen(expanded));
+  if (!kept) {
+    return GVEC_ERR_OOM;
+  }
+  *out = kept;
+  return GVEC_OK;
+}
+
 GVEC_Result gvec_svg_get(GVEC_Svg_Style_Context * context, const GVEC_Svg_Instance * instance, GVEC_Svg_Property property,
     GVEC_Svg_Style_Value * out_value) {
   context = gvec_svg_owner(context, instance);
@@ -208,7 +273,7 @@ GVEC_Result gvec_svg_get(GVEC_Svg_Style_Context * context, const GVEC_Svg_Instan
   switch ((gvec_svg_prop_type) row->type) {
   case GVEC_SVG_PT_KEYWORD:
     out_value->kind = GVEC_SVG_STYLE_KEYWORD;
-    return serialize_value(context, v, &out_value->keyword);
+    return serialize_computed(context, property, v, &out_value->keyword);
   case GVEC_SVG_PT_NUMBER:
     if (v->kind != GMARK_CSS_VAL_NUMBER && v->kind != GMARK_CSS_VAL_INTEGER && v->kind != GMARK_CSS_VAL_ZERO) {
       out_value->kind = GVEC_SVG_STYLE_NONE;
@@ -272,7 +337,7 @@ GVEC_Result gvec_svg_get_specified(GVEC_Svg_Style_Context * context, const GVEC_
   }
   const GMARK_CSS_Value * v = gmark_css_computed_root(style, context->engine->reg.reads[property]);
   if (v) {
-    return serialize_value(context, v, &out_specified->computed);
+    return serialize_computed(context, property, v, &out_specified->computed);
   }
   return GVEC_OK;
 }

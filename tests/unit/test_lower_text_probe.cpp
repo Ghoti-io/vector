@@ -23,8 +23,8 @@
  *
  * The probe of the text layout (gvec_lw_text_probe): the hook the text-diff gate reads the layout through. Its contract is that it only observes,
  * that it sees a wrapped text's lines before the glyphs and the glyphs before the runs, and that a lowering with a probe set makes the list a
- * lowering without one makes. The probe also shows the style of each glyph's span, which is how the tests of the properties that are read and not
- * yet applied (`text-autospace`, `text-spacing-trim`) see the value the lowering kept.
+ * lowering without one makes. The probe also shows the style of each glyph's span, which is how the tests of the spacing properties (`text-autospace`,
+ * `text-spacing-trim`) see the value the lowering read; test_lower_text_spacing.cpp holds what the layout does with them.
  */
 
 #include "../lower_helpers.h"
@@ -145,7 +145,7 @@ SpacingSeen SpacingOf(Fonts & f, const std::string & attrs, const std::string & 
   return seen;
 }
 
-const unsigned kAlpha = AUTOSPACE_IDEOGRAPH_ALPHA, kNumeric = AUTOSPACE_IDEOGRAPH_NUMERIC, kPunct = AUTOSPACE_PUNCTUATION;
+const unsigned kAlpha = AUTOSPACE_IDEOGRAPH_ALPHA, kNumeric = AUTOSPACE_IDEOGRAPH_NUMERIC;
 const Spacing kNormalTrim = {kAlpha | kNumeric, TRIM_KEYWORDS, TRIM_START_SPACE, TRIM_ADJACENT_TRIM, TRIM_END_ALLOW};
 
 }  // namespace
@@ -303,14 +303,12 @@ TEST(LowerTextSpacing, TextAutospaceKeepsEveryValueOfItsGrammar) {
       {"auto", AUTOSPACE_AUTO},
       {"ideograph-alpha", kAlpha},
       {"ideograph-numeric", kNumeric},
-      {"punctuation", kPunct},
       {"ideograph-numeric ideograph-alpha", kAlpha | kNumeric},
-      {"ideograph-alpha ideograph-numeric punctuation", kAlpha | kNumeric | kPunct},
       {"insert", kAlpha | kNumeric},
       {"replace", kAlpha | kNumeric | AUTOSPACE_REPLACE},
       {"replace ideograph-alpha", kAlpha | AUTOSPACE_REPLACE},
       {"ideograph-numeric insert", kNumeric},
-      {"Punctuation REPLACE", kPunct | AUTOSPACE_REPLACE},
+      {"Ideograph-Alpha REPLACE", kAlpha | AUTOSPACE_REPLACE},
   };
   for (const Row & row : rows) {
     const SpacingSeen seen = SpacingOf(f, std::string("style=\"text-autospace: ") + row.value + "\"", "A");
@@ -376,13 +374,13 @@ TEST(LowerTextSpacing, AValueOutsideTheGrammarIsDroppedAndTheInheritedValueStand
 TEST(LowerTextSpacing, BothAreInheritedAndASpanMayChangeThem) {
   Fonts f;
   const SpacingSeen seen = SpacingOf(f, "style=\"text-autospace: no-autospace; text-spacing-trim: space-all\"",
-      "A<tspan style=\"text-autospace: punctuation\">B<tspan style=\"text-spacing-trim: trim-all\">C</tspan></tspan>"
+      "A<tspan style=\"text-autospace: ideograph-numeric\">B<tspan style=\"text-spacing-trim: trim-all\">C</tspan></tspan>"
       "<tspan style=\"text-autospace: initial; text-spacing-trim: inherit\">D</tspan>");
   ASSERT_EQ(seen.glyphs.size(), (size_t) 4);
   const Spacing spaced = {0, TRIM_KEYWORDS, TRIM_START_SPACE, TRIM_ADJACENT_SPACE, TRIM_END_SPACE};
   EXPECT_EQ(seen.glyphs[0], spaced);
-  EXPECT_EQ(seen.glyphs[1], (Spacing{kPunct, TRIM_KEYWORDS, TRIM_START_SPACE, TRIM_ADJACENT_SPACE, TRIM_END_SPACE}));
-  EXPECT_EQ(seen.glyphs[2].autospace, kPunct);
+  EXPECT_EQ(seen.glyphs[1], (Spacing{kNumeric, TRIM_KEYWORDS, TRIM_START_SPACE, TRIM_ADJACENT_SPACE, TRIM_END_SPACE}));
+  EXPECT_EQ(seen.glyphs[2].autospace, kNumeric);
   EXPECT_EQ(seen.glyphs[2].kind, TRIM_ALL);
   EXPECT_EQ(seen.glyphs[3], (Spacing{kAlpha | kNumeric, TRIM_KEYWORDS, TRIM_START_SPACE, TRIM_ADJACENT_SPACE, TRIM_END_SPACE}));
 }
@@ -414,10 +412,11 @@ TEST(LowerTextSpacing, TheShorthandSetsBothLonghands) {
   EXPECT_EQ(both.glyphs[0].end, TRIM_END_TRIM);
 }
 
-TEST(LowerTextSpacing, TheValuesAreKeptAndChangeNeitherTheLayoutNorTheList) {
+TEST(LowerTextSpacing, ValuesWithNothingToActOnChangeNeitherTheLayoutNorTheList) {
+  // Latin letters and spaces have no ideograph beside them and no CJK punctuation: the spacing properties have nothing to act on, whatever their values.
   Fonts f;
   const char * styles[] = {"text-autospace: no-autospace", "text-autospace: auto; text-spacing-trim: auto", "text-spacing-trim: trim-all",
-      "text-autospace: punctuation replace; text-spacing-trim: space-first trim-adjacent trim-end", "text-spacing: none"};
+      "text-autospace: ideograph-alpha replace; text-spacing-trim: space-first trim-adjacent trim-end", "text-spacing: none", "text-autospace-size: 3"};
   struct Shape {
     const char * geometry;
     const char * style;

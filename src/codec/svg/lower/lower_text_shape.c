@@ -336,10 +336,10 @@ static GVEC_Result span_of(tctx * t, const GVEC_Svg_Element * e, size_t first, s
   return GVEC_OK;
 }
 
-/* The paragraph's options from the style of the text's first character: `text-autospace` and `text-spacing-trim` (CSS Text 4) are inherited properties
- * of the text's block, which is the text element. The paragraph layout has the values `normal`, `no-autospace`, `ideograph-alpha` and `ideograph-numeric`
- * of the first and `normal`, `space-all`, `space-first` and `trim-start` of the second; `auto` is `normal`; the others (`punctuation`, `replace`,
- * the `trim-end` keywords, `trim-all`) keep the nearest of those. */
+/* The paragraph's options from the style of the text's first character: `text-autospace`, `text-autospace-size` and `text-spacing-trim` (CSS Text 4) are inherited properties
+ * of the text's block, which is the text element, and the paragraph layout takes one value of each for a paragraph. `text-autospace` is `normal`, `no-autospace`,
+ * `ideograph-alpha` or `ideograph-numeric` with `insert` or `replace` (`auto` is `normal`, which the text leaves to the user agent; `punctuation` is refused where the
+ * style is read, lower_text.c). `text-spacing-trim` is handed over as its three positions, except `trim-all` and `auto` (`normal` again), which have none. */
 static void options_of(const tctx * t, const tstyle * first, GLAYINLINE_ParagraphOptions * opts) {
   memset(opts, 0, sizeof *opts);
   opts->direction = first->rtl ? GFNT_BIDI_RTL : GFNT_BIDI_LTR;
@@ -349,22 +349,23 @@ static void options_of(const tctx * t, const tstyle * first, GLAYINLINE_Paragrap
   opts->text_autospace = (first->autospace & AUTOSPACE_AUTO) || bits == (AUTOSPACE_IDEOGRAPH_ALPHA | AUTOSPACE_IDEOGRAPH_NUMERIC) ? GLAYINLINE_TEXT_AUTOSPACE_NORMAL
       : bits == AUTOSPACE_IDEOGRAPH_ALPHA ? GLAYINLINE_TEXT_AUTOSPACE_ALPHA
       : bits == AUTOSPACE_IDEOGRAPH_NUMERIC ? GLAYINLINE_TEXT_AUTOSPACE_NUMERIC : GLAYINLINE_TEXT_AUTOSPACE_NONE;
-  GLAYINLINE_TextSpacingTrim trim = GLAYINLINE_TEXT_SPACING_TRIM_NORMAL;
+  opts->text_autospace_replace = (first->autospace & AUTOSPACE_REPLACE) != 0;
+  opts->text_autospace_size = first->autospace_size;
+  opts->text_autospace_size_set = true; /* the computed value is the initial 0.125 when nothing says otherwise, and 0 is a value */
   if (first->trim_kind == TRIM_ALL) {
-    trim = GLAYINLINE_TEXT_SPACING_TRIM_TRIM_START;
+    opts->text_spacing_trim = GLAYINLINE_TEXT_SPACING_TRIM_TRIM_ALL;
   }
   else if (first->trim_kind == TRIM_KEYWORDS) {
-    if (first->trim_start == TRIM_START_TRIM) {
-      trim = GLAYINLINE_TEXT_SPACING_TRIM_TRIM_START;
-    }
-    else if (first->trim_start == TRIM_START_SPACE_FIRST) {
-      trim = GLAYINLINE_TEXT_SPACING_TRIM_SPACE_FIRST;
-    }
-    else if (first->trim_adjacent == TRIM_ADJACENT_SPACE) {
-      trim = GLAYINLINE_TEXT_SPACING_TRIM_SPACE_ALL;
-    }
+    opts->text_spacing_trim = GLAYINLINE_TEXT_SPACING_TRIM_POSITIONS;
+    opts->text_spacing_trim_start = first->trim_start == TRIM_START_TRIM ? GLAYINLINE_TRIM_START_TRIM
+        : first->trim_start == TRIM_START_SPACE_FIRST ? GLAYINLINE_TRIM_START_SPACE_FIRST : GLAYINLINE_TRIM_START_SPACE;
+    opts->text_spacing_trim_adjacent = first->trim_adjacent == TRIM_ADJACENT_SPACE ? GLAYINLINE_TRIM_ADJACENT_SPACE : GLAYINLINE_TRIM_ADJACENT_TRIM;
+    opts->text_spacing_trim_end = first->trim_end == TRIM_END_TRIM ? GLAYINLINE_TRIM_END_TRIM
+        : first->trim_end == TRIM_END_SPACE ? GLAYINLINE_TRIM_END_SPACE : GLAYINLINE_TRIM_END_ALLOW;
   }
-  opts->text_spacing_trim = trim;
+  else {
+    opts->text_spacing_trim = GLAYINLINE_TEXT_SPACING_TRIM_NORMAL; /* `auto` is the user agent's choice: `normal` */
+  }
   /* `css_px_per_unit` is left at 0 (the unit is a CSS pixel): it is read for the whole-pixel rounding of half-leading, which a line height `normal`
    * does not have, for a decoration's clearance and for the Japanese phrase model, and this layout asks for none of them. */
 }

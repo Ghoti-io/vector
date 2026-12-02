@@ -1,0 +1,453 @@
+/**
+ * @file
+ *
+ * `text-autospace`, `text-autospace-size` and `text-spacing-trim` (CSS Text 4, the pinned Editors' Draft) applied to the four ways the lowering lays text out: a line of text
+ * that is not wrapped, text wrapped by an `inline-size`, the same justified, and vertical text. The properties are the paragraph layout's; what these tests hold is that the
+ * lowering hands it each value the style layer computes, and nothing else: every expected number is arithmetic on the fixture font's advances.
+ *
+ * The font is `Ghoti Fixture Vertical Text` of tests/data/text-diff/fonts: an ideograph (U+65E5) and the CJK brackets and full stop are 100 wide at the size 100 of these
+ * tests, the letter A is 70, the digit 1 is 56, a space is 25, and the font has no U+6C34, so 1ic is the em and the gap `text-autospace` inserts is 12.5 (0.125 ic). A
+ * position is read as how far a glyph has moved from where `no-autospace` (or `space-all`, for the trim) puts it, which takes out each glyph's own offset from its pen.
+ */
+
+#include <string>
+#include <vector>
+
+#include <ghoti.io/shape-scene/glyph.h>
+#include <ghoti.io/shape-scene/glyph_provider.h>
+
+#include "../lower_helpers.h"
+
+using namespace gvec_test;
+
+namespace {
+
+struct Fonts {
+  GFNT_FontSet * set = nullptr;
+  GVEC_Fonts * fonts = nullptr;
+  Fonts() {
+    const char * dirs[] = {"tests/data/text-diff/fonts"};
+    EXPECT_EQ(gfnt_fontset_scan(dirs, 1, nullptr, 0, nullptr, &set, nullptr), GFNT_OK);
+    EXPECT_EQ(gvec_fonts_new(set, nullptr, &fonts), GVEC_OK);
+  }
+  ~Fonts() {
+    gvec_fonts_free(fonts);
+    gfnt_fontset_free(set);
+  }
+};
+
+/** The four ways the lowering lays a text out. */
+enum class Way { Plain, Wrapped, Justified, Vertical };
+
+const Way kWays[] = {Way::Plain, Way::Wrapped, Way::Justified, Way::Vertical};
+
+const char * Name(Way way) {
+  switch (way) {
+  case Way::Plain: return "plain";
+  case Way::Wrapped: return "wrapped";
+  case Way::Justified: return "justified";
+  case Way::Vertical: return "vertical";
+  }
+  return "";
+}
+
+/** A glyph of the laid out text: how far along the line it is (x, or y in vertical text) and which line (y, or x in vertical text). */
+struct Placed {
+  double along, line;
+};
+
+/** What a text laid out gave: the glyphs in the order they are drawn, and how many refusals and diagnostics of the style there were. */
+struct Laid {
+  std::vector<Placed> glyphs;
+  size_t refusals = 0;
+};
+
+/**
+ * Lower `<text>` with `style` and `content`, at font size 100, in the way `way` says. The wrapped way has a line wider than any of the texts, so each is one line; the
+ * justified way has `inline_size`, and the text wraps and its lines but the last are justified; the vertical way is `vertical-rl` with the text's start at the top.
+ */
+Laid Lay(Fonts & f, Way way, const std::string & style, const std::string & content, double inline_size = 2000, const std::string & anchor = "") {
+  std::string attrs, extra;
+  switch (way) {
+  case Way::Plain: attrs = "x=\"0\" y=\"100\""; break;
+  case Way::Wrapped: attrs = "x=\"0\" y=\"100\""; extra = "inline-size: 2000px; "; break;
+  case Way::Justified: attrs = "x=\"0\" y=\"100\""; extra = "inline-size: " + std::to_string((int) inline_size) + "px; text-align: justify; "; break;
+  case Way::Vertical: attrs = "x=\"300\" y=\"0\" writing-mode=\"vertical-rl\""; break;
+  }
+  if (!anchor.empty()) {
+    attrs += " text-anchor=\"" + anchor + "\"";
+  }
+  GVEC_Lower_Options options;
+  memset(&options, 0, sizeof options);
+  options.fonts = f.fonts;
+  Lowered l;
+  LowerSvg(Svg("width=\"4000\" height=\"4000\" font-size=\"100\" font-family=\"Ghoti Fixture Vertical Text\"",
+               "<text " + attrs + " style=\"" + extra + style + "\">" + content + "</text>"), l, 0, 0, &options);
+  Laid out;
+  out.refusals = l.Refusals();
+  for (size_t i = 0; i < l.Items(); i++) {
+    GSHSCENE_Glyph_Run run;
+    if (gshscene_resource_glyph_run(l.Item(i).resource, &run) != GSHSCENE_OK) {
+      continue;
+    }
+    for (size_t g = 0; g < run.glyph_count; g++) {
+      if (way == Way::Vertical) {
+        out.glyphs.push_back({run.glyphs[g].y, run.glyphs[g].x});
+      }
+      else {
+        out.glyphs.push_back({run.glyphs[g].x, run.glyphs[g].y});
+      }
+    }
+  }
+  return out;
+}
+
+/** How far each glyph of `got` is from the same glyph of `base`. */
+std::vector<double> Moved(const Laid & got, const Laid & base) {
+  std::vector<double> out;
+  EXPECT_EQ(got.glyphs.size(), base.glyphs.size());
+  for (size_t i = 0; i < got.glyphs.size() && i < base.glyphs.size(); i++) {
+    out.push_back(got.glyphs[i].along - base.glyphs[i].along);
+  }
+  return out;
+}
+
+/** How many glyphs are on the first line. */
+size_t FirstLine(const Laid & laid) {
+  size_t n = 0;
+  while (n < laid.glyphs.size() && laid.glyphs[n].line == laid.glyphs[0].line) {
+    n++;
+  }
+  return n;
+}
+
+#define EXPECT_MOVED(got, base, ...)                                                                                                                       \
+  do {                                                                                                                                                     \
+    const std::vector<double> moved = Moved(got, base);                                                                                                    \
+    const std::vector<double> want = __VA_ARGS__;                                                                                                          \
+    ASSERT_EQ(moved.size(), want.size()) << Name(way);                                                                                                     \
+    for (size_t i = 0; i < want.size(); i++) {                                                                                                             \
+      EXPECT_NEAR(moved[i], want[i], 1e-6) << Name(way) << " glyph " << i;                                                                                 \
+    }                                                                                                                                                      \
+  } while (0)
+
+/** An ideograph, A, an ideograph, 1, an ideograph: four boundaries, two of an ideograph and a letter and two of an ideograph and a digit. */
+const char * const kMixed = "&#x65E5;A&#x65E5;1&#x65E5;";
+/** The same and three ideographs more, which the justified way breaks into two lines. */
+const char * const kMixedLong = "&#x65E5;A&#x65E5;1&#x65E5;&#x65E5;&#x65E5;&#x65E5;";
+const double kJustifiedMixed = 560;  // the first line is 6 glyphs of 526 without a gap, 551 with the two of ideograph-alpha, 576 with the four of normal
+
+}  // namespace
+
+TEST(LowerTextSpacingApplied, TextAutospaceInsertsAnEighthOfAnIcBetweenAnIdeographAndALetterOrADigit) {
+  Fonts f;
+  struct Row {
+    const char * value;
+    double alpha, numeric;     // the gap of each kind of boundary
+    size_t justified_count;    // the glyphs of the first line of the justified way
+  };
+  const Row rows[] = {
+      {"no-autospace", 0, 0, 6},
+      {"ideograph-alpha", 12.5, 0, 6},
+      {"ideograph-numeric", 0, 12.5, 6},
+      {"ideograph-alpha ideograph-numeric", 12.5, 12.5, 5},
+      {"normal", 12.5, 12.5, 5},
+      {"auto", 12.5, 12.5, 5},  // the user agent's choice, and normal is one
+  };
+  for (const Way way : kWays) {
+    const bool justified = way == Way::Justified;
+    const Laid base = Lay(f, way, "text-autospace: no-autospace", justified ? kMixedLong : kMixed, kJustifiedMixed);
+    ASSERT_FALSE(base.glyphs.empty()) << Name(way);
+    for (const Row & row : rows) {
+      const Laid got = Lay(f, way, std::string("text-autospace: ") + row.value, justified ? kMixedLong : kMixed, kJustifiedMixed);
+      if (justified) {
+        EXPECT_EQ(FirstLine(got), row.justified_count) << row.value << ": the gaps take room from the line";
+        const Placed & last = got.glyphs[row.justified_count - 1];
+        EXPECT_NEAR(last.along + 100, kJustifiedMixed, 1e-6) << row.value << ": the line is justified";
+        continue;
+      }
+      SCOPED_TRACE(row.value);
+      EXPECT_MOVED(got, base, (std::vector<double>{0, row.alpha, 2 * row.alpha, 2 * row.alpha + row.numeric, 2 * row.alpha + 2 * row.numeric}));
+    }
+  }
+}
+
+TEST(LowerTextSpacingApplied, TheInitialValueOfTextAutospaceIsNormal) {
+  Fonts f;
+  for (const Way way : kWays) {
+    const bool justified = way == Way::Justified;
+    const char * text = justified ? kMixedLong : kMixed;
+    const Laid initial = Lay(f, way, "", text, kJustifiedMixed);
+    const Laid normal = Lay(f, way, "text-autospace: normal", text, kJustifiedMixed);
+    ASSERT_EQ(initial.glyphs.size(), normal.glyphs.size()) << Name(way);
+    for (size_t i = 0; i < initial.glyphs.size(); i++) {
+      EXPECT_EQ(initial.glyphs[i].along, normal.glyphs[i].along) << Name(way) << " " << i;
+    }
+  }
+}
+
+TEST(LowerTextSpacingApplied, TextAutospaceSizeIsTheGapAsAMultipleOfTheIc) {
+  Fonts f;
+  struct Row {
+    const char * value;
+    double gap;
+    size_t justified_count;
+  };
+  // 4 boundaries of gap each: the first line of the justified way is 526 and four gaps, and holds as many of the glyphs as fit in 560
+  const Row rows[] = {{"0", 0, 6}, {"0.125", 12.5, 5}, {"0.25", 25, 5}, {"0.5", 50, 4}, {"1", 100, 3}, {"initial", 12.5, 5}, {"1e-1", 10, 5}};
+  for (const Way way : kWays) {
+    const bool justified = way == Way::Justified;
+    const char * text = justified ? kMixedLong : kMixed;
+    const Laid base = Lay(f, way, "text-autospace: no-autospace", text, kJustifiedMixed);
+    for (const Row & row : rows) {
+      const Laid got = Lay(f, way, std::string("text-autospace-size: ") + row.value, text, kJustifiedMixed);
+      SCOPED_TRACE(row.value);
+      if (justified) {
+        EXPECT_EQ(FirstLine(got), row.justified_count) << Name(way);
+        continue;
+      }
+      EXPECT_MOVED(got, base, (std::vector<double>{0, row.gap, 2 * row.gap, 3 * row.gap, 4 * row.gap}));
+    }
+  }
+}
+
+TEST(LowerTextSpacingApplied, TextAutospaceSizeIsInheritedAndTheTextElementsValueIsTheParagraphs) {
+  Fonts f;
+  GVEC_Lower_Options options;
+  memset(&options, 0, sizeof options);
+  options.fonts = f.fonts;
+  Lowered l;
+  // the size is the root's (inherited by the text), and the layout takes one for the paragraph: the text element's
+  LowerSvg(Svg("width=\"4000\" height=\"4000\" font-size=\"100\" font-family=\"Ghoti Fixture Vertical Text\" style=\"text-autospace-size: 0.5\"",
+               "<text x=\"0\" y=\"100\">&#x65E5;A</text>"), l, 0, 0, &options);
+  GSHSCENE_Glyph_Run run;
+  ASSERT_GE(l.Items(), (size_t) 1);
+  ASSERT_EQ(gshscene_resource_glyph_run(l.Item(0).resource, &run), GSHSCENE_OK);
+  ASSERT_EQ(run.glyph_count, (size_t) 2);
+  EXPECT_NEAR(run.glyphs[1].x, 150, 1e-6) << "the gap of 0.5 ic after the ideograph of 100";
+}
+
+TEST(LowerTextSpacingApplied, InsertKeepsASpaceAndReplaceTakesItsPlaceWithTheGap) {
+  Fonts f;
+  // an ideograph, a space and A, then an ideograph: `insert` puts a gap only where there is no space (after A), and `replace` also where there is one, and removes it
+  const char * text = "&#x65E5; A&#x65E5;";
+  const char * justified_text = "&#x65E5; A&#x65E5; A&#x65E5;&#x65E5;&#x65E5;&#x65E5;";
+  for (const Way way : kWays) {
+    const bool justified = way == Way::Justified;
+    const Laid base = Lay(f, way, "text-autospace: no-autospace", justified ? justified_text : text, 380);
+    const Laid insert = Lay(f, way, "text-autospace: insert", justified ? justified_text : text, 380);
+    const Laid replace = Lay(f, way, "text-autospace: replace", justified ? justified_text : text, 380);
+    const Laid normal = Lay(f, way, "text-autospace: normal", justified ? justified_text : text, 380);
+    if (justified) {
+      EXPECT_EQ(FirstLine(insert), (size_t) 4) << "the space is kept";
+      EXPECT_EQ(FirstLine(replace), (size_t) 6) << "the space is a gap of an eighth, which is less";
+      EXPECT_EQ(FirstLine(normal), FirstLine(insert)) << "insert is what normal does";
+      continue;
+    }
+    EXPECT_MOVED(insert, base, (std::vector<double>{0, 0, 0, 12.5}));
+    EXPECT_MOVED(replace, base, (std::vector<double>{0, 0, -12.5, 0}));
+    EXPECT_MOVED(normal, insert, (std::vector<double>{0, 0, 0, 0}));
+  }
+}
+
+TEST(LowerTextSpacingApplied, ReplaceWithOtherKeywordsKeepsThem) {
+  Fonts f;
+  const char * text = "&#x65E5; A&#x65E5; 1";
+  for (const Way way : {Way::Plain, Way::Wrapped, Way::Vertical}) {
+    const Laid base = Lay(f, way, "text-autospace: no-autospace", text);
+    const Laid alpha = Lay(f, way, "text-autospace: ideograph-alpha replace", text);
+    // only the space before the letter is replaced; the one before the digit is no boundary of an ideograph and a letter, so it stays
+    EXPECT_MOVED(alpha, base, (std::vector<double>{0, 0, -12.5, 0, 0, 0}));
+  }
+}
+
+TEST(LowerTextSpacingApplied, PunctuationIsRefusedWithItsReasonAndDrawsNothing) {
+  Fonts f;
+  for (const Way way : kWays) {
+    for (const char * value : {"text-autospace: punctuation", "text-autospace: ideograph-alpha punctuation", "text-autospace: ideograph-alpha ideograph-numeric punctuation replace",
+             "text-spacing: punctuation insert", "text-spacing: ideograph-alpha punctuation"}) {
+      GVEC_Lower_Options options;
+      memset(&options, 0, sizeof options);
+      options.fonts = f.fonts;
+      Lowered l;
+      std::string extra = way == Way::Wrapped ? "inline-size: 2000px; " : way == Way::Justified ? "inline-size: 300px; text-align: justify; " : "";
+      LowerSvg(Svg("width=\"4000\" height=\"4000\" font-size=\"100\" font-family=\"Ghoti Fixture Vertical Text\"",
+                   std::string("<text x=\"0\" y=\"100\"") + (way == Way::Vertical ? " writing-mode=\"vertical-rl\"" : "") + " style=\"" + extra + value + "\">&#x65E5;A&#x65E5;</text>"),
+               l, 0, 0, &options);
+      const GVEC_Diagnostic * refusal = l.Refusal(GVEC_LOWER_TEXT);
+      ASSERT_NE(refusal, nullptr) << Name(way) << ": " << value;
+      EXPECT_EQ(l.Refusals(), (size_t) 1) << Name(way) << ": " << value;
+      EXPECT_EQ(l.Items(), (size_t) 0) << Name(way) << ": " << value << ": the text is not drawn as another value would draw it";
+    }
+  }
+}
+
+TEST(LowerTextSpacingApplied, ThePunctuationRefusalIsOfTheTextThatHasItAndNoOther) {
+  Fonts f;
+  GVEC_Lower_Options options;
+  memset(&options, 0, sizeof options);
+  options.fonts = f.fonts;
+  Lowered l;
+  LowerSvg(Svg("width=\"4000\" height=\"4000\" font-size=\"100\" font-family=\"Ghoti Fixture Vertical Text\"",
+               "<text x=\"0\" y=\"100\" style=\"text-autospace: punctuation\">A</text><text x=\"0\" y=\"300\">A</text>"), l, 0, 0, &options);
+  EXPECT_EQ(l.Refusals(), (size_t) 1);
+  EXPECT_EQ(l.Items(), (size_t) 1) << "the other text is drawn";
+}
+
+namespace {
+
+/** Corner brackets, ideographs, and a full stop: an opening mark, an ideograph, a closing mark, an opening one, an ideograph, a closing one, a full stop. */
+const char * const kBrackets = "&#x300C;&#x65E5;&#x300D;&#x300C;&#x672C;&#x300D;&#x3002;";
+
+}  // namespace
+
+TEST(LowerTextSpacingApplied, TextSpacingTrimAppliesTheStartAndTheAdjacentPositionsToTheLine) {
+  Fonts f;
+  struct Row {
+    const char * value;
+    std::vector<double> moved;  // from space-all, which trims nothing
+  };
+  // Glyphs: an opening mark at the start, a closing mark and an opening one adjacent, two closing ones adjacent. A trim is half an ic: 50.
+  const Row rows[] = {
+      {"space-all", {0, 0, 0, 0, 0, 0, 0}},
+      {"normal", {0, 0, 0, 0, -50, -50, -100}},
+      {"space-start trim-adjacent allow-end", {0, 0, 0, 0, -50, -50, -100}},
+      {"auto", {0, 0, 0, 0, -50, -50, -100}},
+      {"trim-start", {0, -50, -50, -50, -100, -100, -150}},
+      {"trim-both", {0, -50, -50, -50, -100, -100, -150}},
+      {"space-first", {0, 0, 0, 0, -50, -50, -100}},
+      {"space-adjacent", {0, -50, -50, -50, -50, -50, -50}},
+      {"trim-start space-adjacent", {0, -50, -50, -50, -50, -50, -50}},
+      {"space-start space-adjacent", {0, 0, 0, 0, 0, 0, 0}},
+      {"trim-adjacent", {0, -50, -50, -50, -100, -100, -150}},
+      {"trim-all", {0, -50, -50, -100, -150, -150, -200}},
+  };
+  for (const Way way : {Way::Plain, Way::Wrapped, Way::Vertical}) {
+    const Laid base = Lay(f, way, "text-spacing-trim: space-all", kBrackets);
+    ASSERT_EQ(base.glyphs.size(), (size_t) 7) << Name(way);
+    for (const Row & row : rows) {
+      const Laid got = Lay(f, way, std::string("text-spacing-trim: ") + row.value, kBrackets);
+      SCOPED_TRACE(row.value);
+      EXPECT_MOVED(got, base, row.moved);
+    }
+  }
+}
+
+TEST(LowerTextSpacingApplied, TextSpacingTrimGivesAJustifiedLineTheRoomItTrims) {
+  Fonts f;
+  // the seven glyphs of the brackets and the full stop are 700 wide with no trim, and the line is 700: each 100 that a position trims lets one more ideograph in
+  // (the ideographs after the full stop). A justified line is as wide as its box, so the last glyph's end is at 700 whatever is trimmed.
+  const std::string text = std::string(kBrackets) + "&#x65E5;&#x65E5;&#x65E5;&#x65E5;&#x65E5;&#x65E5;&#x65E5;&#x65E5;";
+  struct Row {
+    const char * value;
+    size_t first_line;
+  };
+  const Row rows[] = {
+      {"space-all", 7}, {"space-start space-adjacent", 7}, {"normal", 8}, {"auto", 8}, {"space-first", 8}, {"trim-start", 8},
+      {"trim-both", 8}, {"space-adjacent", 7}, {"trim-all", 9},
+  };
+  for (const Row & row : rows) {
+    const Laid got = Lay(f, Way::Justified, std::string("text-spacing-trim: ") + row.value, text, 700);
+    EXPECT_EQ(FirstLine(got), row.first_line) << row.value;
+    ASSERT_GE(got.glyphs.size(), row.first_line) << row.value;
+    EXPECT_NEAR(got.glyphs[row.first_line - 1].along + 100, 700, 1e-6) << row.value << ": the line is justified";
+  }
+}
+
+TEST(LowerTextSpacingApplied, TextSpacingTrimTrimsTheClosingMarkAtTheEndOfALineOnlyWhenThePositionSaysSo) {
+  Fonts f;
+  // six ideographs and a full stop, 700 wide, anchored at its end where there is a line of its own: the full stop is half trimmed (50) under trim-end
+  const char * text = "&#x65E5;&#x65E5;&#x65E5;&#x65E5;&#x65E5;&#x65E5;&#x3002;";
+  struct Row {
+    const char * value;
+    double shifted;
+  };
+  const Row rows[] = {{"space-end", 0}, {"space-all", 0}, {"trim-end", 50}, {"trim-both", 50}, {"allow-end", 0}, {"normal", 0}};
+  for (const Way way : {Way::Plain, Way::Vertical}) {
+    const Laid base = Lay(f, way, "text-spacing-trim: space-all", text, 0, "end");
+    for (const Row & row : rows) {
+      const Laid got = Lay(f, way, std::string("text-spacing-trim: ") + row.value, text, 0, "end");
+      SCOPED_TRACE(row.value);
+      EXPECT_MOVED(got, base, (std::vector<double>{row.shifted, row.shifted, row.shifted, row.shifted, row.shifted, row.shifted, row.shifted}));
+    }
+  }
+  // wrapped and justified: a line of 650, and allow-end trims the mark only so that it fits. 700 do not, 650 with the mark trimmed do.
+  struct Fit {
+    const char * value;
+    size_t first_line;
+  };
+  const Fit fits[] = {{"space-end", 5}, {"space-all", 5}, {"trim-end", 7}, {"trim-both", 7}, {"allow-end", 7}, {"normal", 7}};
+  for (const Way way : {Way::Wrapped, Way::Justified}) {
+    const std::string longer = std::string(text) + "&#x65E5;&#x65E5;&#x65E5;";
+    for (const Fit & fit : fits) {
+      std::string style = std::string("text-spacing-trim: ") + fit.value + (way == Way::Wrapped ? "; inline-size: 650px" : "");
+      // the wrapped way sets its own inline-size to 2000, which the later declaration of the style overrides
+      const Laid got = Lay(f, way, style, way == Way::Wrapped ? text : longer.c_str(), 650);
+      SCOPED_TRACE(fit.value);
+      if (way == Way::Wrapped) {
+        EXPECT_EQ(FirstLine(got), fit.first_line);
+      }
+      else {
+        EXPECT_EQ(FirstLine(got), fit.first_line);
+        if (fit.first_line == 5) {
+          EXPECT_NEAR(got.glyphs[4].along + 100, 650, 1e-6) << "the line is justified";
+        }
+      }
+    }
+  }
+}
+
+TEST(LowerTextSpacingApplied, SpaceFirstSpacesTheFirstLineAndTrimsTheLinesAfterItAtTheirStart) {
+  Fonts f;
+  // two lines of 300: the second begins with an opening bracket, which is trimmed at its start under trim-start and spaced under space-start; space-first trims it
+  // (it is not the first line, and no forced break comes before it)
+  const char * text = "&#x65E5;&#x65E5;&#x65E5;&#x300C;&#x65E5;";
+  struct Row {
+    const char * value;
+    double second_line_first;  // where the ideograph after the bracket is, on the second line
+  };
+  const Row rows[] = {{"space-start", 100}, {"space-first", 50}, {"trim-start", 50}};
+  for (const Way way : {Way::Wrapped, Way::Justified}) {
+    for (const Row & row : rows) {
+      const Laid got = Lay(f, way, std::string("inline-size: 300px; text-spacing-trim: ") + row.value, text, 300);
+      ASSERT_EQ(got.glyphs.size(), (size_t) 5) << Name(way) << " " << row.value;
+      EXPECT_EQ(FirstLine(got), (size_t) 3) << Name(way) << " " << row.value;
+      EXPECT_NEAR(got.glyphs[4].along - got.glyphs[3].along, row.second_line_first, 1e-6) << Name(way) << " " << row.value;
+    }
+  }
+  // the first line: the same bracket at the start of the text is spaced under space-first and space-start and trimmed under trim-start
+  for (const Way way : {Way::Plain, Way::Wrapped, Way::Vertical}) {
+    const std::string start = "&#x300C;&#x65E5;";
+    const Laid spaced = Lay(f, way, "text-spacing-trim: space-first", start);
+    const Laid trimmed = Lay(f, way, "text-spacing-trim: trim-start", start);
+    EXPECT_NEAR(spaced.glyphs[1].along - spaced.glyphs[0].along, 100, 12.5 + 1e-6) << Name(way);
+    EXPECT_NEAR(Moved(trimmed, spaced)[1], -50, 1e-6) << Name(way);
+  }
+}
+
+TEST(LowerTextSpacingApplied, TextSpacingTrimAllIsTheTrimOfEveryMarkWhereverItIs) {
+  Fonts f;
+  for (const Way way : {Way::Plain, Way::Wrapped, Way::Vertical}) {
+    const Laid spaced = Lay(f, way, "text-spacing-trim: space-all", kBrackets);
+    const Laid all = Lay(f, way, "text-spacing-trim: trim-all", kBrackets);
+    // the marks at 0, 2, 3, 5 and 6 each lose 50, and the glyph after each moves by what came before it
+    EXPECT_MOVED(all, spaced, (std::vector<double>{0, -50, -50, -100, -150, -150, -200}));
+  }
+}
+
+TEST(LowerTextSpacingApplied, TheShorthandSetsTheLonghandsItNamesAndLeavesTheSize) {
+  Fonts f;
+  for (const Way way : {Way::Plain, Way::Wrapped, Way::Vertical}) {
+    const Laid base = Lay(f, way, "text-autospace: no-autospace; text-spacing-trim: space-all", kMixed);
+    const Laid none = Lay(f, way, "text-spacing: none", kMixed);
+    EXPECT_MOVED(none, base, (std::vector<double>{0, 0, 0, 0, 0}));
+    const Laid size_kept = Lay(f, way, "text-autospace-size: 0.5; text-spacing: ideograph-alpha", kMixed);
+    // text-spacing does not set text-autospace-size: the 0.5 stands
+    EXPECT_MOVED(size_kept, base, (std::vector<double>{0, 50, 100, 100, 100}));
+  }
+}
+
+int main(int argc, char ** argv) {
+  ::testing::InitGoogleTest(&argc, argv);
+  return RUN_ALL_TESTS();
+}
