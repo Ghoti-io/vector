@@ -180,6 +180,9 @@ TEST(LowerTextWrap, JustifyFillsEveryLineButTheLast) {
   EXPECT_EQ(last[5].x, 0.0);
   auto centered = Wrapped(f, "inline-size=\"300\" style=\"text-align: justify; text-align-last: center\"", "AA BB CC");
   EXPECT_EQ(centered[5].x, 90.0);
+  // the last line of justified text is aligned by `start`, which is the initial value that `text-anchor` overrides: with text-anchor end it is at the end of the 300
+  auto anchored = Wrapped(f, "inline-size=\"300\" text-anchor=\"end\" style=\"text-align: justify\"", "AA BB CC");
+  EXPECT_EQ(anchored[5].x, 180.0) << "CC ends where the 300 does, 120 wide";
   // text-justify: none leaves the line, inter-character shares the room among the characters
   auto none = Wrapped(f, "inline-size=\"300\" style=\"text-align: justify; text-justify: none\"", "AA BB CC");
   EXPECT_EQ(none[3].x, 150.0);

@@ -178,6 +178,21 @@ TEST(LowerTextProbe, AWrappedTextShowsItsLinesBeforeItsGlyphsAndItsGlyphsBeforeI
   EXPECT_EQ(seen.pieces, (size_t) 2) << "one run for each layout";
 }
 
+TEST(LowerTextProbe, TheLineFeedThatEndsALineIsOnNoLine) {
+  Fonts f;
+  Seen seen;
+  gvec_lw_text_probe probe = {&seen, OnLines, OnGlyphs, nullptr};
+  Lowered l;
+  // preserved white space: the line feed is a forced break, the first line is "AA" and ends the paragraph's first line, and the break itself is dropped from it
+  Lower(f, "style=\"inline-size: 300px; white-space-collapse: preserve\"", "AA\nBB", &probe, l);
+  ASSERT_EQ(seen.lines.size(), (size_t) 2);
+  EXPECT_EQ(seen.lines[0].from, (size_t) 0);
+  EXPECT_EQ(seen.lines[0].to, (size_t) 2) << "the line feed is not on the line it ends";
+  EXPECT_EQ(seen.lines[0].dropped, (size_t) 1);
+  EXPECT_TRUE(seen.lines[0].last) << "a forced break ends a paragraph";
+  EXPECT_EQ(seen.lines[1].from, (size_t) 2) << "the numbering is of the characters that are kept, and the line feed is not one of them";
+}
+
 TEST(LowerTextProbe, TheMarksOfEmphasisTakeRoomInTheLinesOfAWrappedText) {
   Fonts f;
   Seen plain, marked;

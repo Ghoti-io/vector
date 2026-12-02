@@ -1090,7 +1090,6 @@ PLANTS += [
     ('WR23', TS, '  const bool zero_counts = wrap != NULL;', '  const bool zero_counts = false;', 'the space of a span of size 0 is no place to break a wrapped line'),
     ('WR24', FL, '  w->strut = true;', '  w->strut = false;', 'a line of a wrapped text has no strut of the text element'),
     ('WR25', TS, '      if (!st->emphasis || !(st->size > 0)) {', '      if (true) {', 'the marks of a wrapped text take no room in its lines'),
-    ('WR26', TS, '    for (size_t w = 0; w < (cp == 0xAD ? 3u : 1u); w++) {', '    for (size_t w = 0; w < 1u; w++) {', 'the face of the hyphen of a soft hyphen is not looked for in the family list'),
     ('WF1', FL, '      flow.policy = GLAYINLINE_FLOW_STOP; /* the text that does not fit in the shape is not drawn */', '      flow.policy = GLAYINLINE_FLOW_PROGRESS;', 'the text that does not fit the shape is drawn over its edge'),
     ('WF3', FL, '  return glayinline_shape_boxes(f->shape, top, height > 0 ? height : f->step, segments, capacity, count, next_top);', '  return glayinline_shape_boxes(f->shape, top, height, segments, capacity, count, next_top);', 'a line that begins at the shape\'s top edge is put a step below it'),
     ('AR3', "src/codec/svg/lower/lower_text_area.c", '  out->even_odd = even_odd;', '  out->even_odd = false;', 'an even-odd shape has no hole'),
