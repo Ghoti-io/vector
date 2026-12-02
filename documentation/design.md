@@ -747,7 +747,7 @@ is `normal | auto | trim-both | space-all | trim-all | [ trim-start | space-star
 second is older and refuses most of the keywords, so this library registers the draft's (an override, `properties.md`). A value outside the grammar is dropped and reported
 (`GVEC_DIAG_STYLE_INVALID`), and the inherited value stands, as for any property. The text lowering keeps the computed value of the text element's style (the first character's) and
 hands it to the paragraph layout, which applies it: **the initial value is the specification's `normal`**, so the text of an SVG that says nothing has space between an ideograph and
-a letter or a digit (an eighth of the ideograph's advance), and its CJK punctuation trimmed beside punctuation of the other kind (half an em given up), in horizontal and in vertical text.
+a letter or a digit (an eighth of 1ic), and its CJK punctuation trimmed beside punctuation of the other kind (half an em given up), in horizontal and in vertical text.
 The browsers do not do either to SVG text by default: both compute `no-autospace` for the root `svg` element (Chromium takes only `normal` and `no-autospace`, Firefox no `punctuation` and no `replace`, which the style
 oracle records in `tools/doc-oracle/style_divergences.txt`), both apply `text-autospace: normal` to SVG text when a document sets it (probed 2026-12-02: six boundaries of full-width ideographs
 and Latin letters or digits at 40 add 30), and neither trims in SVG text whatever the value of `text-spacing-trim` (probed 2026-12-02: `normal`, `space-all`, `trim-start`, `trim-all` give the same advances in both), Firefox having
@@ -755,7 +755,7 @@ no such property. This library follows the specification, with the browsers as t
 one that does not gets what CSS Text 4 gives; the difference is recorded in the frozen reference's classification (rule S12). What the paragraph layout has of the two is: `normal`, `no-autospace`, `ideograph-alpha`, `ideograph-numeric` and
 `auto` (taken as `normal`) of the first, and `normal`, `space-all`, `space-first`, `trim-start` and `auto` (as `normal`) of the second; the rest is read and kept to the nearest of those: `punctuation` and `replace` add nothing, `trim-end` and `trim-all` are `trim-start`,
 `space-adjacent` with `space-start` is `space-all`, and the keywords for the end of a line change nothing in a line that is not wrapped. `text-autospace-size` of the same draft is not read.
-Where the ideograph is narrower than its em, as in the test faces, the layout spaces by an eighth of the ideograph's own advance and the browsers by an eighth of the em; for a CJK face the two are the same.
+The gap is an eighth of 1ic, the advance of U+6C34 in the first face that has it and the em when none does, which is what the browsers add: the test faces have no U+6C34, so it is an eighth of the em.
 
 **H30c `text-underline-position`.** Read from the element that declares the decoration (CSS Text Decoration 4: "It affects all decorations originating from this element"),
 with the zero position and direction of its table "Underline Offset Origin (Zero Position)", the line lying outside the zero position. `auto` is this library's choice: the
