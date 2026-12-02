@@ -384,6 +384,13 @@ def lower_corpus():
     c["text-wrap"] = seed('<svg %s width="200" height="100" font-family="sans-serif" font-size="20"><style>text { inline-size: 90px }</style><text y="20" style="white-space: pre-line; overflow-wrap: break-word">AA BB CC\nDD EEEEEEEEEE</text></svg>' % ns)
     c["text-flow"] = seed('<svg %s width="200" height="100" font-family="sans-serif" font-size="12"><defs><circle id="c" cx="50" cy="50" r="45"/><rect id="s" x="40" width="20" height="100"/></defs><text style="shape-inside: url(#c); shape-subtract: url(#s); shape-padding: 3px; shape-margin: 2px">A B C D E F G H I J K L M N O P Q R S T U V W X Y Z</text></svg>' % ns)
     c["text-flow-basic"] = seed('<svg %s width="200" height="100" font-family="sans-serif" font-size="12"><text style="shape-inside: polygon(0 0, 100px 0, 50px 90px); writing-mode: vertical-rl">AAA BBB CCC DDD EEE FFF</text></svg>' % ns)
+    # The spacing properties of CJK text (design H30g), in the four ways the text is laid out: a line that is not wrapped, wrapped, justified and vertical, with the
+    # keywords of each position, the size, replace, the shorthand and the one value that is refused (U+4EBA is the test font's ideograph).
+    c["text-spacing"] = seed('<svg %s width="200" height="100" font-family="sans-serif" font-size="20"><text y="20" style="text-autospace: ideograph-alpha replace; text-autospace-size: .25; text-spacing-trim: trim-end space-adjacent">&#x4EBA;A&#x4EBA; 1&#x4EBA; A</text>'
+                             '<text y="50" style="text-spacing: space-first ideograph-numeric insert; text-autospace-size: 0">&#x4EBA;1&#x4EBA;A</text><text y="80" style="text-spacing: none">&#x4EBA;A</text></svg>' % ns)
+    c["text-spacing-wrapped"] = seed('<svg %s width="200" height="100" font-family="sans-serif" font-size="20"><style>text { inline-size: 60px; text-align: justify; text-autospace-size: .5; text-spacing: trim-both }</style><text y="20">&#x4EBA;A&#x4EBA;1&#x4EBA;A&#x4EBA; 1&#x4EBA;A&#x4EBA;1</text></svg>' % ns)
+    c["text-spacing-vertical"] = seed('<svg %s width="200" height="100" font-family="sans-serif" font-size="20"><text x="100" y="5" style="writing-mode: vertical-rl; text-spacing-trim: trim-all; text-autospace: replace">&#x4EBA; A&#x4EBA;1&#x4EBA;</text>'
+                                      '<text x="50" y="5" style="text-autospace: punctuation">&#x4EBA;A</text></svg>' % ns)
     # Animation at a time (design A1 to A12): SMIL timing and values, CSS Animations, motion, the attributes of the document, discard and
     # values that never resolve, and a ring of short intervals that reaches max_animation_intervals (the fuzzer lowers its 20000).
     def at(quarters):
