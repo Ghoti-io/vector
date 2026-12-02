@@ -1166,6 +1166,7 @@ PLANTS += [
     ('TC3', TS, '          out->advance = comb_first == SIZE_MAX ? em : 0;', '          out->advance = 0;', 'a composition takes no room along the column'),
     ('TC6', 'src/codec/svg/lower/lower_text.c', '      if (glyphs[g].squeeze != 0) {\n        /* A composition', '      if (glyphs[g].squeeze < 0) {\n        /* A composition', 'a compressed composition is drawn at full width'),
     ('TC7', 'src/codec/svg/lower/lower_text.c', '    if (gl->combined) {\n      units = 1;\n    }', '    if (gl->combined) {\n      units += 0;\n    }', 'a composition takes a mark for each of its characters'),
+    ('TX11', 'src/codec/svg/lower/lower_text.c', '      else if (gvec_svg_node_element(node) && depth <= TEXT_DEPTH_MAX) {', '      else if (gvec_svg_node_element(node) && depth <= TEXT_DEPTH_MAX && elements < TEXT_DEPTH_MAX) {', 'the elements of a text past the 64th are not counted, so its arrays are too small'),
     # text-autospace and text-spacing-trim, read and kept (design.md, the CSS text properties)
     ('TS1', 'src/codec/svg/lower/lower_text.c', '        bits = AUTOSPACE_AUTO;', '        bits = AUTOSPACE_IDEOGRAPH_ALPHA;', 'text-autospace: auto is kept as ideograph-alpha'),
     ('TS2', 'src/codec/svg/lower/lower_text.c', '        bits |= AUTOSPACE_IDEOGRAPH_NUMERIC;', '        bits |= AUTOSPACE_IDEOGRAPH_ALPHA;', 'ideograph-numeric is kept as ideograph-alpha'),

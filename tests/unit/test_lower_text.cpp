@@ -981,6 +981,34 @@ TEST(LowerText, ABidiOverrideSetsTheCharactersInTheDirectionsOrder) {
   EXPECT_EQ(a.glyphs[1].id, b.glyphs[0].id);
 }
 
+TEST(LowerText, EveryCharacterOfAnElementWithMoreChildrenThanTheDepthLimitIsRoomedAndDrawn) {
+  Fonts f;
+  // The room the text takes is counted from its elements and their characters before the walk, and was counted on a stack of the depth limit (64) that every
+  // child of an element was pushed on, so the children past the 64th were not counted and the walk wrote past the end of the arrays it had made. A flat list of
+  // 1000 spans (and 1000 more inside one of them) is far past that, and each span says a character twice; written past its arrays that many times the walk
+  // corrupts the heap and the process dies, and under ASan or Valgrind the first character past the end is the failure.
+  std::string content = "x";
+  for (int i = 0; i < 1000; i++) {
+    content += "<tspan>ab</tspan>";
+  }
+  content += "<tspan>";
+  for (int i = 0; i < 1000; i++) {
+    content += "<tspan>cd</tspan>";
+  }
+  content += "</tspan>";
+  Lowered l;
+  ASSERT_TRUE(LowerText(f, "x=\"10\" y=\"50\" font-size=\"2\"", content, l, "", ""));
+  size_t glyphs = 0;
+  for (size_t i = 0; i < l.Items(); i++) {
+    GSHSCENE_Glyph_Run run;
+    if (ReadRun(l, i, run)) {
+      glyphs += run.glyph_count;
+    }
+  }
+  EXPECT_EQ(glyphs, (size_t) (1 + 1000 * 2 + 1000 * 2)) << "every character is laid out";
+  EXPECT_EQ(l.Refusals(), (size_t) 0);
+}
+
 TEST(LowerText, VerticalTextRunsDownTheLineAndItsLettersLieOnTheirSide) {
   Fonts f;
   Lowered l;

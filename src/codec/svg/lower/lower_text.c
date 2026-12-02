@@ -2653,21 +2653,37 @@ static GVEC_Result text_layout(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst
   /* The room the content can take: its bytes bound its characters, its elements bound its spans and lists. */
   size_t bytes = 0, elements = 0, trefs = 0;
   {
-    const GVEC_Svg_Element * stack[TEXT_DEPTH_MAX + 2];
+    /* The element and the elements inside it to the depth the walk takes (walk() refuses deeper ones before it reads them): one cursor for each level of the tree (the next child to look at), so a level of any
+     * number of children is counted whole. (The count was made on a stack of elements the size of the depth limit that took every child of an element, so the
+     * children past the 64th were not counted: a text with more spans than that was given arrays too small for its characters.) */
+    struct {
+      const GVEC_Svg_Element * element;
+      const GVEC_Svg_Node * next;
+    } level[TEXT_DEPTH_MAX + 2];
     size_t depth = 0;
-    stack[depth++] = e;
+    level[0].element = e;
+    level[0].next = gvec_svg_element_first_node(e);
+    depth = 1;
+    elements = 1;
+    trefs = strcmp(e->name, "tref") == 0;
     while (depth) {
-      const GVEC_Svg_Element * cur = stack[--depth];
-      elements++;
-      trefs += strcmp(cur->name, "tref") == 0;
-      for (const GVEC_Svg_Node * node = gvec_svg_element_first_node(cur); node; node = gvec_svg_node_next(node)) {
-        size_t n;
-        if (gvec_svg_node_text(node, &n)) {
-          bytes += n;
-        }
-        else if (gvec_svg_node_element(node) && depth < TEXT_DEPTH_MAX) {
-          stack[depth++] = gvec_svg_node_element(node);
-        }
+      const GVEC_Svg_Node * node = level[depth - 1].next;
+      if (!node) {
+        depth--;
+        continue;
+      }
+      level[depth - 1].next = gvec_svg_node_next(node);
+      size_t n;
+      if (gvec_svg_node_text(node, &n)) {
+        bytes += n;
+      }
+      else if (gvec_svg_node_element(node) && depth <= TEXT_DEPTH_MAX) { /* the walk takes elements to this depth and refuses the ones below it */
+        const GVEC_Svg_Element * child = gvec_svg_node_element(node);
+        elements++;
+        trefs += strcmp(child->name, "tref") == 0;
+        level[depth].element = child;
+        level[depth].next = gvec_svg_element_first_node(child);
+        depth++;
       }
     }
   }
