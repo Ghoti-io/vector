@@ -22,8 +22,8 @@
  * @file lower_text_types.h
  *
  * What the lowering of `text` is made of: the spans' styles, the characters with the positions they were given, the lists and lengths and decorations of the
- * elements, and the glyphs a layout puts down. `lower_text.c` reads the content and lays it out; `lower_text_shape.c` shapes and places a chunk's characters with the paragraph layout; `lower_text_wrap.c` breaks it into the lines of a wrapping
- * area (SVG 2, 11.7) before that layout runs.
+ * elements, and the glyphs a layout puts down. `lower_text.c` reads the content and lays it out; `lower_text_shape.c` shapes and places a chunk's characters with the paragraph layout (`layout-inline`); `lower_text_flow.c` reads the properties
+ * of a wrapping area (SVG 2, 11.7) and has the paragraph layout lay the text into it: this library has no line breaker of its own.
  */
 
 #ifndef GHOTI_IO_GVEC_SVG_LOWER_TEXT_TYPES_H
@@ -37,6 +37,7 @@
 
 #include <ghoti.io/font/shape.h>
 #include <ghoti.io/font/variation.h>
+#include <ghoti.io/layout-inline/layout.h>
 #include <ghoti.io/shape-geometry/along.h>
 #include <ghoti.io/shape-geometry/map.h>
 
@@ -252,6 +253,11 @@ typedef struct tctx {
   bool pending_break;
   bool vertical_lr; ///< ...and the lines go to the right (`vertical-lr`), not to the left.
   bool vertical; ///< `writing-mode` of the text is vertical: the layout is made in a frame turned a quarter, and the glyphs are put back.
+  /** A wrapped text (gvec_lw_text_flow() laid it out): its glyphs are placed already, and a text chunk is a line. `line_glyph_end[k]` is the number of glyphs there are
+   * once line `k` is in. */
+  bool wrapped;
+  size_t * line_glyph_end;
+  size_t wrapped_line_count;
 } tctx;
 
 #define TEXT_DEPTH_MAX 64
@@ -295,34 +301,64 @@ static inline bool same_coords(const tglyph * a, const tglyph * b) {
 /** A length of a text's style (a spacing, a line height) in user units: `normal` is 0; a percentage is of the font size when `percent_of_font`, else of the viewport's width. False when it is in a unit this does not read. */
 GVEC_INTERNAL_API bool gvec_lw_text_spacing_of(const GVEC_Svg_Instance * inst, const GVEC_Svg_Style_Value * v, double font_size, bool percent_of_font, double * out);
 
+/** What the layout of a wrapped text asks of the paragraph layout besides the text: the properties of the text element that bear on its lines, already in the layout's terms. */
+typedef struct twrap {
+  GLAYINLINE_ParagraphOptions options; ///< Only the line-breaking, alignment, justification, indent, hyphen and wrap-style fields are read.
+  bool strut;                          ///< The text element's own style is a strut on every line (CSS Inline 3, 2.1).
+} twrap;
+
+/** A paragraph of the layout made of characters of the text, kept until the glyphs have been read back out of its layout. */
+typedef struct tpara {
+  char * text;                  ///< The characters, in UTF-8.
+  size_t length;
+  size_t * char_at;             ///< For each byte of the text (and one past it), the index (in the lowering's characters) of the character it is in.
+  GLAYINLINE_TextSpan * spans;
+  size_t span_count;
+  GLAYINLINE_Paragraph * paragraph; ///< NULL until made.
+} tpara;
+
+/** The code point of a shape of `text-emphasis-style` (`EMPH_DOT` to `EMPH_SESAME`), filled or open; 0 for any other. */
+GVEC_INTERNAL_API uint32_t gvec_lw_text_emphasis_code_point(int shape, bool open);
+
+/** Make the paragraph of the characters `from` to `to` (any number of spans). `*empty` is true (and nothing is made) when no character is in it (all are of size 0, or
+ * no face has them: that is reported). With `wrap` NULL the paragraph is one line that nothing breaks; with it, the lines the properties of a wrapped text ask for. */
+GVEC_INTERNAL_API GVEC_Result gvec_lw_text_para_make(tctx * t, size_t from, size_t to, const twrap * wrap, tpara * out, bool * empty);
+
+/** Free what ::gvec_lw_text_para_make made (a paragraph not made is harmless). */
+GVEC_INTERNAL_API void gvec_lw_text_para_free(tpara * p);
+
+/** Map a failure of the paragraph layout to the lowering's result: memory, the limits, and any other as a refusal of the text that carries the shaper's own words. */
+GVEC_INTERNAL_API GVEC_Result gvec_lw_text_layout_failure(tctx * t, const GVEC_Svg_Element * e, const GLAYINLINE_Error * error);
+
+/** Read the glyphs of one line of the paragraph's layout into `glyphs`, in the frame the text is laid out in: along the line from `start_x` (the line's own
+ * `along0` is taken as its origin), the baseline (the central axis, in vertical text) at `start_y`; characters `from` to `to` are the ones the paragraph was made of.
+ * A run that hangs off the line's end is left out. `*pen_x` and `*pen_y` are left at the end of the line. */
+GVEC_INTERNAL_API GVEC_Result gvec_lw_text_para_glyphs(tctx * t, const tpara * p, const GLAYINLINE_Line * line, size_t from, size_t to, double along0, double start_x, double start_y,
+    double * pen_x, double * pen_y, tglyph * glyphs, size_t * glyph_count, size_t glyph_capacity);
+
 /** Shape and place the characters `from` to `to` (any number of spans) on one line from the pen, appending glyphs in the order they are drawn: the paragraph layout
  * does it (`lower_text_shape.c`), at unbounded width, and the `dx` and `dy` of the characters move the pen. `*pen_x` and `*pen_y` are left at the end of the line. At most
  * `glyph_capacity` glyphs are held in all; more is refused (and `t->refused` set). */
 GVEC_INTERNAL_API GVEC_Result gvec_lw_text_shape_run(tctx * t, const GVEC_Fonts * fonts, size_t from, size_t to, double * pen_x, double * pen_y, tglyph * glyphs, size_t * glyph_count,
     size_t glyph_capacity);
 
-/** Lay the text of the element out in its wrapping area (SVG 2, 11.7): the lines are broken and each puts its first character at the place it begins, the
- * other positions dropped, and the characters the lines do not keep (the spaces and line feeds at their ends) removed. `*wrapped` is false (and nothing is
- * changed) when the text has no `inline-size`, or is on a path. */
-GVEC_INTERNAL_API GVEC_Result gvec_lw_text_wrap(tctx * t, const GVEC_Svg_Instance * inst, tglyph * glyphs, size_t glyph_capacity, bool * wrapped);
+/** Lay the text of the element out in its wrapping area (SVG 2, 11.7): the paragraph layout breaks it into lines in the `inline-size` rectangle or flows it into the
+ * `shape-inside` shape, the lines' glyphs are placed, each line is a chunk of the text, the other positions are dropped, and the characters the lines do not keep
+ * (the spaces and line feeds at their ends, and any that did not fit) are removed. `*wrapped` is false (and nothing is changed) when the text has no `inline-size` and
+ * no shape, or is on a path. */
+GVEC_INTERNAL_API GVEC_Result gvec_lw_text_flow(tctx * t, const GVEC_Svg_Instance * inst, tglyph * glyphs, size_t glyph_capacity, bool * wrapped);
 
-/** A stretch of a line of the layout's frame. */
-typedef struct tspan {
-  double from, to;
-} tspan;
-
-/** The shapes a text flows into (`shape-inside`, without its subtracted shapes, padding and margin), flattened in the layout's frame. */
+/** The shape the text flows into (`shape-inside` with what it subtracts, its padding and its margin), made by the paragraph layout from the polygons this resolves. */
 typedef struct tarea tarea;
 
 /** The area of the element's `shape-inside` (and what it subtracts); `*out` is NULL when the element has none. */
 GVEC_INTERNAL_API GVEC_Result gvec_lw_text_area_make(tctx * t, const GVEC_Svg_Instance * inst, tarea ** out);
 
-/** The heights (in the layout's frame) between which the shape the text flows into lies. */
-GVEC_INTERNAL_API void gvec_lw_text_area_extent(const tarea * area, double * top, double * bottom);
+/** The paragraph layout's shape of the area. */
+GVEC_INTERNAL_API GLAYINLINE_Shape * gvec_lw_text_area_shape(const tarea * area);
 
-/** The stretches of a line box from height `top` to `bottom` the text can take (at most `cap`), from the left: inside the shape at every height of the box, clear of
- * every shape subtracted. */
-GVEC_INTERNAL_API GVEC_Result gvec_lw_text_area_band(tctx * t, tarea * area, double top, double bottom, tspan * out, size_t cap, size_t * count);
+/** Release the area (NULL is harmless). */
+GVEC_INTERNAL_API void gvec_lw_text_area_free(tarea * area);
 
 /** A line of a wrapped text, as the lowering made it, for a test that observes the layout (see ::gvec_lw_text_probe). The character indexes are those of the text's
  * characters after the ones no line keeps were removed, which is what a glyph's `ch` indexes. */

@@ -38,6 +38,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include <ghoti.io/font/cmap.h>
 #include <ghoti.io/font/metrics.h>
 #include <ghoti.io/font/shape.h>
 #include <ghoti.io/font/variation.h>
@@ -68,7 +69,10 @@ static bool combining(uint32_t cp) {
  * is one line. So LF, CR, LS and PS (the segment breaks and line separators, which CSS Text 3 sets as a space in text that is not wrapped: "Carriage returns
  * ... are treated identically to spaces") and the tab are a space; VT, FF and NEL are controls, which CSS Text 3 says are shown as a visible glyph, so they are
  * U+FFFE, a noncharacter that every face draws as its missing-glyph box. A character that cannot be written in UTF-8 is U+FFFD. */
-static uint32_t layout_character(uint32_t cp) {
+static uint32_t layout_character(uint32_t cp, bool newline) {
+  if (newline) {
+    return 0x0A; /* a line feed the white space keeps as a break, in text that is wrapped: the layout ends the line there */
+  }
   if (cp == 0x09 || cp == 0x0A || cp == 0x0D || cp == 0x2028 || cp == 0x2029) {
     return ' ';
   }
@@ -182,17 +186,8 @@ static void location_of(const GFNT_Face * face, const tstyle * st, tloc * out) {
   }
 }
 
-/* What the paragraph is made of, kept until the glyphs have been read back out of its layout. */
-typedef struct tpara {
-  char * text;                  ///< The characters, in UTF-8.
-  size_t length;
-  size_t * char_at;             ///< For each byte of the text, the index (in the lowering's characters) of the character it is in.
-  GLAYINLINE_TextSpan * spans;
-  size_t span_count;
-} tpara;
-
 /* The span of the paragraph layout for the characters of one element's style. */
-static GVEC_Result span_of(tctx * t, const GVEC_Svg_Element * e, size_t first, size_t last, const tstyle * st, bool spaced, GLAYINLINE_TextStyle * out, bool * kept) {
+static GVEC_Result span_of(tctx * t, const GVEC_Svg_Element * e, size_t first, size_t last, const tstyle * st, bool spaced, bool lined, uint32_t only_cp, GLAYINLINE_TextStyle * out, bool * kept) {
   gvec_lw_ctx * ctx = t->lw;
   const GFNT_Face * faces[SPAN_FACES_MAX];
   size_t ranks[SPAN_FACES_MAX]; /* the place in the font-family list of the family each face is of: the shaper prefers the earlier */
@@ -200,44 +195,54 @@ static GVEC_Result span_of(tctx * t, const GVEC_Svg_Element * e, size_t first, s
   const GFNT_Face * previous = NULL;
   size_t previous_rank = 0;
   uint32_t previous_cp = 0xFFFFFFFFu;
-  for (size_t i = first; i < last; i++) {
-    const uint32_t cp = t->chars[i].cp;
-    const GFNT_Face * face = NULL;
-    size_t rank = 0;
-    bool found;
-    if (cp == previous_cp && previous) {
-      face = previous;
-      rank = previous_rank;
-    }
-    else {
-      GVEC_Result r = gvec_lw_font_face(ctx, st->families, st->family_count, st->weight, st->italic, st->width, cp, st->language, &face, &found, &rank);
-      if (r != GVEC_OK) {
-        return r;
+  for (size_t i = first; i < (only_cp ? first + 1 : last); i++) {
+    const uint32_t cp = only_cp ? only_cp : t->chars[i].cp;
+    /* A soft hyphen shows as a hyphen where a line ends at it, set in the first face of the list that has U+2010, else U+002D: so the faces that have those are in
+     * the list too, as the characters' own faces are (the family list is looked through, not only the faces the text's characters came from). */
+    const uint32_t wanted[3] = {cp, 0x2010, 0x2D};
+    for (size_t w = 0; w < (cp == 0xAD ? 3u : 1u); w++) {
+      const GFNT_Face * face = NULL;
+      size_t rank = 0;
+      bool found;
+      if (w == 0 && cp == previous_cp && previous) {
+        face = previous;
+        rank = previous_rank;
       }
-      if (!found) {
-        face = face_count ? faces[0] : NULL;
+      else {
+        GVEC_Result r = gvec_lw_font_face(ctx, st->families, st->family_count, st->weight, st->italic, st->width, wanted[w], st->language, &face, &found, &rank);
+        if (r != GVEC_OK) {
+          return r;
+        }
+        if (w > 0 && !found) {
+          continue; /* a hyphen no family has is not a face to add */
+        }
+        if (!found) {
+          face = face_count ? faces[0] : NULL;
+        }
+        if (w == 0) {
+          previous = face;
+          previous_rank = rank;
+          previous_cp = cp;
+        }
       }
-      previous = face;
-      previous_rank = rank;
-      previous_cp = cp;
-    }
-    if (!face) {
-      continue;
-    }
-    bool have = false;
-    for (size_t k = 0; k < face_count; k++) {
-      if (faces[k] == face) {
-        have = true;
-        ranks[k] = rank < ranks[k] ? rank : ranks[k];
+      if (!face) {
+        continue;
       }
-    }
-    if (!have) {
-      if (face_count == SPAN_FACES_MAX) {
-        *kept = false;
-        return gvec_lw_refuse(ctx, e, GVEC_LOWER_LIMIT, "the text needs more faces than the lowering keeps");
+      bool have = false;
+      for (size_t k = 0; k < face_count; k++) {
+        if (faces[k] == face) {
+          have = true;
+          ranks[k] = rank < ranks[k] ? rank : ranks[k];
+        }
       }
-      ranks[face_count] = rank;
-      faces[face_count++] = face;
+      if (!have) {
+        if (face_count == SPAN_FACES_MAX) {
+          *kept = false;
+          return gvec_lw_refuse(ctx, e, GVEC_LOWER_LIMIT, "the text needs more faces than the lowering keeps");
+        }
+        ranks[face_count] = rank;
+        faces[face_count++] = face;
+      }
     }
   }
   /* The shaper takes each character from the first face of the list that maps it, so the list is in the order of the families: a character the
@@ -309,6 +314,10 @@ static GVEC_Result span_of(tctx * t, const GVEC_Svg_Element * e, size_t first, s
   out->face_variations = at;
   out->letter_spacing = st->letter_spacing;
   out->word_spacing = st->word_spacing;
+  if (lined && !st->line_normal) {
+    out->line_height.kind = GLAYINLINE_LINE_HEIGHT_LENGTH;
+    out->line_height.value = st->line_height > 0 ? st->line_height : 0;
+  }
   out->caps = st->caps;
   out->position = st->position;
   out->forbid_synthesis = st->forbid_synthesis;
@@ -361,7 +370,7 @@ static void options_of(const tctx * t, const tstyle * first, GLAYINLINE_Paragrap
 }
 
 /* Map a failure of the paragraph layout to the lowering's result: memory, the limits, and any other as a refusal of the text that carries the shaper's own words. */
-static GVEC_Result failure_of(tctx * t, const GVEC_Svg_Element * e, const GLAYINLINE_Error * error) {
+GVEC_Result gvec_lw_text_layout_failure(tctx * t, const GVEC_Svg_Element * e, const GLAYINLINE_Error * error) {
   if (error->result == GLAYINLINE_ERR_OOM || error->font.result == GFNT_ERR_OOM) {
     return GVEC_ERR_OOM;
   }
@@ -418,18 +427,26 @@ static double baseline_down(const tctx * t, const tstyle * st, const GLAYINLINE_
   return down - lift;
 }
 
-GVEC_Result gvec_lw_text_shape_run(tctx * t, const GVEC_Fonts * fonts, size_t from, size_t to, double * pen_x, double * pen_y, tglyph * glyphs, size_t * glyph_count,
-    size_t glyph_capacity) {
+void gvec_lw_text_para_free(tpara * p) {
+  if (p) {
+    glayinline_paragraph_free(p->paragraph);
+    p->paragraph = NULL;
+  }
+}
+
+GVEC_Result gvec_lw_text_para_make(tctx * t, size_t from, size_t to, const twrap * wrap, tpara * out, bool * empty) {
   gvec_lw_ctx * ctx = t->lw;
-  (void) fonts; /* the faces come through the context, which has the document's own @font-face rules and the fonts */
   const GVEC_Svg_Element * e = gvec_svg_instance_element(t->styles[t->chars[from].style].inst);
-  /* A size of nothing draws nothing and takes no room: those characters are not in the paragraph. */
-  tpara p;
-  memset(&p, 0, sizeof p);
+  tpara * p = out;
+  memset(p, 0, sizeof *p);
+  *empty = true;
+  /* A size of nothing draws nothing and takes no room. On a line that nothing breaks those characters are not in the paragraph; in wrapped text they are, for a space of
+   * such a span is still a place the line may break (CSS Text 3: white space and soft wrap opportunities do not depend on the size), and the glyphs it shapes to are left out. */
+  const bool zero_counts = wrap != NULL;
   size_t candidates = 0;
   for (size_t i = from; i < to; i++) {
     const double size = t->styles[t->chars[i].style].size;
-    candidates += size > 0 && size - size == 0;
+    candidates += (size > 0 || (zero_counts && size == 0)) && size - size == 0;
   }
   if (candidates == 0) {
     return GVEC_OK;
@@ -444,7 +461,7 @@ GVEC_Result gvec_lw_text_shape_run(tctx * t, const GVEC_Fonts * fonts, size_t fr
   size_t spans = 0, open_style = SIZE_MAX;
   for (size_t i = from; i < to; i++) {
     const tstyle * st = &t->styles[t->chars[i].style];
-    if (!(st->size > 0) || st->size - st->size != 0) {
+    if (!(st->size > 0 || (zero_counts && st->size == 0)) || st->size - st->size != 0) {
       open_style = SIZE_MAX;
       continue;
     }
@@ -469,7 +486,7 @@ GVEC_Result gvec_lw_text_shape_run(tctx * t, const GVEC_Fonts * fonts, size_t fr
       spaced = spaced || (t->styles[t->chars[i].style].letter_spacing != 0 && !cursive(t->chars[i].cp));
     }
     for (size_t k = s; k < after; k++) {
-      GVEC_Result r = span_of(t, e, range[2 * k], range[2 * k + 1], &t->styles[t->chars[range[2 * k]].style], spaced, &styles[k], &kept[k]);
+      GVEC_Result r = span_of(t, e, range[2 * k], range[2 * k + 1], &t->styles[t->chars[range[2 * k]].style], spaced, wrap != NULL, 0, &styles[k], &kept[k]);
       if (r != GVEC_OK) {
         return r;
       }
@@ -480,17 +497,17 @@ GVEC_Result gvec_lw_text_shape_run(tctx * t, const GVEC_Fonts * fonts, size_t fr
   size_t bytes = 0, characters = 0;
   for (size_t k = 0; k < spans; k++) {
     for (size_t i = range[2 * k]; kept[k] && i < range[2 * k + 1]; i++) {
-      bytes += utf8_length(layout_character(t->chars[i].cp));
+      bytes += utf8_length(layout_character(t->chars[i].cp, wrap && t->chars[i].newline));
       characters++;
     }
   }
   if (characters == 0) {
     return GVEC_OK;
   }
-  p.text = gvec_arena_array(&ctx->arena, bytes + 1, 1, 1);
-  p.char_at = gvec_arena_array(&ctx->arena, bytes + 1, sizeof *p.char_at, sizeof *p.char_at);
-  p.spans = gvec_arena_array(&ctx->arena, spans, sizeof *p.spans, sizeof(void *));
-  if (!p.text || !p.char_at || !p.spans) {
+  p->text = gvec_arena_array(&ctx->arena, bytes + 1, 1, 1);
+  p->char_at = gvec_arena_array(&ctx->arena, bytes + 1, sizeof *p->char_at, sizeof *p->char_at);
+  p->spans = gvec_arena_array(&ctx->arena, spans, sizeof *p->spans, sizeof(void *));
+  if (!p->text || !p->char_at || !p->spans) {
     return GVEC_ERR_OOM;
   }
   const tstyle * first_style = NULL;
@@ -500,13 +517,13 @@ GVEC_Result gvec_lw_text_shape_run(tctx * t, const GVEC_Fonts * fonts, size_t fr
     }
     const tstyle * st = &t->styles[t->chars[range[2 * k]].style];
     first_style = first_style ? first_style : st;
-    const size_t start = p.length;
+    const size_t start = p->length;
     for (size_t i = range[2 * k]; i < range[2 * k + 1]; i++) {
-      const size_t n = utf8_write(layout_character(t->chars[i].cp), p.text + p.length);
+      const size_t n = utf8_write(layout_character(t->chars[i].cp, wrap && t->chars[i].newline), p->text + p->length);
       for (size_t b = 0; b < n; b++) {
-        p.char_at[p.length + b] = i;
+        p->char_at[p->length + b] = i;
       }
-      p.length += n;
+      p->length += n;
     }
     /* The direction of a span that has one of its own: the order of an override is the direction's; a span that points the other way from the text is an
      * embedding, which the bidirectional algorithm orders within itself. */
@@ -518,53 +535,153 @@ GVEC_Result gvec_lw_text_shape_run(tctx * t, const GVEC_Fonts * fonts, size_t fr
       styles[k].unicode_bidi = GLAYINLINE_UNICODE_BIDI_EMBED;
       styles[k].direction = st->rtl ? GLAYINLINE_SPAN_DIRECTION_RTL : GLAYINLINE_SPAN_DIRECTION_LTR;
     }
-    p.spans[p.span_count].length = p.length - start;
-    p.spans[p.span_count].style = styles[k];
-    p.span_count++;
+    p->spans[p->span_count].length = p->length - start;
+    p->spans[p->span_count].style = styles[k];
+    p->span_count++;
   }
-  p.char_at[p.length] = p.char_at[p.length - 1];
+  p->char_at[p->length] = p->char_at[p->length - 1];
+  /* Emphasis marks take room in a wrapped line (CSS Text Decoration 4: "the effect of emphasis marks on the line height is the same as for ruby text"): each span that has
+   * a `text-emphasis-style` is given to the paragraph layout as an emphasis annotation over its text, in the mark's own style (half the span's size, with the `ruby`
+   * feature) and the mark as its text, so that the line box has the track the marks stand in. The marks themselves are drawn by `lower_text.c`, where the glyphs are
+   * placed, and not from what the layout places for them. */
+  GLAYINLINE_Annotation * notes = NULL;
+  size_t note_count = 0;
+  if (wrap) {
+    notes = gvec_arena_array(&ctx->arena, p->span_count + 1, sizeof *notes, sizeof(void *));
+    char * note_text = gvec_arena_array(&ctx->arena, 4 * 8 * (p->span_count + 1), 1, 1);
+    if (!notes || !note_text) {
+      return GVEC_ERR_OOM;
+    }
+    size_t text_used = 0;
+    for (size_t k = 0, spans_seen = 0; k < spans; k++) {
+      if (!kept[k]) {
+        continue;
+      }
+      const tstyle * st = &t->styles[t->chars[range[2 * k]].style];
+      const size_t index = spans_seen++;
+      if (!st->emphasis || !(st->size > 0)) {
+        continue;
+      }
+      uint32_t mark[8];
+      size_t mark_length = 0;
+      if (st->emphasis == EMPH_STRING) {
+        memcpy(mark, st->emphasis_text, st->emphasis_length * sizeof mark[0]);
+        mark_length = st->emphasis_length;
+      }
+      else {
+        mark[0] = gvec_lw_text_emphasis_code_point(st->emphasis, st->emphasis_open);
+        mark_length = mark[0] ? 1 : 0;
+      }
+      if (mark_length == 0) {
+        continue;
+      }
+      tstyle mark_style = *st;
+      mark_style.size = st->size / 2;
+      mark_style.letter_spacing = mark_style.word_spacing = 0;
+      if (mark_style.feature_count < FEATURE_MAX) {
+        mark_style.features[mark_style.feature_count++] = (GFNT_ShapeFeature) {GFNT_TAG('r', 'u', 'b', 'y'), 1, 0, GFNT_SHAPE_END};
+      }
+      GLAYINLINE_Annotation * note = &notes[note_count];
+      memset(note, 0, sizeof *note);
+      bool note_kept = false;
+      /* A mark no face has is drawn by the lowering as the shape it names; the track it stands in is as high as the span's own faces make it. */
+      const GFNT_Face * mark_face = NULL;
+      bool mark_found = false;
+      GVEC_Result r = gvec_lw_font_face(ctx, mark_style.families, mark_style.family_count, mark_style.weight, mark_style.italic, mark_style.width, mark[0], mark_style.language, &mark_face,
+          &mark_found, NULL);
+      if (r == GVEC_OK) {
+        r = span_of(t, e, 0, 0, &mark_style, false, false, mark_found ? mark[0] : ' ', &note->style, &note_kept);
+      }
+      if (r != GVEC_OK) {
+        return r;
+      }
+      if (!note_kept) {
+        continue;
+      }
+      size_t before = 0;
+      for (size_t q = 0; q < index; q++) {
+        before += p->spans[q].length;
+      }
+      note->base_start = before;
+      note->base_end = before + p->spans[index].length;
+      note->kind = GLAYINLINE_ANNOTATION_EMPHASIS;
+      /* Over the text, or under it; in vertical text the marks are on the right of the column, or on the left. */
+      note->position = (t->vertical ? st->emphasis_left : st->emphasis_under) ? GLAYINLINE_ANNOTATION_UNDER : GLAYINLINE_ANNOTATION_OVER;
+      note->mark_kind = GLAYINLINE_EMPHASIS_MARK_STRING;
+      note->text = note_text + text_used;
+      for (size_t c = 0; c < mark_length; c++) {
+        text_used += utf8_write(layout_character(mark[c], false), note_text + text_used);
+      }
+      note->text_length = (size_t) (note_text + text_used - note->text);
+      note_count++;
+    }
+  }
   GLAYINLINE_ParagraphOptions opts;
   options_of(t, first_style, &opts);
-  GLAYINLINE_Paragraph * paragraph = NULL;
+  GLAYINLINE_TextStyle strut;
+  if (wrap) {
+    opts.annotations = notes;
+    opts.annotation_count = note_count;
+    opts.white_space = wrap->options.white_space;
+    opts.align = wrap->options.align;
+    opts.align_last = wrap->options.align_last;
+    opts.justify = wrap->options.justify;
+    opts.line_break = wrap->options.line_break;
+    opts.overflow_wrap = wrap->options.overflow_wrap;
+    opts.word_break = wrap->options.word_break;
+    opts.hyphens = wrap->options.hyphens;
+    opts.text_wrap_style = wrap->options.text_wrap_style;
+    opts.text_indent = wrap->options.text_indent;
+    opts.hanging_indent = wrap->options.hanging_indent;
+    opts.indent_each_line = wrap->options.indent_each_line;
+    if (wrap->strut) {
+      /* The text element's own line box is a strut on every line, also when it has no characters of its own: the primary face of its font, for the space. */
+      bool strut_kept = false;
+      GVEC_Result r = span_of(t, e, 0, 0, &t->styles[0], false, true, ' ', &strut, &strut_kept);
+      if (r != GVEC_OK) {
+        return r;
+      }
+      if (strut_kept) {
+        opts.strut = true;
+        opts.strut_style = &strut;
+      }
+    }
+  }
   GLAYINLINE_Error error;
   glayinline_error_clear(&error);
-  GLAYINLINE_Result lr = glayinline_paragraph_create(p.text, p.length, p.spans, p.span_count, &opts, ctx->arena.allocator, &paragraph, &error);
+  GLAYINLINE_Result lr = glayinline_paragraph_create(p->text, p->length, p->spans, p->span_count, &opts, ctx->arena.allocator, &p->paragraph, &error);
   if (lr != GLAYINLINE_OK) {
-    return failure_of(t, e, &error);
+    p->paragraph = NULL;
+    return gvec_lw_text_layout_failure(t, e, &error);
   }
-  GLAYINLINE_Layout layout;
-  memset(&layout, 0, sizeof layout);
-  lr = glayinline_paragraph_layout(paragraph, GLAYINLINE_UNBOUNDED, &layout, &error);
-  if (lr != GLAYINLINE_OK) {
-    glayinline_paragraph_free(paragraph);
-    return failure_of(t, e, &error);
-  }
-  GVEC_Result result = GVEC_OK;
-  if (layout.line_count != 1) {
-    t->refused = true;
-    result = gvec_lw_refuse(ctx, e, GVEC_LOWER_TEXT, "the paragraph layout broke a line of text that is not wrapped");
-  }
-  size_t out_glyphs = 0;
-  const GLAYINLINE_Line * line = result == GVEC_OK ? &layout.lines[0] : NULL;
-  for (size_t r = 0; line && r < line->run_count; r++) {
-    out_glyphs += line->runs[r].glyph_count;
-  }
-  if (line && (out_glyphs > glyph_capacity || *glyph_count > glyph_capacity - out_glyphs)) {
-    t->refused = true;
-    result = gvec_lw_refuse(ctx, e, GVEC_LOWER_LIMIT, "the text has more glyphs than the lowering keeps");
-    line = NULL;
-  }
-  if (line && line->run_count) {
+  *empty = false;
+  return GVEC_OK;
+}
+
+GVEC_Result gvec_lw_text_para_glyphs(tctx * t, const tpara * p, const GLAYINLINE_Line * line, size_t from, size_t to, double along0, double start_x, double start_y,
+    double * pen_x, double * pen_y, tglyph * glyphs, size_t * glyph_count, size_t glyph_capacity) {
+  (void) glyph_capacity;
+  if (line->run_count) {
     const bool vertical = t->vertical;
-    const double along0 = line->runs[0].pos; /* where the line's first run begins along it */
-    const double start_x = *pen_x, start_y = *pen_y;
     double ox = 0, oy = 0; /* the dx and dy of the characters, which move the pen where each character is first met */
     size_t last_base_ch = SIZE_MAX, last_base_index = 0;
     size_t comb_first = SIZE_MAX; /* the first glyph of the composition being read, or none */
     double comb_start = 0;
+    double end_along = along0;
+    /* A line that ends at a soft hyphen shows a hyphen, a run of its own that stands for no text: the hyphen is the soft hyphen's glyph, so the character the line
+     * ends with (which the layout shapes as an invisible glyph of no advance) is left out, and the hyphen's glyph belongs to it. */
+    bool hyphened = false;
+    for (size_t ri = 0; ri < line->run_count; ri++) {
+      hyphened = hyphened || line->runs[ri].hyphen;
+    }
+    const size_t shy_char = hyphened && line->end > 0 && line->end <= p->length ? p->char_at[line->end - 1] : SIZE_MAX;
     for (size_t ri = 0; ri < line->run_count; ri++) {
       const GLAYINLINE_LineRun * run = &line->runs[ri];
-      const size_t run_style = t->chars[p.char_at[run->start]].style;
+      if (run->hanging) {
+        continue; /* a space that hangs off the line's end is not on the line */
+      }
+      end_along = run->pos + run->advance;
+      const size_t run_style = t->chars[p->char_at[run->start]].style;
       const tstyle * st = &t->styles[run_style];
       GFNT_LineMetrics metrics;
       double s = 0;
@@ -575,16 +692,26 @@ GVEC_Result gvec_lw_text_shape_run(tctx * t, const GVEC_Fonts * fonts, size_t fr
       const size_t coord_count = run->variation ? run->variation->count : 0;
       if (run->combined && comb_first == SIZE_MAX) {
         /* The dx and dy of the composition's first character move it; the others' are used up with it. */
-        const size_t first_ch = p.char_at[run->start];
+        const size_t first_ch = p->char_at[run->start];
         ox += t->chars[first_ch].dx;
         oy += t->chars[first_ch].dy;
-        for (size_t c = first_ch; c < to && p.char_at[run->end - 1] >= c; c++) {
+        for (size_t c = first_ch; c < to && p->char_at[run->end - 1] >= c; c++) {
           t->chars[c].dx = t->chars[c].dy = 0;
         }
       }
       for (size_t g = 0; g < run->glyph_count; g++) {
         const GLAYINLINE_PlacedGlyph * pg = &run->glyphs[g];
-        const size_t ch = p.char_at[pg->cluster];
+        const size_t ch = run->hyphen ? shy_char : p->char_at[pg->cluster];
+        if (ch == SIZE_MAX || t->styles[t->chars[ch].style].size == 0) {
+          continue; /* a character of size 0 draws nothing */
+        }
+        if (!run->hyphen && ch == shy_char) {
+          continue; /* the soft hyphen the line ends at: its hyphen is drawn instead */
+        }
+        if (run->hyphen && ch != SIZE_MAX && g == 0) {
+          uint32_t shown = 0;
+          t->chars[ch].cp = gfnt_face_glyph_for_codepoint(run->face, 0x2010, &shown, NULL) == GFNT_OK && shown != 0 && shown == pg->glyph ? 0x2010u : 0x2Du;
+        }
         const double along = (vertical ? pg->pen_y : pg->pen_x) - along0;
         tglyph * out = &glyphs[(*glyph_count)++];
         memset(out, 0, sizeof *out);
@@ -610,7 +737,7 @@ GVEC_Result gvec_lw_text_shape_run(tctx * t, const GVEC_Fonts * fonts, size_t fr
           out->cell_y1 = start_y + oy + em / 2;
           out->advance = comb_first == SIZE_MAX ? em : 0;
           out->base = start_y + oy;
-          const size_t head = p.char_at[run->start];
+          const size_t head = p->char_at[run->start];
           out->rotate = t->chars[head].has_rotate ? t->chars[head].rotate : 0;
           if (comb_first == SIZE_MAX) {
             comb_first = (size_t) (out - glyphs);
@@ -692,11 +819,51 @@ GVEC_Result gvec_lw_text_shape_run(tctx * t, const GVEC_Fonts * fonts, size_t fr
         }
       }
     }
-    const GLAYINLINE_LineRun * last = &line->runs[line->run_count - 1];
-    *pen_x = start_x + (last->pos + last->advance - along0) + ox;
+    *pen_x = start_x + (end_along - along0) + ox;
     *pen_y = start_y + oy;
   }
+  return GVEC_OK;
+}
+
+GVEC_Result gvec_lw_text_shape_run(tctx * t, const GVEC_Fonts * fonts, size_t from, size_t to, double * pen_x, double * pen_y, tglyph * glyphs, size_t * glyph_count,
+    size_t glyph_capacity) {
+  gvec_lw_ctx * ctx = t->lw;
+  (void) fonts; /* the faces come through the context, which has the document's own @font-face rules and the fonts */
+  const GVEC_Svg_Element * e = gvec_svg_instance_element(t->styles[t->chars[from].style].inst);
+  tpara p;
+  bool empty;
+  GVEC_Result result = gvec_lw_text_para_make(t, from, to, NULL, &p, &empty);
+  if (result != GVEC_OK || empty) {
+    return result;
+  }
+  GLAYINLINE_Error error;
+  glayinline_error_clear(&error);
+  GLAYINLINE_Layout layout;
+  memset(&layout, 0, sizeof layout);
+  GLAYINLINE_Result lr = glayinline_paragraph_layout(p.paragraph, GLAYINLINE_UNBOUNDED, &layout, &error);
+  if (lr != GLAYINLINE_OK) {
+    gvec_lw_text_para_free(&p);
+    return gvec_lw_text_layout_failure(t, e, &error);
+  }
+  if (layout.line_count != 1) {
+    t->refused = true;
+    result = gvec_lw_refuse(ctx, e, GVEC_LOWER_TEXT, "the paragraph layout broke a line of text that is not wrapped");
+  }
+  size_t out_glyphs = 0;
+  const GLAYINLINE_Line * line = result == GVEC_OK ? &layout.lines[0] : NULL;
+  for (size_t r = 0; line && r < line->run_count; r++) {
+    out_glyphs += line->runs[r].glyph_count;
+  }
+  if (line && (out_glyphs > glyph_capacity || *glyph_count > glyph_capacity - out_glyphs)) {
+    t->refused = true;
+    result = gvec_lw_refuse(ctx, e, GVEC_LOWER_LIMIT, "the text has more glyphs than the lowering keeps");
+    line = NULL;
+  }
+  if (line && line->run_count) {
+    const double start_x = *pen_x, start_y = *pen_y;
+    result = gvec_lw_text_para_glyphs(t, &p, line, from, to, line->runs[0].pos, start_x, start_y, pen_x, pen_y, glyphs, glyph_count, glyph_capacity);
+  }
   glayinline_layout_free(&layout);
-  glayinline_paragraph_free(paragraph);
+  gvec_lw_text_para_free(&p);
   return result;
 }

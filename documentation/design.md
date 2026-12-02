@@ -624,9 +624,10 @@ grid (a step of at most 1/1024 of the smallest em of the chunk, so a spacing or 
 S11 of `tests/data/text-diff/GAPS.tsv`. A glyph run of the waist has one face and one size, so the glyphs are cut into runs where the span (its paint) or the face changes, each filled with the paint of its span;
 spans that are not visible keep their room and draw nothing. The runs are unhinted (the references draw outlines), the size is `font-size` in user units, and the
 glyphs carry their absolute positions in the element's user space. The face is interned in the scene through `font`'s glyph provider, so the `GVEC_Fonts` must outlive the scene.
-The one thing the lowering still does itself is the breaking of lines: text with an `inline-size` or a `shape-inside` (SVG 2, 11.7) is broken into lines by
-`lower_text_wrap.c` and `lower_text_area.c` (which also fit the shapes), and those two classes of text are the only text with a layout of the lowering's own. Their pieces are measured and
-shaped through the same call as any other text, so they have the same advances, spacing and faces, and each line is then a chunk of the paragraph layout; only where a line ends is the lowering's.
+Nothing in the lowering breaks a line: text with an `inline-size` or a `shape-inside` (SVG 2, 11.7) is laid out by the paragraph layout too (S17), which breaks it,
+aligns and justifies the lines, gives each line box its height and fills the stretches of a shape, and `lower_text_flow.c` and `lower_text_area.c` read the properties and the
+shape, hand them over, and read each line's glyphs back as one chunk. This library has no line breaker of its own, and no cross-section of a shape. The two classes of text have the same
+advances, spacing and faces as any other, because they are the same paragraph.
 
 **H22 Paint on text.** Each run is filled and stroked with the paint of the span it is of, in that span's `paint-order` (the scene strokes a glyph run's
 centerline, so a stroke is an item over the same run); the opacity of a span other than the text element is a group around that span's runs; and
@@ -727,7 +728,7 @@ here as the shape it names (the module lets the UA synthesize marks): in its em 
 0.15 em for a dot and 0.3 em for a circle, a ring about a disc for a double circle, a triangle pointing up, a leaned ellipse for a sesame, an open
 one hollow with a 0.06 em outline. Firefox draws the marks in SVG text so; Chromium computes `text-emphasis-style` as `none` on SVG text (both probed
 2026-11-27). Ruby is not in SVG, so nothing moves a mark outside one. In wrapped text (S17) the module makes the marks' effect on the line height
-that of ruby; the line breaker does not yet give a line that room, so a mark can reach into the line above (it is drawn, never cut off).
+that of ruby, and a line has that room: a span with marks is given to the paragraph layout as an emphasis annotation (half its size, the mark as its text), so the line box has the track the marks stand in.
 
 **H30f `text-combine-upright`.** In vertical text (CSS Writing Modes 4) `all` combines the characters of its box and `digits n` each run of at most n
 ASCII digits (2 when n is left out); a sequence that a box boundary cuts, where the character across it would continue the sequence, does not
@@ -1030,31 +1031,46 @@ No browser draws a mask border. A `mask` element's own `mask` (a list, an image 
 property, set by a `style` or a sheet: it has no presentation attribute, and a number with no unit is not a length in CSS, so `inline-size: 300` is not read. A percentage is of the
 viewport's width (its height in vertical text), and `0` and `auto` turn the area off. The first character's `x` and `y` put the area: `x` is its left edge (its right edge in a
 right-to-left text) and `y` the first baseline; the `dx`, `dy`, `rotate` and the other characters' positions are ignored, and so is `textLength` (SVG 2, 11.2.1 and 11.2.2). Text on a path is not
-wrapped. The content is measured as one line, and the lines are broken by UAX 14 as CSS Text 3 tailors it: `line-break` (`loose`, `normal`, `strict`, `anywhere`; `auto` is `normal`),
-`word-break` (`break-all`; `keep-all` keeps the letters of the classes AL, AI, NU and ID, and the Hangul, together), `overflow-wrap` and `word-wrap` (`break-word` and `anywhere` break a word
-that is wider than the line, at least by a cluster so that the text ends; a word that cannot be broken overflows its line), `hyphens: none` (a soft hyphen is a place to break, and
-`hyphens: auto` has no dictionary), `text-wrap-mode: nowrap` and `text-wrap-style: balance` (the narrowest width that takes the lines the full width does; `pretty` and `stable` are `auto`).
-`white-space` is read by its longhands: a line feed is a forced break when `white-space-collapse` is `preserve`, `preserve-breaks` or `break-spaces` and a space otherwise (`xml:space="preserve"` is
-`preserve-spaces`), and `preserve-breaks` collapses the spaces, and the ones about a break go. The spaces at the end of a line hang, and are dropped. Each line box is as tall as the tallest
-span on it and the text element's own strut: a span's box is its face's ascent and descent with the half-leading `line-height` leaves (a number is a multiple of the font size; `normal` is the
-face's ascent, descent and line gap), and the baselines are a line box apart; in vertical text the central baseline is in the middle of the box, and the columns go to the left (to the right
-for `vertical-lr`). Each line is a text chunk of its own, put at the place the area gives it, so `text-anchor` moves it within the rectangle as it would any chunk (`text-align` is not read:
-SVG 2, 11.5, makes its used value the initial one, and no line is justified); each line has its own text decoration. What is wrapped has at most as many glyphs as an unwrapped text.
+wrapped. **The lowering has no line breaker of its own:** the text of the element is one paragraph of the paragraph layout (`layout-inline`, the one that shapes every text, H21), made once
+with the properties below, and the layout breaks it: UAX 14 as CSS Text 3 tailors it with `line-break` (`loose`, `normal`, `strict`, `anywhere`; `auto` is `normal`), `word-break`
+(`break-all`, `keep-all`, `break-word`), `overflow-wrap` and `word-wrap` (`break-word` and `anywhere` break a word that is wider than the line, by a cluster, so a stretch narrower than a
+letter gets one cluster to a line; without them a word that cannot be broken overflows its line), `hyphens: none` (a soft hyphen is a place to break, and `hyphens: auto` has no dictionary),
+`text-wrap-mode: nowrap` and `text-wrap-style: balance` (the layout balances the lines of each group that a forced break ends, in the rectangle; a shape's lines are greedy; `pretty` and
+`stable` are `auto`). `white-space` is read by its longhands, as the lowering has always read it: a line feed is a forced break when `white-space-collapse` is `preserve`, `preserve-breaks` or
+`break-spaces` and a space otherwise (`xml:space="preserve"` is `preserve-spaces`), and `preserve-breaks` collapses the spaces, and the ones about a break go; the characters then reach the layout
+as `pre-wrap` text (as `pre` under `nowrap`), the collapsing being done. The spaces at the end of a line hang (the space and the ideographic space), and are dropped from it. The spacing
+after a line's last character, `letter-spacing` and `word-spacing`, counts in its width, for fitting, for alignment and in the text's box, as both pinned browsers have it. A character of font size 0 is
+in the paragraph (its space is a place to break) and draws nothing. Each line box is as tall as what is on it, from the layout: a span's line height (a number is a multiple of the font size;
+`normal` is the face's ascent, descent and line gap; fallback faces count), the text element's own style as a strut on every line, and, for a span with `text-emphasis-style`, the track its
+marks stand in (an emphasis annotation of half the span's size, as ruby text would be: CSS Text Decoration 4 says the effect of the marks on the line height is that of ruby; the marks are drawn
+by the lowering, H30e); the baselines are a line box apart. In vertical text the central baseline is in the middle of the box, and the columns go to the left (to the right for
+`vertical-lr`). Each line is a text chunk of its own, with its glyphs where the layout put them; `text-align` (`start`, the initial value, leaves the line where `text-anchor` puts it in its
+stretch; the others are the layout's) and `text-anchor`, which the lowering applies to the line within its stretch, with an overflowing line moved symmetrically about the anchor, not to the
+end side; each line has its own text decoration. What is wrapped has at most as many glyphs as an unwrapped text.
 
 `shape-inside` (CSS Shapes 2, which SVG 2's wrapped text names) is the area of a text that flows into a shape: one `url()` of a `rect`, `circle`, `ellipse`, `path` or `polygon` of this
 document (under its own `transform`, by its `fill-rule`), or one basic shape (`circle()`, `ellipse()`, `inset()`, `rect()`, `xywh()`, `polygon()`, `path()`, `shape()`) against the
-nearest viewport (a text has no box before it is laid out) unless the value names a box. The shapes are flattened (to about a thousandth of a unit; at most 65536 points) and a line box
-is put where it lies inside the shape at every height of the box: the first at the shape's top, the next each below the last, a box that fits nowhere moved down until it does. The
-`shape-subtract` shapes are taken out of what is left (a line box clear of them at every height of it), `shape-padding` insets the shape and `shape-margin` outsets each subtracted one by
-the distance (as a disc moved along the box: the rounding is sampled, and what is left out of a stretch is never added to it). Where a band has several stretches the text fills them in
-turn from the left (from the right in a right-to-left text), a line feed ending the line box; a piece that does not fit one stretch is put in another or lower. A shape wins over the
-`inline-size`. What does not fit the shape is not drawn, as `flowRoot` of SVG 1.2 did. A reference to nothing, or to what is not a shape, is as if the property were not given; more than one shape in a
-`shape-inside` (the grammar takes one; a list is not a value), `outside-shape` (it names the `shape-outside` of a float, which a `text` element is not), an image and `display` are refused (GVEC_LOWER_TEXT). A line that ends at a soft hyphen shows a hyphen (U+2010 when the face has it, else U+002D) and counts its width; one that does not hides it.
+nearest viewport (a text has no box before it is laid out) unless the value names a box. **What is the library's is reading it:** the reference is resolved, the shape flattened (to about a
+thousandth of a unit) under the element's transform, put in the frame the text is laid out in (vertical text is turned a quarter, and mirrored for `vertical-lr`, so a column of the page is a line of
+the layout), and handed to the paragraph layout as polygons with their fill rule, with `shape-padding` and `shape-margin` read as lengths. **What the layout does** is the cross-section: a line
+box is put where its stretches lie inside the shape at every height of the box and clear of every `shape-subtract` shape at every height of it (the padding insets the shape and the margin
+outsets each subtracted one by the distance, as a disc moved along the box, the rounding sampled so that a stretch is taken out and never added), on an exact integer grid of 1/64 of a unit
+or finer, so an edge is within `g*(2+s/2)` of the exact cross-section (`s` the steepest slope of the edge, the layout's design 2.12) and a line that ends exactly at a shape's edge may be one step
+beyond it. A line box is asked of the shape at its own height (not the tallest span's, for every line). A box has up to 64 stretches, filled in turn from the left (from the right in a
+right-to-left text), a line feed ending the line box; each is a line of its own (its own breaks, alignment, indent and tab stops), and one the next piece does not fit even when broken is skipped:
+the text goes to the next, or lower, to the highest position at which a stretch takes it (the layout's search, with hints from the shape where it has them). A shape wins over the `inline-size`.
+**What does not fit the shape is not drawn**, as `flowRoot` of SVG 1.2 did, and that is only where the shape ends: a search for room that runs out of its budget, a box with more than 64 stretches
+and a shape with more than 65536 points between all its parts are refused (GVEC_LOWER_LIMIT), never a text drawn short without a report. There is no limit to the number of shapes subtracted but the points.
+A reference to nothing, or to what is not a shape, is as if the property were not given; more than one shape in a `shape-inside` (the grammar takes one; a list is not a value),
+`outside-shape` (it names the `shape-outside` of a float, which a `text` element is not), an image and `display` are refused (GVEC_LOWER_TEXT). A line that ends at a soft hyphen shows a hyphen
+(U+2010 from the first face of the font list that has it, else U+002D) and counts its width; one that does not hides it. A soft hyphen after an ideograph is invisible and is no place to break, as in
+Chromium (Firefox breaks there; neither draws a hyphen).
 
-`text-indent` (a length, a percentage of the `inline-size`, or `calc()` of them; `hanging` indents every line but the first, `each-line` the lines after a forced break too; a negative one pulls the first line out) takes room from the edge the direction
-starts at. `text-align` puts each line in its stretch (`start` is the initial value, which `text-anchor` overrides; `end`, `center`, `left` and `right` are physical where they say so), and the last line of a paragraph (the text's end, or a forced break) is aligned by
-`text-align-last` (`auto` is `start` when the text is justified). `justify` shares what a line has left over among the word separators (U+0020 and U+00A0; `text-justify: auto`), and between two characters of a script written without spaces (Han, kana, Hangul, the fullwidth forms), or among
-every character (`inter-character`), or not at all (`none`); a line with no such place is left as it is, and so is one that overflows. Not done: `hyphens: auto` (it needs a dictionary of hyphenation patterns for each language, and the suite has none: a
+`text-indent` (a length, a percentage of the `inline-size`, or `calc()` of them; `hanging` indents every line but the first, `each-line` the lines after a forced break too; a negative one pulls the
+first line out) takes room from the edge the direction starts at, which the layout does. `text-align` puts each line in its stretch, and the last line of a paragraph (the text's end, or a forced
+break) is aligned by `text-align-last` (`auto` is `start` when the text is justified). `justify` shares what a line has left over among the places the layout's `text-justify` names (a word separator,
+the no-break space included; between two characters of a script written without spaces; every character for `inter-character`; none for `none`); a line with no such place is left as it
+is, and so is one that overflows. The room is the glyph's `trail`, the spacing after it. Not done: `hyphens: auto` (it needs a dictionary of hyphenation patterns for each language, and the suite has none: a
 decision about data, so it is `manual` until then). `tab-size` has no effect, as in Chromium, where a tab in SVG text is one space whatever the property says (probed).
 
 **Not done, and why.** `foreignObject` needs an HTML layout engine the suite does not have yet, so it stays refused (and so does the box of anything that holds one) until one exists. `audio`, `video`, `canvas` and `iframe` as SVG-namespace elements are not drawn by browsers either: in Chromium each is an unknown `SVGElement` with a 0 by 0 box that paints nothing, whatever its `x`, `y`, `width`, `height` or `poster`; the lowering matches that (it draws nothing and reports the element as embedded content that is not rendered). The HTML elements of those names inside a `foreignObject` wait for the same engine.

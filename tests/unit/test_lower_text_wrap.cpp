@@ -616,9 +616,10 @@ TEST(LowerTextWrap, ALineThatEndsAtASoftHyphenShowsAHyphenAndOneThatDoesNotHides
   EXPECT_EQ(broken[2].x, 120.0);   // the hyphen, where the soft hyphen was
   EXPECT_EQ(broken[3].y, 100.0);
   EXPECT_EQ(broken[3].x, 0.0);
-  // the hyphen takes room: "AA-" is 180, so a line of 170 cannot end there, and the word overflows whole
+  // the hyphen takes room: "AA-" is 180, so a line of 170 cannot hold it. The soft hyphen is the only place the word can be broken, and the paragraph layout takes it all the
+  // same (the hyphen overflows the line), where the lowering's own breaker left the word whole on one line (G27)
   auto tight = Wrapped(f, "inline-size=\"170\"", text);
-  EXPECT_EQ(Baselines(tight).size(), (size_t) 1);
+  EXPECT_EQ(Baselines(tight).size(), (size_t) 2);
   // not broken, the soft hyphen is not seen and takes no room: "AA" then "AA" are 240 wide
   auto whole = Wrapped(f, "inline-size=\"300\"", text);
   ASSERT_GE(whole.size(), (size_t) 4);  // the face may draw the soft hyphen as a glyph of no width

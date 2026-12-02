@@ -2384,7 +2384,7 @@ static GVEC_Result synthetic_mark(gvec_lw_ctx * ctx, const GVEC_Svg_Element * e,
 }
 
 /* The code point of a shape of `text-emphasis-style` (CSS Text Decoration 4 names each): filled, then open. */
-static uint32_t emphasis_code_point(int shape, bool open) {
+uint32_t gvec_lw_text_emphasis_code_point(int shape, bool open) {
   static const uint32_t cps[][2] = {{0, 0}, {0x2022, 0x25E6}, {0x25CF, 0x25CB}, {0x25C9, 0x25CE}, {0x25B2, 0x25B3}, {0xFE45, 0xFE46}};
   return shape >= EMPH_DOT && shape <= EMPH_SESAME ? cps[shape][open ? 1 : 0] : 0;
 }
@@ -2491,7 +2491,7 @@ static GVEC_Result emphasis_marks(gvec_lw_ctx * ctx, tctx * t, const GVEC_Svg_El
         length = st->emphasis_length;
       }
       else {
-        text[0] = emphasis_code_point(st->emphasis, st->emphasis_open);
+        text[0] = gvec_lw_text_emphasis_code_point(st->emphasis, st->emphasis_open);
         length = 1;
       }
       const GFNT_Face * face = NULL;
@@ -2824,9 +2824,10 @@ static GVEC_Result text_layout(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst
     return GVEC_ERR_OOM;
   }
   {
-    /* An `inline-size` makes the text wrapped: its lines are broken before it is laid out, each as a chunk of its own. */
+    /* An `inline-size` or a `shape-inside` makes the text wrapped: the paragraph layout breaks it into lines and places them, each line is a chunk of its own, and its
+     * glyphs are in `glyphs` already. */
     bool wrapped;
-    r = gvec_lw_text_wrap(&t, inst, glyphs, glyph_capacity, &wrapped);
+    r = gvec_lw_text_flow(&t, inst, glyphs, glyph_capacity, &wrapped);
     if (r != GVEC_OK || t.refused) {
       return r;
     }
@@ -2839,7 +2840,7 @@ static GVEC_Result text_layout(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst
   size_t rect_count = 0, rect_capacity = 0;
   size_t glyph_count = 0;
   double pen_x = 0, pen_y = 0;
-  size_t chunk_first_glyph = 0;
+  size_t chunk_first_glyph = 0, wrapped_line = 0;
   /* A textLength over several text chunks is shared out over all of them, so the whole content's natural width is measured first: the first
    * pass lays the text out without those, the second with them. The characters' own offsets are used up by a layout, so they are kept. */
   tchar * saved_chars = NULL;
@@ -2891,13 +2892,19 @@ static GVEC_Result text_layout(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst
     double start_x = pen_x;
     const double before_x = pen_x, before_y = pen_y;
     chunk_first_glyph = glyph_count;
-    /* The chunk is one paragraph of the layout: its spans, in the order they are drawn (the bidirectional algorithm orders them all together). */
-    if (glyph_count + (j - i) * 4 + 4 > glyph_capacity) {
-      return gvec_lw_refuse(ctx, e, GVEC_LOWER_LIMIT, "the text has more glyphs than the lowering keeps");
+    if (t.wrapped) {
+      /* A line of a wrapped text: the paragraph layout placed its glyphs already, anchored as its alignment says, so the pen is where it began. */
+      glyph_count = t.line_glyph_end[wrapped_line++];
     }
-    r = gvec_lw_text_shape_run(&t, fonts, i, j, &pen_x, &pen_y, glyphs, &glyph_count, glyph_capacity);
-    if (r != GVEC_OK || t.refused) {
-      return r;
+    else {
+      /* The chunk is one paragraph of the layout: its spans, in the order they are drawn (the bidirectional algorithm orders them all together). */
+      if (glyph_count + (j - i) * 4 + 4 > glyph_capacity) {
+        return gvec_lw_refuse(ctx, e, GVEC_LOWER_LIMIT, "the text has more glyphs than the lowering keeps");
+      }
+      r = gvec_lw_text_shape_run(&t, fonts, i, j, &pen_x, &pen_y, glyphs, &glyph_count, glyph_capacity);
+      if (r != GVEC_OK || t.refused) {
+        return r;
+      }
     }
     /* The textLength of an element in this chunk: its glyphs take the length asked for (the spacing between them, or the glyphs too). */
     for (size_t k = 0; r == GVEC_OK && k < t.length_count; k++) {

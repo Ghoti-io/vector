@@ -178,6 +178,34 @@ TEST(LowerTextProbe, AWrappedTextShowsItsLinesBeforeItsGlyphsAndItsGlyphsBeforeI
   EXPECT_EQ(seen.pieces, (size_t) 2) << "one run for each layout";
 }
 
+TEST(LowerTextProbe, TheMarksOfEmphasisTakeRoomInTheLinesOfAWrappedText) {
+  Fonts f;
+  Seen plain, marked;
+  gvec_lw_text_probe plain_probe = {&plain, OnLines, nullptr, nullptr};
+  gvec_lw_text_probe marked_probe = {&marked, OnLines, nullptr, nullptr};
+  Lowered a, b;
+  Lower(f, "style=\"inline-size: 300px\"", "AA BB CC", &plain_probe, a);
+  Lower(f, "style=\"inline-size: 300px; text-emphasis-style: dot\"", "AA BB CC", &marked_probe, b);
+  ASSERT_EQ(plain.lines.size(), (size_t) 2);
+  ASSERT_EQ(marked.lines.size(), (size_t) 2);
+  EXPECT_EQ(plain.lines[1].baseline - plain.lines[0].baseline, 100.0);
+  // the mark is half the size, 50 tall in this font (800 + 200 over 1000), and its track is added to the line box (CSS Text Decoration 4: the effect is that of ruby)
+  EXPECT_EQ(marked.lines[1].baseline - marked.lines[0].baseline, 150.0);
+}
+
+TEST(LowerTextProbe, TheSpaceOfASpanOfSizeZeroIsStillAPlaceToBreakAWrappedLine) {
+  Fonts f;
+  Seen seen;
+  gvec_lw_text_probe probe = {&seen, OnLines, nullptr, nullptr};
+  Lowered l;
+  // "AA" and "BB" are 120 wide each in a stretch of 150: the one space between them is in a span of size 0, takes no room, and is where the line breaks
+  Lower(f, "style=\"inline-size: 150px\"", "AA<tspan font-size=\"0\"> </tspan>BB", &probe, l);
+  ASSERT_EQ(seen.lines.size(), (size_t) 2);
+  EXPECT_EQ(seen.lines[0].to, (size_t) 2);
+  EXPECT_EQ(seen.lines[0].dropped, (size_t) 1) << "the space hangs, and is dropped from the line it ends";
+  EXPECT_EQ(seen.lines[1].from, (size_t) 2) << "the numbering is of the characters that are kept, and the space is not";
+}
+
 TEST(LowerTextProbe, AnUnwrappedTextHasNoLinesAndItsGlyphsAreAtTheirPlaces) {
   Fonts f;
   Seen seen;

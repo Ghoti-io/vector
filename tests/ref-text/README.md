@@ -12,9 +12,13 @@
   reference image beside each, as the conformance runner takes them.
 
 `INDEX.tsv` lists every file here with its SHA-256 and records the commit the reference was made at. `classify.tsv` is the list of
-differences that have been looked at and accepted: the text layout moved onto the paragraph layout after the reference was made, and each cause of a
+differences that have been looked at and accepted: the text layout moved onto the paragraph layout after the reference was made (first the text that is not
+wrapped, then the text wrapped by `inline-size` and `shape-inside`, whose line breaker and cross-section of a shape were deleted), and each cause of a
 difference is one entry there (the grid of the layout's positions, text-autospace and text-spacing-trim, a composition's spacing, the bidirectional
-algorithm over the whole chunk, the line separators and the range of sizes), with the evidence that decided it.
+algorithm over the whole chunk, the line separators and the range of sizes; for wrapped text the decisions the paragraph layout took from the browsers,
+the room of a justified gap, the cross-section of a shape on an exact grid with its stated bound, the height a line box is asked of a shape at, and the room
+emphasis marks take), with the evidence that decided it. Neither pinned browser lays out SVG text with an `inline-size` or a `shape-inside` (probed: one line in both),
+so what is accepted for wrapped text rests on CSS Text and the paragraph layout's own measurements of the browsers' HTML text, which each entry says.
 
 ## What was made at which commit
 

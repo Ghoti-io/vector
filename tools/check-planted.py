@@ -51,6 +51,8 @@ BS = "src/codec/svg/lower/lower_basic_shape.c"
 TX = "src/codec/svg/lower/lower_text.c"
 # The shaping and placing of the characters of a chunk, which the paragraph layout does.
 TS = "src/codec/svg/lower/lower_text_shape.c"
+# Wrapped text: the properties read and the lines read back from the paragraph layout, which breaks them.
+FL = "src/codec/svg/lower/lower_text_flow.c"
 
 # (rule, source file, text, replacement, what the defect is)
 PLANTS = [
@@ -593,7 +595,7 @@ PLANTS = [
     ("PL2", TS, "  opts->text_spacing_trim = trim;\n", "  trim = GLAYINLINE_TEXT_SPACING_TRIM_SPACE_ALL;\n  opts->text_spacing_trim = trim;\n", "text-spacing-trim is not handed to the layout"),
     ("PL3", TS, "  const unsigned bits = first->autospace & (AUTOSPACE_IDEOGRAPH_ALPHA | AUTOSPACE_IDEOGRAPH_NUMERIC);", "  const unsigned bits = 0;",
      "text-autospace is not handed to the layout"),
-    ("PL4", TS, "    if (!(st->size > 0) || st->size - st->size != 0) {\n      open_style = SIZE_MAX;", "    if (st->size < 0) {\n      open_style = SIZE_MAX;",
+    ("PL4", TS, "    if (!(st->size > 0 || (zero_counts && st->size == 0)) || st->size - st->size != 0) {\n      open_style = SIZE_MAX;", "    if (st->size < 0) {\n      open_style = SIZE_MAX;",
      "the characters of a size of nothing are in the paragraph, which takes room for them"),
     ("PL5", TS, "      spaced = spaced || (t->styles[t->chars[i].style].letter_spacing != 0 && !cursive(t->chars[i].cp));", "      spaced = spaced || false;",
      "letter-spacing does not keep the ligatures off"),
@@ -601,8 +603,8 @@ PLANTS = [
     ("PL7", TS, "        out->trail = pg->advance - pg->natural_advance;", "        out->trail = 0;", "the spacing after a glyph is not told apart from its advance"),
     ("PL8", TS, "  if (error->result == GLAYINLINE_ERR_LIMIT) {", "  if (false) {", "a text past the paragraph layout's range is refused as another kind of failure than a limit"),
     ("PL9", TS, "  if (error->result == GLAYINLINE_ERR_OOM || error->font.result == GFNT_ERR_OOM) {", "  if (false) {", "an allocation that fails in the paragraph layout is a refusal of the text and not out of memory"),
-    ("PL10", TS, "        const size_t ch = p.char_at[pg->cluster];", "        const size_t ch = from;", "every glyph is of the first character of the chunk"),
-    ("PL11", TS, "    *pen_x = start_x + (last->pos + last->advance - along0) + ox;", "    *pen_x = start_x + (last->pos + last->advance - along0);",
+    ("PL10", TS, "        const size_t ch = run->hyphen ? shy_char : p->char_at[pg->cluster];", "        const size_t ch = from;", "every glyph is of the first character of the chunk"),
+    ("PL11", TS, "    *pen_x = start_x + (end_along - along0) + ox;", "    *pen_x = start_x + (end_along - along0);",
      "the dx of the characters does not move the pen the text after them goes on from"),
     ("TL1", "src/codec/svg/lower/lower_text.c", "            if (q == k || d->start < tl->start", "            if (true || q == k || d->start < tl->start",
      "no descendant is found, so the spacing of an ancestor's textLength spreads a descendant's glyphs too"),
@@ -1022,16 +1024,9 @@ PLANTS += [
     ('CG9', 'src/codec/svg/lower/lower_mask_layers.c', 'if (i + 3 < *count + 0 && is(tokens[i + 3], "hue")) {', 'if (false) {', 'a hue method is not read'),
     ('MP1', 'src/codec/svg/lower/lower_mask_layers.c', '*out = (amount) {3, a.v, sign * b.v};', '*out = (amount) {3, a.v, b.v};', 'an offset from the far edge is from the near edge'),
     ('MN1', 'src/codec/svg/lower/lower_mask.c', '  if (nested_kind == 2) {', '  if (false && nested_kind == 2) {', "the layers of a mask element's own mask are not applied"),
-    ('TX1', 'src/codec/svg/lower/lower_text_wrap.c', 'return (p->indent_hanging ? !first : first) ? p->indent : 0;', 'return first ? p->indent : 0;', 'hanging does not indent the other lines'),
-    ('TX2', 'src/codec/svg/lower/lower_text_wrap.c', 'const bool first = at == 0 || (p->indent_each_line && w->t->chars[at - 1].newline);', 'const bool first = at == 0;', 'each-line does not indent after a forced break'),
-    ('TX3', 'src/codec/svg/lower/lower_text_wrap.c', 'line->left = b->rtl ? sp.from : sp.from + indent;', 'line->left = sp.from + indent;', 'a right-to-left line is indented at its left'),
-    ('TX4', 'src/codec/svg/lower/lower_text_wrap.c', 'anchor = line_rtl ? 1.0 : 0.0;', 'anchor = 0.0;', "left is the line's start in a right-to-left text"),
-    ('TX5', 'src/codec/svg/lower/lower_text_wrap.c', 'align = props.align_last >= 0 ? props.align_last : align == 5 ? 0 : align;', 'align = props.align_last >= 0 ? props.align_last : align;', 'the last line is justified'),
-    ('TX6', 'src/codec/svg/lower/lower_text_wrap.c', 'const double extra = line->width - span_width(w, line->from, line->to, line->next == line->to && line->next < w->n && !t->chars[line->next - 1].newline);', 'const double extra = line->width;', 'a line is justified by its whole width'),
-    ('TX7', 'src/codec/svg/lower/lower_text_wrap.c', 'if (mode == 1 || line->to <= line->from + 1 || !(line->width > 0)) {', 'if (mode == 99 || line->to <= line->from + 1 || !(line->width > 0)) {', 'text-justify: none justifies'),
-    ('TX8', 'src/codec/svg/lower/lower_text_wrap.c', 'first->has_anchor = align != 0;', 'first->has_anchor = false;', 'text-align does not put a line in its stretch'),
-    ('TX9', 'src/codec/svg/lower/lower_text_wrap.c', 'if (len == 7 && memcmp(text + start, "hanging", 7) == 0) {', 'if (len == 7 && memcmp(text + start, "hangina", 7) == 0) {', 'hanging is not read'),
-    ('TX10', 'src/codec/svg/lower/lower_text_wrap.c', '*out = number * size / 100.0;', '*out = number + 0 * size;', 'a percentage indent is in pixels'),
+    ('TX5', 'src/codec/svg/lower/lower_text_flow.c', 'align = props.align_last >= 0 ? props.align_last : align == 5 ? 0 : align;', 'align = props.align_last >= 0 ? props.align_last : align;', 'the last line is justified'),
+    ('TX9', 'src/codec/svg/lower/lower_text_flow.c', 'if (len == 7 && memcmp(text + start, "hanging", 7) == 0) {', 'if (len == 7 && memcmp(text + start, "hangina", 7) == 0) {', 'hanging is not read'),
+    ('TX10', 'src/codec/svg/lower/lower_text_flow.c', '*out = number * size / 100.0;', '*out = number + 0 * size;', 'a percentage indent is in pixels'),
     ('IS1', 'src/codec/svg/lower/lower_mask_layers.c', '(resolution_of >= 1 ? (best < 1 || resolution_of < best) :', '(resolution_of >= 1 ? (best < 1 || resolution_of > best) :', 'an image-set takes the greatest resolution'),
     ('IS2','src/codec/svg/lower/lower_mask_layers.c','      iw /= l->resolution; /* the size in CSS pixels */','      iw /= 1; /* the size in CSS pixels */','an image-set image is not sized by its density'),
     ('SY1', 'src/codec/svg/lower/lower_text.c', 'const double degrees = st->italic == 2 ? st->oblique : 14.0;', 'const double degrees = st->italic == 2 ? st->oblique : 20.0;', 'a synthetic italic leans 20 degrees'),
@@ -1074,33 +1069,36 @@ PAIRED = [
 
 PLANTS += [
     # Wrapped text: the lines of an inline-size and of the shapes a text flows into (SVG 2, 11.7).
-    ('WR1', 'src/codec/svg/lower/lower_text_wrap.c', "  while (end > from && w->cps[end - 1] == ' ') {\n    end--;\n  }\n  *to = end;", "  while (end > from && w->cps[end - 1] == 'x') {\n    end--;\n  }\n  *to = end;", 'the spaces at the end of a line stay on it'),
-    ('WR2', 'src/codec/svg/lower/lower_text_wrap.c', '    if (span_width(w, from, b, b < w->n && !hard) <= width + slack) {', '    if (span_width(w, from, b, b < w->n && !hard) < width) {', 'a word that fits exactly is put on the next line'),
-    ('WR3', 'src/codec/svg/lower/lower_text_wrap.c', '      baseline = band_top + band_above;', '      baseline = band_top + band_below;', 'a baseline is a descent below the top of its line box'),
-    ('WR4', 'src/codec/svg/lower/lower_text_wrap.c', '      first->x = line->left + anchor * line->width;', '      first->x = line->left;', 'text-anchor does not put a wrapped line in its rectangle'),
-    ('WR5', 'src/codec/svg/lower/lower_text_wrap.c', '    const bool hard = w->t->chars[b - 1].newline;', '    const bool hard = false;', 'a line feed that the white space keeps does not end a line'),
-    ('WR6', 'src/codec/svg/lower/lower_text_wrap.c', '    const bool forced = b->t->chars[line->next - 1].newline;', '    const bool forced = false;', 'the stretches after a forced break are filled'),
-    ('WR7', 'src/codec/svg/lower/lower_text_wrap.c', '        cut_fits = span_width(w, from, cut, false) <= width + slack;', '        cut_fits = true;', 'a word broken to fit is put in a stretch that is narrower than a letter'),
-    ('WR8', 'src/codec/svg/lower/lower_text_wrap.c', '      if (count_lines(&w, mid) <= lines) {', '      if (count_lines(&w, mid) < lines) {', 'balanced text is as wide as the unbalanced'),
-    ('WR9', 'src/codec/svg/lower/lower_text_wrap.c', '    if (props.word_break == 1 && w.grapheme[c]', '    if (props.word_break == 0 && w.grapheme[c]', 'break-all breaks every word, and a word is broken without it'),
-    ('WR10', 'src/codec/svg/lower/lower_text_wrap.c', '    if (props.word_break == 2 && cjk_letter(w.cps[c - 1]) && cjk_letter(w.cps[c])) {', '    if (props.word_break == 3 && cjk_letter(w.cps[c - 1]) && cjk_letter(w.cps[c])) {', 'keep-all does not keep letters together'),
-    ('WR11', 'src/codec/svg/lower/lower_text_wrap.c', '    if (props.hyphens_none && w.cps[c - 1] == 0xAD) {', '    if (false && props.hyphens_none && w.cps[c - 1] == 0xAD) {', 'hyphens: none breaks at a soft hyphen'),
-    ('WR12', 'src/codec/svg/lower/lower_text_wrap.c', '  p->nowrap = gvec_lw_keyword_is(&v, "nowrap");', '  p->nowrap = gvec_lw_keyword_is(&v, "nowrapx");', 'nowrap text is wrapped'),
-    ('WR13', 'src/codec/svg/lower/lower_text_wrap.c', '  p->emergency = gvec_lw_keyword_is(&v, "break-word") || gvec_lw_keyword_is(&v, "anywhere");', '  p->emergency = gvec_lw_keyword_is(&v, "break-word") || gvec_lw_keyword_is(&v, "anywherex");', 'overflow-wrap: anywhere does not break a word'),
-    ('WR14', 'src/codec/svg/lower/lower_text_wrap.c', '    const double leading = st->line_height - (ascent + descent);', '    const double leading = st->line_height - ascent;', 'the half-leading counts the descent twice'),
-    ('WR15', 'src/codec/svg/lower/lower_text_wrap.c', '  const double left = rtl ? x0 - props.size : x0;', '  const double left = x0;', 'a right-to-left rectangle extends to the right of its x'),
-    ('WR16', 'src/codec/svg/lower/lower_text_wrap.c', '  const double ysign = t->vertical_lr ? -1.0 : 1.0;', '  const double ysign = 1.0;', 'the columns of vertical-lr text go to the left'),
-    ('WR17', 'src/codec/svg/lower/lower_text_wrap.c', '  if (props.balance && !props.nowrap && !area) {', '  if (props.balance && !props.nowrap && area) {', 'text-wrap: balance is not applied'),
-    ('WR18', 'src/codec/svg/lower/lower_text_wrap.c', '  t->length_count = 0; /* textLength is not applied to wrapped text (SVG 2, 11.2.1) */', '  /* textLength is applied to wrapped text */', 'textLength is applied to wrapped text'),
-    ('WR19', 'src/codec/svg/lower/lower_text_wrap.c', '    c->has_x = c->has_y = c->has_dy = c->has_rotate = c->chunk_start = false;\n    c->x = c->y = c->dx = c->dy = c->rotate = 0;', '    c->chunk_start = false;', 'the positions of the characters of a wrapped text are kept'),
-    ('AR1', 'src/codec/svg/lower/lower_text_area.c', '      narrow(&c, reach_here);', '      narrow(&c, 0.0);', 'the padding does not inset the shape'),
-    ('AR2', 'src/codec/svg/lower/lower_text_area.c', '    region_band(area, &area->subtract[s], false, top, bottom, area->margin, &forbidden);', '    region_band(area, &area->subtract[s], false, top, bottom, 0.0, &forbidden);', 'the margin does not keep the text from a subtracted shape'),
-    ('AR3', 'src/codec/svg/lower/lower_text_area.c', '    const bool now = region->even_odd ? (winding & 1) != 0 : winding != 0;', '    const bool now = winding != 0;', 'an even-odd shape has no hole'),
-    ('AR4', 'src/codec/svg/lower/lower_text_area.c', '        fy = -x;\n      }', '        fy = x;\n      }', 'the columns of vertical text start at the left'),
-    ('AR5', 'src/codec/svg/lower/lower_text_area.c', '      if (t->vertical_lr) {\n        fy = -fy;\n      }', '      if (false) {\n        fy = -fy;\n      }', 'the shape of vertical-lr text is not mirrored'),
-    ('AR6', 'src/codec/svg/lower/lower_text_area.c', '      intersect(&a, &b, &c);\n      narrow(&c, reach_here);', '      c = a;\n      narrow(&c, reach_here);', 'a line box is as wide as the shape is at its top only'),
-    ('AR7', 'src/codec/svg/lower/lower_text_area.c', '          hull.s[hull.n].to = (a.s[k].to > b.s[k].to ? a.s[k].to : b.s[k].to) + reach_here;', '          hull.s[hull.n].to = a.s[k].to + reach_here;', 'a subtracted slanted shape is taken from the line box as at its top'),
-    ('AR8', 'src/codec/svg/lower/lower_text_area.c', '  *top = area->top + area->padding;', '  *top = area->top;', 'the first line is put at the unpadded top'),
+    # Wrapped text: the paragraph layout breaks the lines and fills the shapes, and has plants of its own for how it does; these are what this library does of it (design.md S17).
+    ('WR4', FL, '      shift_along += band_left + anchor * (band_width - line->extent) - line->offset;', '      shift_along += band_left - line->offset;', 'text-anchor does not put a wrapped line in its stretch'),
+    ('WR4', FL, '      if (line_rtl && anchor != 0.5) {\n        anchor = 1.0 - anchor;\n      }', '      if (false && line_rtl && anchor != 0.5) {\n        anchor = 1.0 - anchor;\n      }', 'start and end are not the other way round in a right-to-left line'),
+    ('WR5', TS, '  if (newline) {\n    return 0x0A; /* a line feed the white space keeps as a break', '  if (false && newline) {\n    return 0x0A; /* a line feed the white space keeps as a break', 'a line feed that the white space keeps does not end a line'),
+    ('WR8', FL, '  o->text_wrap_style = gvec_lw_keyword_is(&v, "balance") ? GLAYINLINE_TEXT_WRAP_BALANCE : GLAYINLINE_TEXT_WRAP_AUTO;', '  o->text_wrap_style = GLAYINLINE_TEXT_WRAP_AUTO;', 'text-wrap: balance is not applied'),
+    ('WR9', FL, '  o->word_break = gvec_lw_keyword_is(&v, "break-all") ? GLAYINLINE_WORD_BREAK_BREAK_ALL', '  o->word_break = gvec_lw_keyword_is(&v, "break-allx") ? GLAYINLINE_WORD_BREAK_BREAK_ALL', 'break-all breaks no word'),
+    ('WR10', FL, '      : gvec_lw_keyword_is(&v, "keep-all")            ? GLAYINLINE_WORD_BREAK_KEEP_ALL', '      : gvec_lw_keyword_is(&v, "keep-allx")            ? GLAYINLINE_WORD_BREAK_KEEP_ALL', 'keep-all does not keep letters together'),
+    ('WR11', FL, '  o->hyphens = gvec_lw_keyword_is(&v, "none") ? GLAYINLINE_HYPHENS_NONE : GLAYINLINE_HYPHENS_MANUAL;', '  o->hyphens = GLAYINLINE_HYPHENS_MANUAL;', 'hyphens: none breaks at a soft hyphen'),
+    ('WR12', FL, '  o->white_space = gvec_lw_keyword_is(&v, "nowrap") ? GLAYINLINE_WHITE_SPACE_PRE : GLAYINLINE_WHITE_SPACE_PRE_WRAP;', '  o->white_space = GLAYINLINE_WHITE_SPACE_PRE_WRAP;', 'nowrap text is wrapped'),
+    ('WR13', FL, '  o->overflow_wrap = gvec_lw_keyword_is(&v, "anywhere") ? GLAYINLINE_OVERFLOW_WRAP_ANYWHERE', '  o->overflow_wrap = gvec_lw_keyword_is(&v, "anywherex") ? GLAYINLINE_OVERFLOW_WRAP_ANYWHERE', 'overflow-wrap: anywhere does not break a word'),
+    ('WR14', TS, '    out->line_height.value = st->line_height > 0 ? st->line_height : 0;', '    out->line_height.value = 0;', 'a line height that is a length makes no line box of its own'),
+    ('WR15', FL, '  const double rect_left = area ? 0 : t->styles[0].rtl ? x0 - props.size : x0;', '  const double rect_left = area ? 0 : x0;', 'a right-to-left rectangle extends to the right of its x'),
+    ('WR16', FL, '  return t->vertical_lr ? -across : layout->width - across;', '  return layout->width - across;', 'the columns of vertical-lr text go to the left'),
+    ('WR18', FL, '  t->length_count = 0; /* textLength is not applied to wrapped text (SVG 2, 11.2.1) */', '  /* textLength is applied to wrapped text */', 'textLength is applied to wrapped text'),
+    ('WR19', FL, '    c->has_x = c->has_y = c->has_dy = c->has_rotate = c->chunk_start = false;\n    c->x = c->y = c->dx = c->dy = c->rotate = 0;', '    c->chunk_start = false;', 'the positions of the characters of a wrapped text are kept'),
+    ('WR20', FL, '    while (end > first && t->chars[end - 1].newline) {', '    while (false && end > first && t->chars[end - 1].newline) {', 'a line feed that ends a line stays on it'),
+    ('WR21', TS, '      if (run->hanging) {\n        continue; /* a space that hangs off the line\'s end is not on the line */', '      if (false && run->hanging) {\n        continue; /* a space that hangs off the line\'s end is not on the line */', 'the spaces that hang off a line are drawn on it'),
+    ('WR22', TS, '        if (!run->hyphen && ch == shy_char) {', '        if (false && !run->hyphen && ch == shy_char) {', 'a soft hyphen the line ends at is drawn as well as its hyphen'),
+    ('WR23', TS, '  const bool zero_counts = wrap != NULL;', '  const bool zero_counts = false;', 'the space of a span of size 0 is no place to break a wrapped line'),
+    ('WR24', FL, '  w->strut = true;', '  w->strut = false;', 'a line of a wrapped text has no strut of the text element'),
+    ('WR25', TS, '      if (!st->emphasis || !(st->size > 0)) {', '      if (true) {', 'the marks of a wrapped text take no room in its lines'),
+    ('WR26', TS, '    for (size_t w = 0; w < (cp == 0xAD ? 3u : 1u); w++) {', '    for (size_t w = 0; w < 1u; w++) {', 'the face of the hyphen of a soft hyphen is not looked for in the family list'),
+    ('WF1', FL, '      flow.policy = GLAYINLINE_FLOW_STOP; /* the text that does not fit in the shape is not drawn */', '      flow.policy = GLAYINLINE_FLOW_PROGRESS;', 'the text that does not fit the shape is drawn over its edge'),
+    ('WF3', FL, '  return glayinline_shape_boxes(f->shape, top, height > 0 ? height : f->step, segments, capacity, count, next_top);', '  return glayinline_shape_boxes(f->shape, top, height, segments, capacity, count, next_top);', 'a line that begins at the shape\'s top edge is put a step below it'),
+    ('AR3', "src/codec/svg/lower/lower_text_area.c", '  out->even_odd = even_odd;', '  out->even_odd = false;', 'an even-odd shape has no hole'),
+    ('AR4', "src/codec/svg/lower/lower_text_area.c", '        fy = -x;\n      }', '        fy = x;\n      }', 'the columns of vertical text start at the left'),
+    ('AR5', "src/codec/svg/lower/lower_text_area.c", '      if (t->vertical_lr) {\n        fy = -fy;\n      }', '      if (false) {\n        fy = -fy;\n      }', 'the shape of vertical-lr text is not mirrored'),
+    ('AR9', "src/codec/svg/lower/lower_text_area.c", '  options.padding = area->padding;', '  options.padding = 0;', 'the padding does not inset the shape'),
+    ('AR10', "src/codec/svg/lower/lower_text_area.c", '  options.margin = area->margin;', '  options.margin = 0;', 'the margin does not keep the text from a subtracted shape'),
+    ('AR11', "src/codec/svg/lower/lower_text_area.c", '  options.subtract_count = area->subtract_count;', '  options.subtract_count = 0;', 'the shapes subtracted are not taken out'),
     ('WP1', 'src/codec/svg/lower/lower_text.c', "      newline = cp == '\\n' && preserve >= 2; /* a line break", "      newline = cp == '\\n' && preserve >= 3; /* a line break", 'preserved white space does not keep its line feeds'),
     ('WP2', 'src/codec/svg/lower/lower_text.c', '      if (preserve == 3) {\n        /* `preserve-breaks`', '      if (preserve == 4) {\n        /* `preserve-breaks`', 'preserve-breaks keeps the spaces'),
     ('WP3', 'src/codec/svg/lower/lower_text.c', '        st->line_height = number * st->size;', '        st->line_height = number;', 'a line-height number is a length'),
@@ -1182,7 +1180,7 @@ PLANTS += [
 
 # The text-diff gate (tools/text-diff, `make check-text-diff`): defects planted in the text lowering that change what the layout makes, each
 # of which must make the gate fail with a difference it reports, and so need no unit test to see them. (rule, file, text, replacement, what)
-WRAP = "src/codec/svg/lower/lower_text_wrap.c"
+WRAP = "src/codec/svg/lower/lower_text_flow.c"
 AREA = "src/codec/svg/lower/lower_text_area.c"
 TEXT_DIFF_PLANTS = [
     ("TF1", TS, "        ox += t->chars[ch].dx;\n        oy += t->chars[ch].dy;\n        t->chars[ch].dx = t->chars[ch].dy = 0;",
@@ -1198,8 +1196,11 @@ TEXT_DIFF_PLANTS = [
      "a refusal has the reason of another kind"),
     ("TF3", AREA, '"a shape-inside of a value this does not read (outside-shape, an image, display)"', '"a shape-inside of a value this does not read"',
      "a refusal says something else"),
-    ("TF4", WRAP, "      lines[i].baseline = baseline;\n", "      lines[i].baseline = baseline + 0.5;\n",
+    ("TF4", WRAP, "    r = gvec_lw_text_para_glyphs(t, &para, line, 0, n, 0, shift_along, frame[li] + shift_block, &pen_x, &pen_y, glyphs, &glyph_count, glyph_capacity);",
+     "    r = gvec_lw_text_para_glyphs(t, &para, line, 0, n, 0, shift_along, frame[li] + shift_block + 0.5, &pen_x, &pen_y, glyphs, &glyph_count, glyph_capacity);",
      "a wrapped line is half a unit lower than the layout put its box"),
+    ("TF7", TS, "    for (size_t w = 0; w < (cp == 0xAD ? 3u : 1u); w++) {", "    for (size_t w = 0; w < 1u; w++) {",
+     "the hyphen of a soft hyphen is not looked for in the faces of the family list"),
 ]
 
 
