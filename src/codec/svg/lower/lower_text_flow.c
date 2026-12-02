@@ -287,11 +287,13 @@ static GVEC_Result read_flow(tctx * t, const GVEC_Svg_Instance * inst, wrap_prop
   return GVEC_OK;
 }
 
-/* The shape as the line boxes the layout asks for. The layout's first question about a line box is about its position alone (a height of nothing), and the paragraph
- * layout's shape answers that no stretch of a box of no height lies at the exact top or bottom edge of the shape (a probe at a height of nothing on the edge reports
- * nothing, though one of any height does), so a line that begins at the shape's own top edge would be pushed down a step of the layout's grid, and a text whose lines
- * end exactly at the bottom edge would lose its last. A probe of no height is therefore asked at the height of one grid step of the shape, which differs from the
- * true answer only where the shape changes within that step; every box the lines are placed in is asked again at its own height, which the shape answers as it should. */
+/* The shape as the line boxes the layout asks for. The layout's first question about a line box is about its position alone (a height of nothing). The shape
+ * answers a box of no height on the shape's top or bottom edge as it answers a box of any height there (layout-inline 1d029f5: a line that begins on the top edge is
+ * not pushed down, an exact-fit last line is kept), but its answer for a box of no height at a height where the inside has more than one stretch is wrong (measured at
+ * 8131e38: the ring of an even-odd path with a hole, asked at y = 100 with no height, gives two stretches that both begin at 0, which the layout refuses as an
+ * invalid band, and a probe at a height of nothing at a hole's own edge gives one stretch where a box of one unit gives two). A probe of no height is therefore asked at
+ * the height of one grid step of the shape, which differs from the true answer only where the shape changes within that step; every box the lines are placed in is
+ * asked again at its own height, which the shape answers as it should. When the shape answers a box of no height as it does one of any height, this goes. */
 typedef struct flow_shape {
   GLAYINLINE_Shape * shape;
   double step; ///< The shape's grid step.

@@ -530,6 +530,31 @@ TEST(LowerTextWrap, AShapeSubtractedLeavesTwoStretchesThatTheTextFillsInTurn) {
   EXPECT_EQ(g[3].y, 180.0);
 }
 
+TEST(LowerTextWrap, ALineBoxThatEndsAtTheTopOfASubtractedShapeOrBeginsAtItsBottomIsClearOfIt) {
+  Fonts f;
+  // the region is 400 by 300 and x 100..200, y 100..200 is taken out. The first line box is 0..100: it ends where the subtracted shape begins, which is open, so
+  // the whole width is its. "AAAA" (240) is the one word that fits there ("AAAA BBBB" is 510). The second box, 100..200, has the shape across it (stretches of 100
+  // and 200, and "BBBB" is 240), and the first box below it that has room begins at 200, where the shape ends, and ends at 300, the shape's own bottom edge.
+  auto g = Flowed(f, "<rect id=\"r\" width=\"400\" height=\"300\"/><rect id=\"s\" x=\"100\" y=\"100\" width=\"100\" height=\"100\"/>",
+      "style=\"shape-inside: url(#r); shape-subtract: url(#s)\"", "AAAA BBBB");
+  ASSERT_EQ(g.size(), (size_t) 8);
+  EXPECT_EQ(g[0].x, 0.0);
+  EXPECT_EQ(g[0].y, 80.0);
+  EXPECT_EQ(g[3].x, 180.0) << "the first line used the whole width of its box, and so did not stop short of the shape below";
+  EXPECT_EQ(g[4].x, 0.0);
+  EXPECT_EQ(g[4].y, 280.0) << "the line box 200..300 is clear of the subtracted shape (it begins at its bottom) and inside the region (it ends at its bottom)";
+  EXPECT_EQ(g[7].x, 180.0);
+}
+
+TEST(LowerTextWrap, ALineThatBeginsOnTheTopOfTheShapeIsNotPushedDownAndOneThatEndsOnItsBottomIsKept) {
+  Fonts f;
+  // a rectangle 20..220 high holds two line boxes of 100 exactly: the first begins on the top edge, the second ends on the bottom edge, and a third has no room
+  auto g = Flowed(f, "<rect id=\"r\" x=\"10\" y=\"20\" width=\"200\" height=\"200\"/>", "style=\"shape-inside: url(#r)\"", "AA BB CC");
+  ASSERT_EQ(g.size(), (size_t) 4);
+  EXPECT_EQ(g[0].y, 100.0) << "its box begins at 20, the top edge: a line there is not pushed down";
+  EXPECT_EQ(g[2].y, 200.0) << "its box ends at 220, the bottom edge: a line there is not lost";
+}
+
 TEST(LowerTextWrap, TheMarginKeepsTheTextAwayFromASubtractedShape) {
   Fonts f;
   // the region is 400 wide and the subtracted shape is x 250..400: 250 are left, 210 with a margin of 40
@@ -564,7 +589,8 @@ TEST(LowerTextWrap, APathOfItsOwnTransformIsTheShapeWhereTheTransformPutsIt) {
 
 TEST(LowerTextWrap, AnEvenOddShapeHasAHole) {
   Fonts f;
-  // a square with a square cut out of its middle: the text goes in the ring, not across the hole
+  // a square with a square cut out of its middle: the text goes in the ring, not across the hole. The hole reaches the top and the bottom, so the layout's first
+  // probe of a line box, which has no height, meets two stretches: this is the case that keeps the probe of no height at one grid step (lower_text_flow.c)
   auto g = Flowed(f, "<path id=\"p\" fill-rule=\"evenodd\" d=\"M0 0H400V200H0Z M100 0H300V200H100Z\"/>", "style=\"shape-inside: url(#p)\"", "A A A");
   ASSERT_EQ(g.size(), (size_t) 3);  // the spaces at the ends of lines are dropped
   for (const Glyph & glyph : g) {
