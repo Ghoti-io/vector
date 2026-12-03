@@ -93,7 +93,9 @@ into lines (`inline-size`, `shape-inside`), aligned and placed by `layout-inline
 line breaker and no cross-section of a shape of its own, and keeps what is SVG's: per-character positions, `textPath`,
 `text-anchor`, `textLength`, reading a shape's references and flattening it, decorations, emphasis marks and paint. The CSS Text 4 properties of the spacing of CJK text
 (`text-autospace`, `text-autospace-size`, `text-spacing-trim` and the shorthand `text-spacing`) are read with their whole grammars and applied to every text, wrapped or not,
-horizontal or vertical; `text-autospace: punctuation` is refused, because the text defines it only by typographic guidelines outside the specification it follows.
+horizontal or vertical, with each element's own values for its characters and, between two spans, the values of the innermost element that contains the boundary; `text-autospace: punctuation`
+is refused, because the text defines it only by typographic guidelines outside the specification it follows. The language of a span (`lang`, `xml:lang`) is passed to the layout as the OpenType
+language system of the shaper and as the content language that its rules for CJK punctuation take (Japanese, Korean, Simplified and Traditional Chinese).
 `make help` lists every target.
 
 ## The gates
