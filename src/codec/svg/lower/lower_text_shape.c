@@ -186,6 +186,37 @@ static void location_of(const GFNT_Face * face, const tstyle * st, tloc * out) {
   }
 }
 
+/* `text-autospace`, `text-autospace-size` and `text-spacing-trim` (CSS Text 4) of an element, as the paragraph layout takes them for a span: all three given, because the style layer
+ * computes a value for each (the initial one where nothing says otherwise, and 0 is a value). `text-autospace` is `normal`, `no-autospace`, `ideograph-alpha` or `ideograph-numeric`
+ * with `insert` or `replace` (`auto` is `normal`, which the text leaves to the user agent; `punctuation` is refused where the style is read, lower_text.c). `text-spacing-trim` is
+ * handed over as its three positions, except `trim-all` and `auto` (`normal` again), which have none. */
+static void spacing_of(const tstyle * st, GLAYINLINE_TextSpacingValues * out) {
+  memset(out, 0, sizeof *out);
+  const unsigned bits = st->autospace & (AUTOSPACE_IDEOGRAPH_ALPHA | AUTOSPACE_IDEOGRAPH_NUMERIC);
+  out->text_autospace_set = true;
+  out->text_autospace = (st->autospace & AUTOSPACE_AUTO) || bits == (AUTOSPACE_IDEOGRAPH_ALPHA | AUTOSPACE_IDEOGRAPH_NUMERIC) ? GLAYINLINE_TEXT_AUTOSPACE_NORMAL
+      : bits == AUTOSPACE_IDEOGRAPH_ALPHA ? GLAYINLINE_TEXT_AUTOSPACE_ALPHA
+      : bits == AUTOSPACE_IDEOGRAPH_NUMERIC ? GLAYINLINE_TEXT_AUTOSPACE_NUMERIC : GLAYINLINE_TEXT_AUTOSPACE_NONE;
+  out->text_autospace_replace = (st->autospace & AUTOSPACE_REPLACE) != 0;
+  out->text_autospace_size_set = true;
+  out->text_autospace_size = st->autospace_size;
+  out->text_spacing_trim_set = true;
+  if (st->trim_kind == TRIM_ALL) {
+    out->text_spacing_trim = GLAYINLINE_TEXT_SPACING_TRIM_TRIM_ALL;
+  }
+  else if (st->trim_kind == TRIM_KEYWORDS) {
+    out->text_spacing_trim = GLAYINLINE_TEXT_SPACING_TRIM_POSITIONS;
+    out->text_spacing_trim_start = st->trim_start == TRIM_START_TRIM ? GLAYINLINE_TRIM_START_TRIM
+        : st->trim_start == TRIM_START_SPACE_FIRST ? GLAYINLINE_TRIM_START_SPACE_FIRST : GLAYINLINE_TRIM_START_SPACE;
+    out->text_spacing_trim_adjacent = st->trim_adjacent == TRIM_ADJACENT_SPACE ? GLAYINLINE_TRIM_ADJACENT_SPACE : GLAYINLINE_TRIM_ADJACENT_TRIM;
+    out->text_spacing_trim_end = st->trim_end == TRIM_END_TRIM ? GLAYINLINE_TRIM_END_TRIM
+        : st->trim_end == TRIM_END_SPACE ? GLAYINLINE_TRIM_END_SPACE : GLAYINLINE_TRIM_END_ALLOW;
+  }
+  else {
+    out->text_spacing_trim = GLAYINLINE_TEXT_SPACING_TRIM_NORMAL; /* `auto` is the user agent's choice: `normal` */
+  }
+}
+
 /* The span of the paragraph layout for the characters of one element's style. */
 static GVEC_Result span_of(tctx * t, const GVEC_Svg_Element * e, size_t first, size_t last, const tstyle * st, bool spaced, bool lined, uint32_t only_cp, GLAYINLINE_TextStyle * out, bool * kept) {
   gvec_lw_ctx * ctx = t->lw;
@@ -309,6 +340,8 @@ static GVEC_Result span_of(tctx * t, const GVEC_Svg_Element * e, size_t first, s
   out->face_count = face_count;
   out->size = st->size;
   out->language = st->language;
+  spacing_of(st, &out->spacing); /* the element's own, for what lies inside the span; the boundary at its start is given where the spans are laid out in order (gvec_lw_text_para_make) */
+  out->start_boundary = out->spacing;
   out->features = feature_count ? features : NULL;
   out->feature_count = feature_count;
   out->face_variations = at;
@@ -336,36 +369,31 @@ static GVEC_Result span_of(tctx * t, const GVEC_Svg_Element * e, size_t first, s
   return GVEC_OK;
 }
 
-/* The paragraph's options from the style of the text's first character: `text-autospace`, `text-autospace-size` and `text-spacing-trim` (CSS Text 4) are inherited properties
- * of the text's block, which is the text element, and the paragraph layout takes one value of each for a paragraph. `text-autospace` is `normal`, `no-autospace`,
- * `ideograph-alpha` or `ideograph-numeric` with `insert` or `replace` (`auto` is `normal`, which the text leaves to the user agent; `punctuation` is refused where the
- * style is read, lower_text.c). `text-spacing-trim` is handed over as its three positions, except `trim-all` and `auto` (`normal` again), which have none. */
+/* The element whose values decide the spacing at the boundary between two spans of the text: "the innermost element that contains the boundary" (CSS Text 4, under `text-autospace`; the
+ * draft gives no such rule for `text-spacing-trim`, and the same one is used). That is the nearest common ancestor of the two spans' elements in the tree of the text: for two sibling spans
+ * their parent, for a parent's own text beside a child span the parent, and for a span beside the text's own text the text element. An element is its own ancestor here. */
+static const tstyle * boundary_style(const tctx * t, const tstyle * before, const tstyle * after) {
+  while (before != after) {
+    if (before->depth == 0 && after->depth == 0) {
+      return before; /* two roots do not occur: one text has one element at its root */
+    }
+    if (before->depth >= after->depth) {
+      before = &t->styles[before->parent];
+    }
+    else {
+      after = &t->styles[after->parent];
+    }
+  }
+  return before;
+}
+
+/* The paragraph's options. The spacing properties are not among them: every span is given all three (its own values, and the boundary's at its start), and the paragraph's own are only
+ * what a span that gives none takes, which no span of the lowering is. The direction is that of the chunk's first character. */
 static void options_of(const tctx * t, const tstyle * first, GLAYINLINE_ParagraphOptions * opts) {
   memset(opts, 0, sizeof *opts);
   opts->direction = first->rtl ? GFNT_BIDI_RTL : GFNT_BIDI_LTR;
   opts->white_space = GLAYINLINE_WHITE_SPACE_PRE; /* the characters are as the white-space processing left them, and one line */
   opts->writing_mode = t->vertical ? (t->vertical_lr ? GLAYINLINE_WRITING_VERTICAL_LR : GLAYINLINE_WRITING_VERTICAL_RL) : GLAYINLINE_WRITING_HORIZONTAL_TB;
-  const unsigned bits = first->autospace & (AUTOSPACE_IDEOGRAPH_ALPHA | AUTOSPACE_IDEOGRAPH_NUMERIC);
-  opts->text_autospace = (first->autospace & AUTOSPACE_AUTO) || bits == (AUTOSPACE_IDEOGRAPH_ALPHA | AUTOSPACE_IDEOGRAPH_NUMERIC) ? GLAYINLINE_TEXT_AUTOSPACE_NORMAL
-      : bits == AUTOSPACE_IDEOGRAPH_ALPHA ? GLAYINLINE_TEXT_AUTOSPACE_ALPHA
-      : bits == AUTOSPACE_IDEOGRAPH_NUMERIC ? GLAYINLINE_TEXT_AUTOSPACE_NUMERIC : GLAYINLINE_TEXT_AUTOSPACE_NONE;
-  opts->text_autospace_replace = (first->autospace & AUTOSPACE_REPLACE) != 0;
-  opts->text_autospace_size = first->autospace_size;
-  opts->text_autospace_size_set = true; /* the computed value is the initial 0.125 when nothing says otherwise, and 0 is a value */
-  if (first->trim_kind == TRIM_ALL) {
-    opts->text_spacing_trim = GLAYINLINE_TEXT_SPACING_TRIM_TRIM_ALL;
-  }
-  else if (first->trim_kind == TRIM_KEYWORDS) {
-    opts->text_spacing_trim = GLAYINLINE_TEXT_SPACING_TRIM_POSITIONS;
-    opts->text_spacing_trim_start = first->trim_start == TRIM_START_TRIM ? GLAYINLINE_TRIM_START_TRIM
-        : first->trim_start == TRIM_START_SPACE_FIRST ? GLAYINLINE_TRIM_START_SPACE_FIRST : GLAYINLINE_TRIM_START_SPACE;
-    opts->text_spacing_trim_adjacent = first->trim_adjacent == TRIM_ADJACENT_SPACE ? GLAYINLINE_TRIM_ADJACENT_SPACE : GLAYINLINE_TRIM_ADJACENT_TRIM;
-    opts->text_spacing_trim_end = first->trim_end == TRIM_END_TRIM ? GLAYINLINE_TRIM_END_TRIM
-        : first->trim_end == TRIM_END_SPACE ? GLAYINLINE_TRIM_END_SPACE : GLAYINLINE_TRIM_END_ALLOW;
-  }
-  else {
-    opts->text_spacing_trim = GLAYINLINE_TEXT_SPACING_TRIM_NORMAL; /* `auto` is the user agent's choice: `normal` */
-  }
   /* `css_px_per_unit` is left at 0 (the unit is a CSS pixel): it is read for the whole-pixel rounding of half-leading, which a line height `normal`
    * does not have, for a decoration's clearance and for the Japanese phrase model, and this layout asks for none of them. */
 }
@@ -512,12 +540,17 @@ GVEC_Result gvec_lw_text_para_make(tctx * t, size_t from, size_t to, const twrap
     return GVEC_ERR_OOM;
   }
   const tstyle * first_style = NULL;
+  const tstyle * before = NULL; /* the style of the span that comes before this one in the paragraph */
   for (size_t k = 0; k < spans; k++) {
     if (!kept[k]) {
       continue;
     }
     const tstyle * st = &t->styles[t->chars[range[2 * k]].style];
     first_style = first_style ? first_style : st;
+    /* The spacing between the last character of the span before and the first of this one is that of the element that contains the boundary (CSS Text 4): their nearest common ancestor. The
+     * first span has no boundary at its start, and the layout ignores the value it is given there. */
+    spacing_of(before ? boundary_style(t, before, st) : st, &styles[k].start_boundary);
+    before = st;
     const size_t start = p->length;
     for (size_t i = range[2 * k]; i < range[2 * k + 1]; i++) {
       const size_t n = utf8_write(layout_character(t->chars[i].cp, wrap && t->chars[i].newline), p->text + p->length);

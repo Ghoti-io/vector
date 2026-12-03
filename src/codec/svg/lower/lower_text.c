@@ -626,7 +626,7 @@ static bool word_is(const char * word, size_t n, const char * keyword) {
 
 /* `text-autospace`, `text-autospace-size` and `text-spacing-trim` (CSS Text 4), as the computed values the style layer gives them (it validates their grammars; the computed
  * value of `text-autospace` is its keywords in the order of the grammar, that of `text-spacing-trim` is `auto`, `trim-all` or the three keywords of its positions, and that of
- * `text-autospace-size` is a number). They are kept in the span's style; the text element's are handed to the paragraph layout (lower_text_shape.c). */
+ * `text-autospace-size` is a number). They are kept in the element's style, and each span of the paragraph layout gets its element's (lower_text_shape.c). */
 static GVEC_Result read_spacing(tctx * t, const GVEC_Svg_Instance * inst, tstyle * st) {
   GVEC_Svg_Style_Value v;
   bool ok;
@@ -968,6 +968,8 @@ static GVEC_Result span_style(tctx * t, const GVEC_Svg_Instance * inst, const ts
   tstyle * st = &t->styles[t->style_count];
   memset(st, 0, sizeof *st);
   st->inst = inst;
+  st->parent = parent ? (uint32_t) (parent - t->styles) : TSTYLE_ROOT;
+  st->depth = parent ? parent->depth + 1 : 0;
   GVEC_Svg_Style_Value v;
   bool ok;
   GVEC_Result r = read_style(ctx, inst, GVEC_SVG_PROP_FONT_FAMILY, &v, &ok);

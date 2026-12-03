@@ -754,8 +754,15 @@ the keywords a value leaves out taken from `trim-start trim-adjacent allow-end` 
 `space-start space-adjacent space-end`, `trim-both` is `trim-start trim-adjacent trim-end`, and `trim-end` is `trim-start trim-adjacent trim-end`. The registry computes a keyword grammar as specified,
 so `gvec_svg_get()` writes it so (`svg_get.c`); `text-autospace` is computed as the draft says, the specified keywords.
 
-The text lowering keeps the computed values of the text element's style (the first character's) and hands them to the paragraph layout, which applies them to the whole text: it takes one value of
-each for a paragraph, so a span inside the text that sets another value does not change the text's. **The initial value is the specification's `normal`**, so the text of an SVG that says nothing has
+The text lowering keeps the computed values of each element of the text and hands them to the paragraph layout for each span: a span carries those of its own element (what applies between two
+of its characters, and at the start and the end of a line at one of its characters), and the boundary at its start carries those of the innermost element that contains that boundary, which decides the
+gap and the collapse of a pair between the last character of the span before and the first of this one. CSS Text 4 gives the spacing at an element boundary to that element (under `text-autospace`) and
+states no rule for `text-spacing-trim`, so the same one is used for it. It is the nearest common ancestor of the two spans' elements in the tree of the `text`, its `tspan`, `tref`, `a` and `textPath`
+elements: for two sibling spans their parent, for a parent's own text beside a child span the parent, for a span nested two deep beside one nested one deep the element that holds both, and for a span
+beside the text's own text the `text` element. The lowering finds it from the tree it walks (each style knows the style of the element it is inside), in plain, wrapped and vertical text and on a path
+alike, and a text chunk, which is a paragraph of its own, has no boundary at its first character. Each span is given all three properties, because the style layer computes a value for each, so the
+paragraph's own values, which the layout reads only for a span that gives none, are never read. A text with no spacing declaration anywhere has the initial values at every boundary.
+**The initial value is the specification's `normal`**, so the text of an SVG that says nothing has
 space between an ideograph and a letter or a digit (an eighth of 1ic), and its CJK punctuation trimmed beside punctuation of the other kind (half an ic given up), in horizontal and in vertical text.
 What is handed over: `text-autospace` as `normal`, `no-autospace`, `ideograph-alpha` or `ideograph-numeric` (`auto` is the user agent's choice, and `normal` is one) with `insert` or `replace`
 (`text_autospace_replace`: a U+0020 between an ideograph and a letter or digit that the keywords space is replaced by the gap, and without it the gap goes only where there is no space of any kind);
@@ -764,7 +771,9 @@ faces do not); and `text-spacing-trim` as its three positions (`GLAYINLINE_TEXT_
 is `normal`'s three. **`text-autospace: punctuation` is refused**, not drawn as another value: the pinned text defines it only by "narrow no-break space (U+202F) and no-break space (U+00A0) is inserted
 where required by French typographic guidelines", and the guidelines are an archived page that is not part of the pin, so what to insert and where would be written from memory. The element is
 refused (`GVEC_LOWER_TEXT`, counted like every refusal, with the reason in its message) and draws nothing; neither pinned browser has the value. Every other value is applied, with no nearest value
-standing for one it does not have. The positions are held by `tests/unit/test_lower_text_spacing.cpp` on a line that is not wrapped, wrapped, justified and vertical.
+standing for one it does not have. The positions are held by `tests/unit/test_lower_text_spacing.cpp` on a line that is not wrapped, wrapped, justified and vertical, and the rule for the boundary by the same file's tests of ten
+nestings of two characters (siblings, a parent's text beside a child, nested spans, and a span beside the text's own text), each with the deciding value on the element that contains the boundary and
+the other value on every other, in both directions, for the gap, its size and the collapse of two marks; the line-start and line-end positions are the values of the span the mark is in.
 The browsers do not apply the two properties of the text by default: both compute `no-autospace` for the root `svg` element, Chromium (156.0.8078.47) takes only `normal` and `no-autospace` for
 `text-autospace`, Firefox (158.0.1) has no `punctuation` and no `replace`, neither has `text-autospace-size` or `text-spacing` (an unknown property computes to the empty string, probed 2026-12-02),
 Chromium has `text-spacing-trim` with the values of an older draft (`normal`, `space-all`, `trim-start`, `space-first`) and Firefox has none; the style oracle records each difference in

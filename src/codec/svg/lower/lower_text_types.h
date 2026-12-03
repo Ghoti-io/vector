@@ -48,9 +48,14 @@
 #define VARIATION_MAX 16u ///< How many axes of `font-variation-settings` a span keeps.
 #define AXES_MAX 32u      ///< How many axes of one face a location holds.
 
+/** The `parent` of the style of the text element: it is inside no element of the text. */
+#define TSTYLE_ROOT UINT32_MAX
+
 /** What a span says about the face and the line: read once for each element of the text. */
 typedef struct tstyle {
   const GVEC_Svg_Instance * inst;
+  uint32_t parent;    ///< The style of the element this one is inside, or TSTYLE_ROOT for the text element's own.
+  uint32_t depth;     ///< How many elements it is inside: 0 for the text element.
   const char ** families;
   size_t family_count;
   double size, weight, width, anchor;
@@ -89,8 +94,8 @@ typedef struct tstyle {
   bool emphasis_left;          ///< ...and `left` (else `right`).
   GVEC_Svg_Color emphasis_color; ///< `text-emphasis-color`; `currentcolor` is the waist's foreground, as `color` is.
   int combine;                 ///< `text-combine-upright`: 0 none, 1 all, or 2 to 4 for `digits` and its integer.
-  /* `text-autospace` and `text-spacing-trim` (CSS Text 4): the paragraph's, which are those of the text element (the first character's span), handed to the paragraph layout
-   * by lower_text_shape.c. same_font() leaves them out: they are not a span's, and change neither the shaping nor where a span ends. */
+  /* `text-autospace`, `text-autospace-size` and `text-spacing-trim` (CSS Text 4) of the element: its own, handed to the paragraph layout as the values of its span, and as the values
+   * of the boundary at the start of a span whose element contains that boundary (lower_text_shape.c). same_font() leaves them out: they change neither the shaping nor where a span ends. */
   unsigned autospace;          ///< `text-autospace` as AUTOSPACE_* bits: `normal` is ALPHA and NUMERIC, `no-autospace` is none, `auto` is AUTOSPACE_AUTO.
   int trim_kind;               ///< `text-spacing-trim`: TRIM_KEYWORDS (the three positions below), TRIM_AUTO or TRIM_ALL.
   int trim_start, trim_adjacent, trim_end; ///< For TRIM_KEYWORDS: the TRIM_START_*, TRIM_ADJACENT_* and TRIM_END_* of the three positions.

@@ -3,7 +3,8 @@
  *
  * `text-autospace`, `text-autospace-size` and `text-spacing-trim` (CSS Text 4, the pinned Editors' Draft) applied to the four ways the lowering lays text out: a line of text
  * that is not wrapped, text wrapped by an `inline-size`, the same justified, and vertical text. The properties are the paragraph layout's; what these tests hold is that the
- * lowering hands it each value the style layer computes, and nothing else: every expected number is arithmetic on the fixture font's advances.
+ * lowering hands it each value the style layer computes, to the span of the element it is the value of and to the boundary the element contains, and nothing else: every expected number is
+ * arithmetic on the fixture font's advances.
  *
  * The font is `Ghoti Fixture Vertical Text` of tests/data/text-diff/fonts: an ideograph (U+65E5) and the CJK brackets and full stop are 100 wide at the size 100 of these
  * tests, the letter A is 70, the digit 1 is 56, a space is 25, and the font has no U+6C34, so 1ic is the em and the gap `text-autospace` inserts is 12.5 (0.125 ic). A
@@ -211,13 +212,13 @@ TEST(LowerTextSpacingApplied, TextAutospaceSizeIsTheGapAsAMultipleOfTheIc) {
   }
 }
 
-TEST(LowerTextSpacingApplied, TextAutospaceSizeIsInheritedAndTheTextElementsValueIsTheParagraphs) {
+TEST(LowerTextSpacingApplied, TextAutospaceSizeIsInheritedFromTheRootByTheText) {
   Fonts f;
   GVEC_Lower_Options options;
   memset(&options, 0, sizeof options);
   options.fonts = f.fonts;
   Lowered l;
-  // the size is the root's (inherited by the text), and the layout takes one for the paragraph: the text element's
+  // the size is the root's, inherited by the text and by the spans in it, each of which hands the layout its own element's
   LowerSvg(Svg("width=\"4000\" height=\"4000\" font-size=\"100\" font-family=\"Ghoti Fixture Vertical Text\" style=\"text-autospace-size: 0.5\"",
                "<text x=\"0\" y=\"100\">&#x65E5;A</text>"), l, 0, 0, &options);
   GSHSCENE_Glyph_Run run;
@@ -444,6 +445,193 @@ TEST(LowerTextSpacingApplied, TheShorthandSetsTheLonghandsItNamesAndLeavesTheSiz
     const Laid size_kept = Lay(f, way, "text-autospace-size: 0.5; text-spacing: ideograph-alpha", kMixed);
     // text-spacing does not set text-autospace-size: the 0.5 stands
     EXPECT_MOVED(size_kept, base, (std::vector<double>{0, 50, 100, 100, 100}));
+  }
+}
+
+// ---- The spacing properties per span (CSS Text 4: the spacing at an element boundary is the innermost element's that contains it) -----------------------------------------
+
+namespace {
+
+/** `body` with each of `{1}` and `{2}` (the two characters a boundary lies between) and `{P}`, `{Q}` and `{R}` (the styles of three spans) replaced. */
+std::string Fill(std::string body, const std::string & first, const std::string & second, const std::string & p, const std::string & q, const std::string & r) {
+  const std::pair<const char *, const std::string *> tokens[] = {{"{1}", &first}, {"{2}", &second}, {"{P}", &p}, {"{Q}", &q}, {"{R}", &r}};
+  for (const auto & token : tokens) {
+    for (size_t at = body.find(token.first); at != std::string::npos; at = body.find(token.first, at + token.second->size())) {
+      body.replace(at, 3, *token.second);
+    }
+  }
+  return body;
+}
+
+/** Where the boundary between the first and the second character of a body lies in the element tree, and so whose values decide it. */
+struct Nesting {
+  const char * name;
+  const char * body;      ///< Two characters, {1} and {2}, in spans of the styles {P}, {Q} and {R}, in the text of the style `text_style`.
+  char decides;           ///< The element whose value decides the boundary: 'T' the text, or 'P', 'Q' or 'R'.
+};
+
+const Nesting kNestings[] = {
+    {"sibling spans: their parent, the text", "<tspan style=\"{P}\">{1}</tspan><tspan style=\"{Q}\">{2}</tspan>", 'T'},
+    {"the text's own text, then a child span: the text", "{1}<tspan style=\"{P}\">{2}</tspan>", 'T'},
+    {"a child span, then the text's own text: the text", "<tspan style=\"{P}\">{1}</tspan>{2}", 'T'},
+    {"two spans inside one: that one", "<tspan style=\"{P}\"><tspan style=\"{Q}\">{1}</tspan><tspan style=\"{R}\">{2}</tspan></tspan>", 'P'},
+    {"a span's own text, then a span inside it: the outer", "<tspan style=\"{P}\">{1}<tspan style=\"{Q}\">{2}</tspan></tspan>", 'P'},
+    {"a span inside a span, then that span's own text: the outer", "<tspan style=\"{P}\"><tspan style=\"{Q}\">{1}</tspan>{2}</tspan>", 'P'},
+    {"the end of a nested span and a sibling of its parent: the text", "<tspan style=\"{P}\"><tspan style=\"{Q}\">{1}</tspan></tspan><tspan style=\"{R}\">{2}</tspan>", 'T'},
+    {"the text's own text, then a span nested twice: the text", "{1}<tspan style=\"{P}\"><tspan style=\"{Q}\">{2}</tspan></tspan>", 'T'},
+    {"two spans that are siblings of different depth: their parent", "<tspan style=\"{P}\"><tspan style=\"{Q}\">{1}</tspan></tspan><tspan style=\"{R}\"><tspan style=\"{P}\">{2}</tspan></tspan>", 'T'},
+    {"one span's whole text: its own", "<tspan style=\"{P}\">{1}{2}</tspan>", 'P'},
+};
+
+/**
+ * Each nesting, once with the value that decides the boundary set on the element that decides it and the other value on all the others, and once the other way round:
+ * the boundary has the value of the element that contains it and no other's. `on` is the value that has an effect and `off` the one that has none, and `moves` is how far
+ * each glyph of the text is moved by the effect, from where `off` puts it (`tail` is a character after the two, in the text's own text, which a mark that gives up room shows in).
+ */
+void ExpectTheContainingElementDecides(Fonts & f, const char * property, const char * on, const char * off, const std::string & first, const std::string & second,
+    const std::vector<double> & moves, const std::string & tail = "", const std::string & text_extra = "") {
+  for (const Way way : {Way::Plain, Way::Wrapped, Way::Vertical}) {  // justification does not enter into where a boundary lies
+    for (const Nesting & nesting : kNestings) {
+      const std::string off_style = std::string(property) + ": " + off;
+      const Laid base = Lay(f, way, text_extra + off_style, Fill(nesting.body, first, second, off_style, off_style, off_style) + tail);
+      for (const bool effect : {true, false}) {
+        const std::string yes = std::string(property) + ": " + (effect ? on : off);
+        const std::string no = std::string(property) + ": " + (effect ? off : on);
+        // the deciding element has `yes`; every other element has `no`
+        auto value = [&](char who) { return who == nesting.decides ? yes : no; };
+        const std::string text_style = text_extra + value('T');
+        const std::string body = Fill(nesting.body, first, second, value('P'), value('Q'), value('R')) + tail;
+        const Laid got = Lay(f, way, text_style, body);
+        SCOPED_TRACE(std::string(Name(way)) + ", " + nesting.name + ", " + property + ": " + on + " against " + off + (effect ? ", on at its element" : ", off at its element"));
+        EXPECT_MOVED(got, base, (effect ? moves : std::vector<double>(moves.size(), 0)));
+      }
+    }
+  }
+}
+
+}  // namespace
+
+TEST(LowerTextSpacingSpans, TheGapBetweenAnIdeographAndALetterIsTheContainingElementsAndNoOthers) {
+  Fonts f;
+  ExpectTheContainingElementDecides(f, "text-autospace", "normal", "no-autospace", "&#x65E5;", "A", {0, 12.5});
+  ExpectTheContainingElementDecides(f, "text-autospace", "ideograph-alpha", "no-autospace", "&#x65E5;", "A", {0, 12.5});
+  ExpectTheContainingElementDecides(f, "text-autospace", "ideograph-numeric", "no-autospace", "&#x65E5;", "1", {0, 12.5});
+}
+
+TEST(LowerTextSpacingSpans, TheGapAtABoundaryReadsTheLetterFirstToo) {
+  Fonts f;
+  ExpectTheContainingElementDecides(f, "text-autospace", "normal", "no-autospace", "A", "&#x65E5;", {0, 12.5});
+}
+
+TEST(LowerTextSpacingSpans, TheSizeOfTheGapIsTheContainingElementsToo) {
+  Fonts f;
+  ExpectTheContainingElementDecides(f, "text-autospace-size", "0.5", "0", "&#x65E5;", "A", {0, 50});
+  ExpectTheContainingElementDecides(f, "text-autospace-size", "1", "0.125", "&#x65E5;", "1", {0, 87.5});
+}
+
+TEST(LowerTextSpacingSpans, WithinOneSpanItsOwnValueSpacesTwoOfItsCharacters) {
+  Fonts f;
+  for (const Way way : kWays) {
+    const Laid base = Lay(f, way, "text-autospace: no-autospace", "<tspan>&#x65E5;A</tspan>");
+    const Laid spaced = Lay(f, way, "text-autospace: no-autospace", "<tspan style=\"text-autospace: normal\">&#x65E5;A</tspan>");
+    const Laid unspaced = Lay(f, way, "text-autospace: normal", "<tspan style=\"text-autospace: no-autospace\">&#x65E5;A</tspan>");
+    EXPECT_NEAR(Moved(spaced, base)[1], 12.5, 1e-6) << Name(way);
+    EXPECT_NEAR(Moved(unspaced, base)[1], 0, 1e-6) << Name(way);
+  }
+}
+
+TEST(LowerTextSpacingSpans, AValueNoElementGivesIsTheInitialOne) {
+  Fonts f;
+  for (const Way way : kWays) {
+    const Laid base = Lay(f, way, "text-autospace: no-autospace", "&#x65E5;A");
+    // nothing is declared anywhere: the initial `normal`, between spans as within one
+    EXPECT_NEAR(Moved(Lay(f, way, "", "<tspan>&#x65E5;</tspan><tspan>A</tspan>"), base)[1], 12.5, 1e-6) << Name(way);
+    EXPECT_NEAR(Moved(Lay(f, way, "", "<tspan>&#x65E5;A</tspan>"), base)[1], 12.5, 1e-6) << Name(way);
+    // `initial` on the span that has the second character is `normal` for the span, and the text's own value stays the boundary's
+    EXPECT_NEAR(Moved(Lay(f, way, "text-autospace: no-autospace", "&#x65E5;<tspan style=\"text-autospace: initial\">A</tspan>"), base)[1], 0, 1e-6) << Name(way);
+    EXPECT_NEAR(Moved(Lay(f, way, "text-autospace: no-autospace", "<tspan style=\"text-autospace: initial\">&#x65E5;A</tspan>"), base)[1], 12.5, 1e-6) << Name(way);
+  }
+}
+
+TEST(LowerTextSpacingSpans, TheTrimOfTwoMarksBesideEachOtherIsTheContainingElementsAndNoOthers) {
+  Fonts f;
+  const std::string off = "text-autospace: no-autospace; ";
+  // a full stop and an opening bracket: the bracket gives up half an ic where the pair collapses, which moves what follows it (an ideograph, in the text's own text)
+  ExpectTheContainingElementDecides(f, "text-spacing-trim", "trim-adjacent", "space-adjacent", "&#x3002;", "&#x300C;", {0, 0, -50}, "&#x65E5;", off);
+  ExpectTheContainingElementDecides(f, "text-spacing-trim", "normal", "space-all", "&#x3002;", "&#x300C;", {0, 0, -50}, "&#x65E5;", off);
+  // and a closing mark beside a closing one: the first gives up half an ic, which moves the second and what follows it
+  ExpectTheContainingElementDecides(f, "text-spacing-trim", "trim-adjacent", "space-adjacent", "&#x300D;", "&#x3002;", {0, -50, -50}, "&#x65E5;", off);
+}
+
+namespace {
+
+/** A text of an opening bracket and an ideograph, the bracket in a span of `inner` (or the text's own, when `inner` is empty), the text of `outer`. */
+double SecondGlyphAtTheStart(Fonts & f, Way way, const std::string & outer, const std::string & inner, bool ideograph_in_span = false) {
+  std::string body = inner.empty() ? "&#x300C;&#x65E5;" : "<tspan style=\"" + inner + "\">&#x300C;</tspan>&#x65E5;";
+  if (ideograph_in_span) {
+    body = "&#x300C;<tspan style=\"" + inner + "\">&#x65E5;</tspan>";
+  }
+  const Laid got = Lay(f, way, "text-autospace: no-autospace; " + outer, body);
+  EXPECT_EQ(got.glyphs.size(), (size_t) 2) << Name(way);
+  return got.glyphs.size() == 2 ? got.glyphs[1].along - got.glyphs[0].along : -1;
+}
+
+}  // namespace
+
+TEST(LowerTextSpacingSpans, AnOpeningMarkAtTheStartOfALineIsTrimmedByTheValueOfItsOwnSpan) {
+  Fonts f;
+  for (const Way way : {Way::Plain, Way::Wrapped, Way::Vertical}) {
+    SCOPED_TRACE(Name(way));
+    EXPECT_NEAR(SecondGlyphAtTheStart(f, way, "text-spacing-trim: space-start", ""), 100, 1e-6);
+    EXPECT_NEAR(SecondGlyphAtTheStart(f, way, "text-spacing-trim: trim-start", ""), 50, 1e-6);
+    // the mark's own span decides, not the text's
+    EXPECT_NEAR(SecondGlyphAtTheStart(f, way, "text-spacing-trim: space-start", "text-spacing-trim: trim-start"), 50, 1e-6);
+    EXPECT_NEAR(SecondGlyphAtTheStart(f, way, "text-spacing-trim: trim-start", "text-spacing-trim: space-start"), 100, 1e-6);
+    // and not that of the span of the character after it
+    EXPECT_NEAR(SecondGlyphAtTheStart(f, way, "text-spacing-trim: space-start", "text-spacing-trim: trim-start", true), 100, 1e-6);
+    EXPECT_NEAR(SecondGlyphAtTheStart(f, way, "text-spacing-trim: trim-start", "text-spacing-trim: space-start", true), 50, 1e-6);
+  }
+}
+
+TEST(LowerTextSpacingSpans, TheStartOfASecondLineIsTrimmedByTheValueOfTheSpanTheMarkIsIn) {
+  Fonts f;
+  // two lines of 300: the second begins with the opening bracket, in a span of its own
+  const std::string a = "&#x65E5;&#x65E5;&#x65E5;";
+  for (const Way way : {Way::Wrapped, Way::Justified}) {
+    SCOPED_TRACE(Name(way));
+    const Laid trimmed = Lay(f, way, "inline-size: 300px; text-spacing-trim: space-start", a + "<tspan style=\"text-spacing-trim: trim-start\">&#x300C;</tspan>&#x65E5;", 300);
+    const Laid spaced = Lay(f, way, "inline-size: 300px; text-spacing-trim: trim-start", a + "<tspan style=\"text-spacing-trim: space-start\">&#x300C;</tspan>&#x65E5;", 300);
+    ASSERT_EQ(trimmed.glyphs.size(), (size_t) 5);
+    ASSERT_EQ(spaced.glyphs.size(), (size_t) 5);
+    EXPECT_EQ(FirstLine(trimmed), (size_t) 3);
+    EXPECT_NEAR(trimmed.glyphs[4].along - trimmed.glyphs[3].along, 50, 1e-6);
+    EXPECT_NEAR(spaced.glyphs[4].along - spaced.glyphs[3].along, 100, 1e-6);
+  }
+}
+
+TEST(LowerTextSpacingSpans, AClosingMarkAtTheEndOfALineIsTrimmedByTheValueOfItsOwnSpan) {
+  Fonts f;
+  const std::string six = "&#x65E5;&#x65E5;&#x65E5;&#x65E5;&#x65E5;&#x65E5;";
+  for (const Way way : {Way::Plain, Way::Vertical}) {
+    SCOPED_TRACE(Name(way));
+    // the line is anchored at its end, so a mark trimmed at the end moves all of it by half an ic
+    const Laid base = Lay(f, way, "text-spacing-trim: space-all", six + "&#x3002;", 0, "end");
+    const Laid mark = Lay(f, way, "text-spacing-trim: space-end", six + "<tspan style=\"text-spacing-trim: trim-end\">&#x3002;</tspan>", 0, "end");
+    const Laid text = Lay(f, way, "text-spacing-trim: trim-end", six + "<tspan style=\"text-spacing-trim: space-end\">&#x3002;</tspan>", 0, "end");
+    const Laid before = Lay(f, way, "text-spacing-trim: space-end", "<tspan style=\"text-spacing-trim: trim-end\">" + six + "</tspan>&#x3002;", 0, "end");
+    EXPECT_MOVED(mark, base, (std::vector<double>{50, 50, 50, 50, 50, 50, 50}));
+    EXPECT_MOVED(text, base, (std::vector<double>{0, 0, 0, 0, 0, 0, 0}));
+    EXPECT_MOVED(before, base, (std::vector<double>{0, 0, 0, 0, 0, 0, 0}));
+  }
+  // wrapped: a line of 650, and allow-end trims the mark only so that it fits: 700 do not, 650 with the mark trimmed do, and space-end never trims
+  const std::string text = six + "&#x3002;";
+  for (const Way way : {Way::Wrapped, Way::Justified}) {
+    SCOPED_TRACE(Name(way));
+    const std::string longer = way == Way::Wrapped ? text : text + "&#x65E5;&#x65E5;&#x65E5;";
+    const std::string size = way == Way::Wrapped ? "; inline-size: 650px" : "";
+    EXPECT_EQ(FirstLine(Lay(f, way, "text-spacing-trim: allow-end" + size, six + "<tspan style=\"text-spacing-trim: space-end\">&#x3002;</tspan>" + (way == Way::Wrapped ? "" : "&#x65E5;&#x65E5;&#x65E5;"), 650)), (size_t) 5);
+    EXPECT_EQ(FirstLine(Lay(f, way, "text-spacing-trim: space-end" + size, six + "<tspan style=\"text-spacing-trim: allow-end\">&#x3002;</tspan>" + (way == Way::Wrapped ? "" : "&#x65E5;&#x65E5;&#x65E5;"), 650)), (size_t) 7);
+    EXPECT_EQ(FirstLine(Lay(f, way, "text-spacing-trim: allow-end" + size, longer, 650)), (size_t) 7);
   }
 }
 
