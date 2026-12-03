@@ -590,7 +590,7 @@ TEST(LowerTextWrap, APathOfItsOwnTransformIsTheShapeWhereTheTransformPutsIt) {
 TEST(LowerTextWrap, AnEvenOddShapeHasAHole) {
   Fonts f;
   // a square with a square cut out of its middle: the text goes in the ring, not across the hole. The hole reaches the top and the bottom, so the layout's first
-  // probe of a line box, which has no height, meets two stretches: this is the case that keeps the probe of no height at one grid step (lower_text_flow.c)
+  // probe of a line box, which has no height, meets two stretches there, and the shape answers it with both (the flow is given the shape's own answer)
   auto g = Flowed(f, "<path id=\"p\" fill-rule=\"evenodd\" d=\"M0 0H400V200H0Z M100 0H300V200H100Z\"/>", "style=\"shape-inside: url(#p)\"", "A A A");
   ASSERT_EQ(g.size(), (size_t) 3);  // the spaces at the ends of lines are dropped
   for (const Glyph & glyph : g) {

@@ -1090,7 +1090,7 @@ PLANTS += [
     ('WR24', FL, '  w->strut = true;', '  w->strut = false;', 'a line of a wrapped text has no strut of the text element'),
     ('WR25', TS, '      if (!st->emphasis || !(st->size > 0)) {', '      if (true) {', 'the marks of a wrapped text take no room in its lines'),
     ('WF1', FL, '      flow.policy = GLAYINLINE_FLOW_STOP; /* the text that does not fit in the shape is not drawn */', '      flow.policy = GLAYINLINE_FLOW_PROGRESS;', 'the text that does not fit the shape is drawn over its edge'),
-    ('WF3', FL, '  return glayinline_shape_boxes(f->shape, top, height > 0 ? height : f->step, segments, capacity, count, next_top);', '  return glayinline_shape_boxes(f->shape, top, height, segments, capacity, count, next_top);', 'a line that begins at the shape\'s top edge is put a step below it'),
+    ('WF3', FL, '      flow.top = top;\n', '      flow.top = top + 1;\n', 'a line that begins at the shape\'s top edge is put a unit below it'),
     ('AR3', "src/codec/svg/lower/lower_text_area.c", '  out->even_odd = even_odd;', '  out->even_odd = even_odd && false;', 'an even-odd shape has no hole'),
     ('AR4', "src/codec/svg/lower/lower_text_area.c", '        fy = -x;\n      }', '        fy = x;\n      }', 'the columns of vertical text start at the left'),
     ('AR5', "src/codec/svg/lower/lower_text_area.c", '      if (t->vertical_lr) {\n        fy = -fy;\n      }', '      if (false) {\n        fy = -fy;\n      }', 'the shape of vertical-lr text is not mirrored'),

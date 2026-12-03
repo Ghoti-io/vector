@@ -287,23 +287,6 @@ static GVEC_Result read_flow(tctx * t, const GVEC_Svg_Instance * inst, wrap_prop
   return GVEC_OK;
 }
 
-/* The shape as the line boxes the layout asks for. The layout's first question about a line box is about its position alone (a height of nothing). The shape
- * answers a box of no height on the shape's top or bottom edge as it answers a box of any height there (layout-inline 1d029f5: a line that begins on the top edge is
- * not pushed down, an exact-fit last line is kept), but its answer for a box of no height at a height where the inside has more than one stretch is wrong (measured at
- * 8131e38: the ring of an even-odd path with a hole, asked at y = 100 with no height, gives two stretches that both begin at 0, which the layout refuses as an
- * invalid band, and a probe at a height of nothing at a hole's own edge gives one stretch where a box of one unit gives two). A probe of no height is therefore asked at
- * the height of one grid step of the shape, which differs from the true answer only where the shape changes within that step; every box the lines are placed in is
- * asked again at its own height, which the shape answers as it should. When the shape answers a box of no height as it does one of any height, this goes. */
-typedef struct flow_shape {
-  GLAYINLINE_Shape * shape;
-  double step; ///< The shape's grid step.
-} flow_shape;
-
-static GLAYINLINE_Result flow_boxes(void * ctx, double top, double height, GLAYINLINE_Segment * segments, size_t capacity, size_t * count, double * next_top) {
-  const flow_shape * f = ctx;
-  return glayinline_shape_boxes(f->shape, top, height > 0 ? height : f->step, segments, capacity, count, next_top);
-}
-
 /* Where the frame of the lowering has the line's baseline (the central axis of a column) given the layout's own coordinates: the layout's frame is physical, the
  * lowering's is a horizontal one that vertical text is turned a quarter into (down the column is +x, and the page's x is -y, whichever way the columns go). */
 static double frame_across(const tctx * t, const GLAYINLINE_Layout * layout, double across) {
@@ -373,9 +356,8 @@ GVEC_Result gvec_lw_text_flow(tctx * t, const GVEC_Svg_Instance * inst, tglyph *
     if (lr == GLAYINLINE_OK) {
       GLAYINLINE_FlowOptions flow;
       memset(&flow, 0, sizeof flow);
-      flow_shape adapter = {shape, glayinline_shape_grid(shape)};
-      flow.boxes = flow_boxes;
-      flow.ctx = &adapter;
+      flow.boxes = glayinline_shape_boxes; /* a box of no height is answered as the shape answers it: the layout's first question about a line is about its position alone */
+      flow.ctx = shape;
       flow.top = top;
       flow.policy = GLAYINLINE_FLOW_STOP; /* the text that does not fit in the shape is not drawn */
       flow.block_limit = bottom;
