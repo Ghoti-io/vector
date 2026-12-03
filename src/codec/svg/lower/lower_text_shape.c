@@ -340,6 +340,7 @@ static GVEC_Result span_of(tctx * t, const GVEC_Svg_Element * e, size_t first, s
   out->face_count = face_count;
   out->size = st->size;
   out->language = st->language;
+  out->content_language = st->content_language;
   spacing_of(st, &out->spacing); /* the element's own, for what lies inside the span; the boundary at its start is given where the spans are laid out in order (gvec_lw_text_para_make) */
   out->start_boundary = out->spacing;
   out->features = feature_count ? features : NULL;

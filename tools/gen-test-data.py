@@ -28,6 +28,9 @@ CORPUS_LOWER = os.path.join(ROOT, "tests", "fuzz", "corpus", "lower")
 CORPUS_RESOLVER = os.path.join(ROOT, "tests", "fuzz", "corpus", "resolver")
 LOWER_FIXTURES = os.path.join(ROOT, "tests", "data", "svg-lower")
 FONTS = os.path.join(ROOT, "tests", "data", "fonts")
+# Faces that only the tests which name them scan: the text layout dump (tests/ref-text) scans the others, and a character that several faces have is
+# taken from the first, so a face with CJK punctuation is kept out of that directory.
+LANG_FONTS = os.path.join(ROOT, "tests", "data", "lang-fonts")
 
 SVG_NS = "http://www.w3.org/2000/svg"
 MINIMAL = ('<svg xmlns="%s" width="10" height="10"/>\n' % SVG_NS).encode()
@@ -423,16 +426,22 @@ def lower_corpus():
     return c
 
 
-def test_font(bold, variable=False):
+def test_font(bold, variable=False, cjk=False):
     """A TrueType font of boxes, for the text tests: every character of ASCII from space to tilde maps to a glyph that is a rectangle as
     wide as the glyph's advance less 50 units each side and as high as its code point says, so a shaped line is checked by arithmetic and
     needs no real font. The bold face is wider (700 against 600 units) and says so in `OS/2`, so matching by weight has two faces to pick.
     The variable face has the capital letters only, and five axes (`wght` 100 to 900 from 400, `wdth` 50 to 200 from 100, `slnt` -90 to 90
     from 0, `ital` 0 to 1, `opsz` 6 to 72 from 72) that move the right edge of every box and its advance, by the units `moves` names at the
-    end of each axis, so a location is read off a glyph's advance."""
+    end of each axis, so a location is read off a glyph's advance.
+    The CJK face (`cjk`) has the characters of the content-language tests and no others, each a box of a whole em: the ideograph U+65E5, the
+    ideographic full stop U+3002, the fullwidth colon U+FF1A and the corner brackets U+300C and U+300D. Which of them a text-spacing-trim
+    rule treats as a closing mark or a middle dot depends on the content language, so a language is read off a glyph's position."""
     upem = 1000
     first, last = (65, 90) if variable else (32, 126)
     advance = 700 if bold else 600
+    if cjk:
+        first, last = 0x3002, 0xFF1A
+        advance = 1000
     glyphs = [b""]  # .notdef is filled in below
     widths = [advance]
 
@@ -445,7 +454,8 @@ def test_font(bold, variable=False):
         return out + (b"\0" if len(out) % 2 else b"")
 
     glyphs[0] = box(50, 0, advance - 50, 700)
-    for cp in range(first, last + 1):
+    cjk_cps = (0x3002, 0x300C, 0x300D, 0x65E5, 0xFF1A)
+    for cp in (cjk_cps if cjk else range(first, last + 1)):
         if cp == 32:
             glyphs.append(b"")
             widths.append(300)
@@ -453,7 +463,7 @@ def test_font(bold, variable=False):
             glyphs.append(box(50, 0, advance - 50, 400 + (cp % 8) * 50))
             widths.append(advance)
     ideograph = None
-    if not variable:
+    if not variable and not cjk:
         # one ideograph (U+4EBA, of the line-break class ID), after the ASCII range, so that the breaks between letters of that class can be tested
         ideograph = len(glyphs)
         glyphs.append(box(50, 0, advance - 50, 700))
@@ -471,14 +481,19 @@ def test_font(bold, variable=False):
     loca_t = b"".join(struct.pack(">H", o // 2) for o in loca)
     # cmap format 4: one segment for the ASCII range, one for the end mark.
     seg = [(first, last, (1 - first) & 0xFFFF)] + ([(0x4EBA, 0x4EBA, (ideograph - 0x4EBA) & 0xFFFF)] if ideograph else []) + [(0xFFFF, 0xFFFF, 1)]
+    if cjk:
+        seg = [(cp, cp, (1 + k - cp) & 0xFFFF) for k, cp in enumerate(cjk_cps)] + [(0xFFFF, 0xFFFF, 1)]
     sub = struct.pack(">HHHHHHH", 4, 16 + 8 * len(seg), 0, 2 * len(seg), 4, 1, 0)
+    if cjk:
+        pow2 = 1 << (len(seg).bit_length() - 1)  # the binary search fields of a format 4 subtable
+        sub = struct.pack(">HHHHHHH", 4, 16 + 8 * len(seg), 0, 2 * len(seg), 2 * pow2, pow2.bit_length() - 1, 2 * len(seg) - 2 * pow2)
     sub += b"".join(struct.pack(">H", e) for _, e, _ in seg) + struct.pack(">H", 0)
     sub += b"".join(struct.pack(">H", b) for b, _, _ in seg)
     sub += b"".join(struct.pack(">H", d) for _, _, d in seg)
     sub += b"".join(struct.pack(">H", 0) for _ in seg)
     cmap = struct.pack(">HH", 0, 1) + struct.pack(">HHI", 3, 1, 12) + sub
     style = "Bold" if bold else "Regular"
-    family = "Vector Test Variable" if variable else "Vector Test"
+    family = "Vector Test Variable" if variable else "Vector Test CJK" if cjk else "Vector Test"
 
     def name_rec(nid, text):
         return (3, 1, 0x409, nid, text.encode("utf-16-be"))
@@ -574,6 +589,10 @@ def font_fixtures():
     return {"vector-test.ttf": test_font(False), "vector-test-bold.ttf": test_font(True), "vector-test-variable.ttf": test_font(False, True)}
 
 
+def lang_font_fixtures():
+    return {"vector-test-cjk.ttf": test_font(False, False, True)}
+
+
 def resolver_corpus():
     """The resolver fuzzer's seeds: a byte for the limits (the low nibble the most resources minus one, the high nibble the depth minus one), a byte for
     the instances minus one, a document, a NUL, then the script of the resolver's answers: a status byte (0 and 1 OK, 2 refused, 3 not found, 4 failed, 5 a
@@ -642,7 +661,7 @@ def main():
     fx = fixtures()
     bad = (write_all(DATA, fx, check) + write_all(CORPUS, corpus(fx), check) + write_all(CORPUS_STYLE, style_corpus(), check) +
            write_all(CORPUS_LOWER, lower_corpus(), check) + write_all(CORPUS_RESOLVER, resolver_corpus(), check) +
-           write_all(FONTS, font_fixtures(), check))
+           write_all(FONTS, font_fixtures(), check) + write_all(LANG_FONTS, lang_font_fixtures(), check))
     if check:
         if bad:
             for b in bad:

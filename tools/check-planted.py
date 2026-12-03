@@ -1197,6 +1197,21 @@ PLANTS += [
     ('SPB7', 'src/codec/svg/lower/lower_text_shape.c', '    out->text_spacing_trim_start = st->trim_start == TRIM_START_TRIM ? GLAYINLINE_TRIM_START_TRIM', '    out->text_spacing_trim_start = st->trim_start == TRIM_START_TRIM + 7 ? GLAYINLINE_TRIM_START_TRIM', 'trim-start of a span is handed over as space-start'),
     ('SPB8', 'src/codec/svg/lower/lower_text_shape.c', '    out->text_spacing_trim_end = st->trim_end == TRIM_END_TRIM ? GLAYINLINE_TRIM_END_TRIM', '    out->text_spacing_trim_end = st->trim_end == TRIM_END_TRIM + 7 ? GLAYINLINE_TRIM_END_TRIM', 'trim-end of a span is handed over as allow-end'),
     ('SPB9', 'src/codec/svg/lower/lower_text.c', '  st->depth = parent ? parent->depth + 1 : 0;', '  st->depth = parent ? 1 : 0;', 'the spans nested two deep are as deep as the ones nested one deep'),
+    # The content language a span hands the paragraph layout (the class of the colon and dot marks of CJK text under text-spacing-trim)
+    ('LCL1', 'src/codec/svg/lower/lower_text_shape.c', '  out->content_language = st->content_language;\n', '', 'the content language of a span is not handed to the layout'),
+    ('LCL2', 'src/codec/svg/lower/lower_text.c', '    st->content_language = content_language_of(tag, n);\n', '', 'the content language of a span is not read from its lang'),
+    ('LCL3', 'src/codec/svg/lower/lower_text.c', '    return GLAYINLINE_CONTENT_LANGUAGE_JAPANESE;', '    return GLAYINLINE_CONTENT_LANGUAGE_UNSPECIFIED;', 'ja is no language of the layout'),
+    ('LCL4', 'src/codec/svg/lower/lower_text.c', '    return GLAYINLINE_CONTENT_LANGUAGE_KOREAN;', '    return GLAYINLINE_CONTENT_LANGUAGE_UNSPECIFIED;', 'ko is no language of the layout'),
+    ('LCL5', 'src/codec/svg/lower/lower_text.c', '    if (len == 4 && strncasecmp(sub, "Hant", 4) == 0) {', '    if (len == 4 && strncasecmp(sub, "Hanx", 4) == 0) {', 'the script Hant is not Traditional Chinese'),
+    ('LCL6', 'src/codec/svg/lower/lower_text.c', '    if (len == 4 && strncasecmp(sub, "Hans", 4) == 0) {', '    if (len == 4 && strncasecmp(sub, "Hanx", 4) == 0) {', 'the script Hans does not outrank a Traditional region'),
+    ('LCL7', 'src/codec/svg/lower/lower_text.c', 'strncasecmp(sub, "TW", 2) == 0 ||', 'strncasecmp(sub, "XX", 2) == 0 ||', 'the region TW is not Traditional Chinese'),
+    ('LCL8', 'src/codec/svg/lower/lower_text.c', '|| strncasecmp(sub, "HK", 2) == 0 ||', '|| strncasecmp(sub, "XX", 2) == 0 ||', 'the region HK is not Traditional Chinese'),
+    ('LCL9', 'src/codec/svg/lower/lower_text.c', '|| strncasecmp(sub, "MO", 2) == 0)) {', '|| strncasecmp(sub, "XX", 2) == 0)) {', 'the region MO is not Traditional Chinese'),
+    ('LCL10', 'src/codec/svg/lower/lower_text.c', '    if (len == 1) {\n      break;', '    if (len == 100) {\n      break;', 'what follows a singleton is read as a script or a region'),
+    ('LCL11', 'src/codec/svg/lower/lower_text.c', '  if (k == 2 && strncasecmp(tag, "ko", 2) == 0) {', '  if (strncasecmp(tag, "ko", 2) == 0) {', 'a tag that begins with the letters of ko is Korean'),
+    ('LCL12', 'src/codec/svg/lower/lower_text.c', "  size_t k = 0;\n  while (k < n && tag[k] != '-' && tag[k] != '_') {\n    k++;\n  }\n  if (k == 2 && strncasecmp(tag, \"ja\", 2) == 0) {", "  size_t k = 0;\n  while (k < n && tag[k] != '-') {\n    k++;\n  }\n  if (k == 2 && strncasecmp(tag, \"ja\", 2) == 0) {", 'an underscore does not end the primary language subtag'),
+    ('LCL13', 'src/codec/svg/lower/lower_text.c', '  return traditional_region ? GLAYINLINE_CONTENT_LANGUAGE_CHINESE_TRADITIONAL : GLAYINLINE_CONTENT_LANGUAGE_CHINESE_SIMPLIFIED;', '  (void) traditional_region;\n  return GLAYINLINE_CONTENT_LANGUAGE_CHINESE_SIMPLIFIED;', 'a Traditional region is read as Simplified Chinese'),
+    ('LCL14', 'src/codec/svg/lower/lower_text.c', '    if (len == 4 && strncasecmp(sub, "Hant", 4) == 0) {\n      return GLAYINLINE_CONTENT_LANGUAGE_CHINESE_TRADITIONAL;', '    if (len == 4 && strncasecmp(sub, "Hant", 4) == 0) {\n      return GLAYINLINE_CONTENT_LANGUAGE_CHINESE_SIMPLIFIED;', 'Hant is read as Simplified Chinese'),
 ]
 
 

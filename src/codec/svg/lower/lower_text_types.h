@@ -69,6 +69,7 @@ typedef struct tstyle {
   int shift_sub, shift_super; ///< How many of them are `sub` and `super`: the face says how far each is.
   int italic;
   GFNT_Tag language;  ///< The OpenType language system of the text's `lang`, or 0.
+  GLAYINLINE_ContentLanguage content_language; ///< Which of the languages the layout's rules for CJK punctuation and Japanese line breaking know the text's `lang` is, or none.
   int tailoring;      ///< The case tailoring of that language (GUNI_LANG_*).
   int orientation;    ///< `text-orientation` in vertical text: 0 mixed, 1 upright, 2 sideways.
   double oblique;     ///< The angle of `font-style: oblique`, in degrees (14 when the style gives none).

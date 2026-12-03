@@ -818,10 +818,55 @@ static GVEC_Result read_variations(tctx * t, const GVEC_Svg_Instance * inst, tst
   return GVEC_OK;
 }
 
+/* The content language of a BCP 47 tag, as the paragraph layout's rules take it (they treat the colon and dot marks of CJK text by it under `text-spacing-trim`, and Japanese
+ * has its own phrase model): the primary language subtag `ja`, `ko` or `zh`, and for `zh` the script (`Hant` is Traditional Chinese, `Hans` Simplified), else the region (Taiwan,
+ * Hong Kong and Macao are Traditional, every other region Simplified), else Simplified, which is also what the layout reads where no language is given. A tag with another
+ * primary subtag (`kok`, which begins with the letters of Korean, among them) gives none. The subtags are compared without regard to case, and `_` is read as `-`. */
+static GLAYINLINE_ContentLanguage content_language_of(const char * tag, size_t n) {
+  size_t k = 0;
+  while (k < n && tag[k] != '-' && tag[k] != '_') {
+    k++;
+  }
+  if (k == 2 && strncasecmp(tag, "ja", 2) == 0) {
+    return GLAYINLINE_CONTENT_LANGUAGE_JAPANESE;
+  }
+  if (k == 2 && strncasecmp(tag, "ko", 2) == 0) {
+    return GLAYINLINE_CONTENT_LANGUAGE_KOREAN;
+  }
+  if (k != 2 || strncasecmp(tag, "zh", 2) != 0) {
+    return GLAYINLINE_CONTENT_LANGUAGE_UNSPECIFIED;
+  }
+  bool traditional_region = false;
+  for (size_t at = k; at < n;) {
+    size_t end = at + 1; /* the subtag after the separator at `at` */
+    while (end < n && tag[end] != '-' && tag[end] != '_') {
+      end++;
+    }
+    const char * sub = tag + at + 1;
+    const size_t len = end - at - 1;
+    if (len == 1) {
+      break; /* a singleton begins an extension or a private use: nothing after it is a script or a region */
+    }
+    if (len == 4 && strncasecmp(sub, "Hant", 4) == 0) {
+      return GLAYINLINE_CONTENT_LANGUAGE_CHINESE_TRADITIONAL;
+    }
+    if (len == 4 && strncasecmp(sub, "Hans", 4) == 0) {
+      return GLAYINLINE_CONTENT_LANGUAGE_CHINESE_SIMPLIFIED;
+    }
+    if (len == 2 && (strncasecmp(sub, "TW", 2) == 0 || strncasecmp(sub, "HK", 2) == 0 || strncasecmp(sub, "MO", 2) == 0)) {
+      traditional_region = true; /* a script, if there is one, says more: the loop goes on to find it */
+    }
+    at = end;
+  }
+  return traditional_region ? GLAYINLINE_CONTENT_LANGUAGE_CHINESE_TRADITIONAL : GLAYINLINE_CONTENT_LANGUAGE_CHINESE_SIMPLIFIED;
+}
+
 /* The language of a span: `xml:lang`, or `lang`, of the nearest element that has either (an empty one says there is none), as the OpenType language
- * system the shaper and the face matching take, and the case tailoring its rules give (Turkish and Azerbaijani, Lithuanian). */
+ * system the shaper and the face matching take, the content language the layout's rules of CJK text take, and the case tailoring its rules give (Turkish and Azerbaijani,
+ * Lithuanian). */
 static void read_language(const GVEC_Svg_Instance * inst, tstyle * st) {
   st->language = 0;
+  st->content_language = GLAYINLINE_CONTENT_LANGUAGE_UNSPECIFIED;
   st->tailoring = GUNI_LANG_NONE;
   for (; inst; inst = gvec_svg_instance_parent(inst)) {
     const GVEC_Svg_Element * e = gvec_svg_instance_element(inst);
@@ -842,6 +887,7 @@ static void read_language(const GVEC_Svg_Instance * inst, tstyle * st) {
     if (gfnt_language_from_bcp47(tag, n, &script, &language, &found) == GFNT_OK && found) {
       st->language = language;
     }
+    st->content_language = content_language_of(tag, n);
     size_t k = 0;
     while (k < n && tag[k] != '-' && tag[k] != '_') {
       k++;

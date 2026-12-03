@@ -603,9 +603,9 @@ an inner list after an outer one so that it wins. A character with an absolute `
 at that position, the other coordinate continuing from the pen. A chunk is one paragraph of the paragraph layout (`layout-inline`: the CSS text layout step
 of SVG 2, 11.10), set on one line of unbounded width: its spans are the runs of characters of one element's style, and each span says its fallback list of faces
 (for each character, the first name of the `font-family` list that has a face mapping it, the generic families being the set's aliases, else the set's `serif`,
-else any face that maps it, in the weight, style and width the cascade gives, each face at its own place in its design space), its size, language, features,
+else any face that maps it, in the weight, style and width the cascade gives, each face at its own place in its design space), its size, language (the OpenType language system, and the content language the layout's rules for CJK punctuation read), features,
 `font-variant-caps` and `-position` with the bans on their synthesis, `font-size-adjust`, `text-orientation`, `text-combine-upright`, `letter-spacing` and
-`word-spacing`, and the direction and `unicode-bidi` of a span that has its own. Spans that ask for one font (they differ in spacing, paint or line height) are one
+`word-spacing`, the spacing properties of CJK text (`text-autospace`, `text-autospace-size` and `text-spacing-trim`, of its own element and of the boundary at its start, H30g), and the direction and `unicode-bidi` of a span that has its own. Spans that ask for one font (they differ in spacing, paint or line height) are one
 stretch of shaping, so kerning and joining run across a boundary that changes only those, and letters spaced apart in any of them keep the ligatures of all off.
 The layout shapes, orders the runs by the bidirectional algorithm over the whole chunk, and places the glyphs along the line with the spacing; what it hands back for each
 glyph is its character (its cluster), face, size, place in its face's design space, its own advance apart from the spacing after it (`letter-spacing`,
@@ -780,8 +780,10 @@ Chromium has `text-spacing-trim` with the values of an older draft (`normal`, `s
 `tools/doc-oracle/style_divergences.txt`. Both apply `text-autospace: normal` to SVG text when a document sets it (probed 2026-12-02: six boundaries of full-width ideographs and Latin letters
 or digits at 40 add 30), and neither trims in SVG text whatever the value of `text-spacing-trim` (probed 2026-12-02: `normal`, `space-all`, `trim-start`, `trim-all` give the same advances in both).
 This library follows the specification, with the browsers as the evidence for what is possible, so a document that sets `no-autospace` or `space-all` gets what it asks for and one that does
-not gets what CSS Text 4 gives; the difference is recorded in the frozen reference's classification (rule S12). Not passed to the layout: the content language (`lang`) of a span, which the
-layout reads for the class of the colon and dot marks under `text-spacing-trim` and for the Japanese line breaking, so those marks are classed as for no language (Simplified Chinese).
+not gets what CSS Text 4 gives; the difference is recorded in the frozen reference's classification (rule S12). The content language (`lang`) of a span is handed over too (S14), because the layout
+reads it for the class of the colon and dot marks under `text-spacing-trim`: the ideographic comma and full stop and the fullwidth comma are closing marks in Simplified Chinese, Japanese and Korean and middle dots
+in Traditional Chinese, the fullwidth colon and semicolon are closing in Simplified Chinese and middle dots in the other three, and a text with no language is classed as Simplified Chinese. (The layout reads it
+for Japanese phrase breaking as well, `word-break: auto-phrase`, which the text lowering does not read.)
 The gap is an eighth of 1ic, the advance of U+6C34 in the first face that has it and the em when none does, which is what the browsers add: the test faces have no U+6C34, so it is an eighth of the em.
 
 **H30c `text-underline-position`.** Read from the element that declares the decoration (CSS Text Decoration 4: "It affects all decorations originating from this element"),
@@ -1023,7 +1025,10 @@ text it changes nothing.
 gives three things: the OpenType language system the text is shaped in (so `locl` and the language systems of a font's other features apply), the language the fallback is asked
 for a face in (a Han character in a text marked Japanese can be drawn from the face the caller's fonts prefer for Japanese), and the case tailoring of `text-transform`
 (Turkish and Azerbaijani's dotted and dotless i, Lithuanian's retained dot above). Two spans of different languages are not shaped together. A tag that names no language the font
-library knows leaves the text in the script's default language system.
+library knows leaves the text in the script's default language system. The tag also gives the content language the layout's rules for CJK punctuation take (`text-spacing-trim`, H30g): the
+primary language subtag `ja` is Japanese and `ko` Korean, and `zh` is Traditional Chinese with the script `Hant` or, when the tag has no script, with the region `TW`, `HK` or `MO`, and Simplified Chinese
+otherwise (the script `Hans`, any other region, none); the subtags are compared without regard to case, `_` is read as `-`, nothing after a singleton is a script or a region, and a tag whose primary
+subtag is any other (`kok`, which begins with the letters of Korean, among them) gives none. Each span has its own, so the two marks of a pair are each classed by the language of the span they are in.
 
 **S15 The root's background.** The `background-color` of the root element (the `background` shorthand sets it; `background-image` is not painted) is a fill of the whole viewport,
 the first item of the drawing, in the viewport's own space whatever the `viewBox` says. Browsers paint it for a standalone document, as the canvas's background (CSS Backgrounds 3, 2.11.2);
