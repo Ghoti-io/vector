@@ -42,6 +42,12 @@ Later runs: with `font` d72cfb9, `layout-inline` 8131e38 and then 7531233 (which
 byte for byte between the two, so no classified difference moved: 12637 differences, all accepted by 111 entries, none stale. (The two dumps were made on
 the host's GCC 14.2 and compared with `diff -r`.)
 
+The same holds after the lowering began to give each span its own element's `text-autospace`, `text-autospace-size` and `text-spacing-trim` and the boundary between two spans
+those of the element that contains it, and to pass the content language of a span: the dump is again identical byte for byte, because no case of the manifest or document of the corpus
+gives two spans different spacing values or has CJK colon or dot marks under a `lang` the layout classes differently. A case that does would be a new case, with its own reference
+(the reference is the frozen output of the earlier layout, which none of this was ever part of), so the behaviour is held by the unit tests of `test_lower_text_spacing.cpp` and
+`test_lower_text_language.cpp`, which a plant of each rule makes fail.
+
 ## What the dump holds, and what it does not
 
 Each file is the dump of one document: the load and lowering results, every diagnostic (a refusal is one), the faces (a face at a
