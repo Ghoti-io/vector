@@ -37,6 +37,11 @@ difference that appears when one of them changes is a real difference in what th
 other; the gate does not say which library caused it. Run against `font` 8f57e9f and `layout-inline` fe26a63, the newer checkouts at the time the
 reference was made, every document came out identical.
 
+Later runs: with `font` d72cfb9, `layout-inline` 8131e38 and then 7531233 (which gives each span its own `text-autospace`, `text-autospace-size` and
+`text-spacing-trim`, and fixes the shape probe of a box of no height), and with the text lowering unchanged, the whole dump (687 documents) was the same
+byte for byte between the two, so no classified difference moved: 12637 differences, all accepted by 111 entries, none stale. (The two dumps were made on
+the host's GCC 14.2 and compared with `diff -r`.)
+
 ## What the dump holds, and what it does not
 
 Each file is the dump of one document: the load and lowering results, every diagnostic (a refusal is one), the faces (a face at a
