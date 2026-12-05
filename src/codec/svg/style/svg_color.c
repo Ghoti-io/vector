@@ -618,8 +618,23 @@ static bool read_computed(const char * text, GMARK_CSS_Color * c, GMARK_CSS_Colo
   return true;
 }
 
-/* A computed colour of `inst`, one level deep: `currentColor` is the element's `color`, which is never itself `currentColor` (computed
- * `color: currentcolor` is `inherit`). */
+/* The used value of the element's `color`, a color and never the keyword: Color 4 has `currentcolor` compute to itself, and for `color` its
+ * used value is the inherited one, which the engine records (gmark_css_computed_used_color()). NULL in `*out` when the style has none. */
+static GVEC_Result used_color_value(GVEC_Svg_Style_Context * context, const GVEC_Svg_Instance * instance, const GMARK_CSS_Value ** out) {
+  const GMARK_CSS_Computed_Style * style = NULL;
+  *out = NULL;
+  GVEC_Result r = gvec_svg_computed(context, instance, GVEC_SVG_PROP_COLOR, &style, NULL);
+  if (r != GVEC_OK) {
+    return r;
+  }
+  const GMARK_CSS_Value_Set * set = NULL;
+  if (style && gmark_css_computed_used_color(style, &set) == GMARK_CSS_OK && set) {
+    *out = gmark_css_value_set_root(set);
+  }
+  return GVEC_OK;
+}
+
+/* A computed colour of `inst`, one level deep: `currentColor` is the element's used `color`, which is never itself `currentColor`. */
 static GVEC_Result color_of(GVEC_Svg_Style_Context * context, const GVEC_Svg_Instance * instance, const GMARK_CSS_Color * c,
     const GVEC_Svg_Element * where, bool allow_current, GVEC_Svg_Color * out);
 
@@ -631,7 +646,7 @@ static GVEC_Result computed_color(GVEC_Svg_Style_Context * context, const GVEC_S
   s.context = context;
   s.instance = instance;
   const GMARK_CSS_Value * v = NULL;
-  GVEC_Result r = gvec_svg_computed(context, instance, GVEC_SVG_PROP_COLOR, NULL, &v);
+  GVEC_Result r = used_color_value(context, instance, &v);
   if (r != GVEC_OK) {
     return r;
   }
@@ -702,7 +717,7 @@ static GVEC_Result color_of(GVEC_Svg_Style_Context * context, const GVEC_Svg_Ins
         return refuse(context, where, 0, "currentColor has no color to be the value of");
       }
       const GMARK_CSS_Value * v = NULL;
-      GVEC_Result r = gvec_svg_computed(context, instance, GVEC_SVG_PROP_COLOR, NULL, &v);
+      GVEC_Result r = used_color_value(context, instance, &v);
       if (r != GVEC_OK) {
         return r;
       }
@@ -932,7 +947,7 @@ GVEC_Result gvec_svg_used_color(GVEC_Svg_Style_Context * context, const GVEC_Svg
   if (value && value->kind == GMARK_CSS_VAL_KEYWORD && value->text.length == strlen("currentcolor") &&
       strncasecmp(value->text.data, "currentcolor", value->text.length) == 0) {
     const GMARK_CSS_Value * current = NULL;
-    GVEC_Result r = gvec_svg_computed(context, instance, GVEC_SVG_PROP_COLOR, NULL, &current);
+    GVEC_Result r = used_color_value(context, instance, &current);
     if (r != GVEC_OK) {
       return r;
     }

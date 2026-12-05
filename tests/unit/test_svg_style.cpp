@@ -523,6 +523,25 @@ TEST(SvgStyleUsed, CurrentColorIsTheElementsColor) {
   EXPECT_EQ(s.Get("a", GVEC_SVG_PROP_COLOR).color.kind, GVEC_SVG_COLOR_FOREGROUND);
 }
 
+TEST(SvgStyleUsed, ColorCurrentColorIsTheInheritedColor) {
+  /* Color 4: `currentcolor` computes to itself, and the used value of `color: currentcolor` is the inherited one. The engine keeps the
+   * keyword in the computed value of `color`, so this is read through the used value, not the computed one. */
+  Styled s(Svg("", "<g color=\"blue\"><rect id=\"a\" color=\"currentcolor\" fill=\"currentColor\"/>"
+                   "<g color=\"currentcolor\"><rect id=\"b\" fill=\"currentColor\" stroke=\"color-mix(in srgb, currentColor, red)\"/></g></g>"));
+  GVEC_Svg_Style_Value color = s.Get("a", GVEC_SVG_PROP_COLOR);
+  EXPECT_EQ(color.color.kind, GVEC_SVG_COLOR_SOLID);
+  EXPECT_EQ(color.color.color.rgba[2], 1.0);
+  EXPECT_EQ(s.Get("a", GVEC_SVG_PROP_FILL).paint.color.color.rgba[2], 1.0);
+  /* Two levels of the keyword still resolve to the blue above them. */
+  EXPECT_EQ(s.Get("b", GVEC_SVG_PROP_FILL).paint.color.color.rgba[2], 1.0);
+  EXPECT_EQ(s.Get("b", GVEC_SVG_PROP_FILL).paint.color.color.rgba[0], 0.0);
+  /* And a color computed from it sees blue, not the keyword: half blue, half red. */
+  GVEC_Svg_Style_Value mix = s.Get("b", GVEC_SVG_PROP_STROKE);
+  EXPECT_EQ(mix.paint.kind, GVEC_SVG_PAINT_COLOR);
+  EXPECT_GT(mix.paint.color.color.rgba[0], 0.0);
+  EXPECT_GT(mix.paint.color.color.rgba[2], 0.0);
+}
+
 namespace {
 
 /** The color of `fill` of an element whose fill is `value`. */
