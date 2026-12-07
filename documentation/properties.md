@@ -54,7 +54,7 @@ Types: **keyword** is the computed value as text; **length** is in user units; a
 | `font-variation-settings` | generated | keyword |  |  |
 | `font-weight` | generated | number |  |  |
 | `glyph-orientation-horizontal` | registered | keyword |  |  |
-| `glyph-orientation-vertical` | overridden | keyword |  |  |
+| `glyph-orientation-vertical` | generated | shorthand |  |  |
 | `height` | generated | length | height |  |
 | `hyphens` | generated | keyword |  |  |
 | `image-rendering` | overridden | keyword |  |  |
@@ -182,13 +182,6 @@ Types: **keyword** is the computed value as text; **length** is in user units; a
 - initial value: `0deg`
 - value: `<angle> | <number>`
 - why: SVG 1.1 section 10.7.3 (deprecated in SVG 2, still a presentation attribute of the CR's list): `<angle>`, initial 0deg, inherited.
-
-### `glyph-orientation-vertical` (overridden)
-
-- inherited: yes
-- initial value: `auto`
-- value: `auto | <angle> | <number>`
-- why: The pin's text is not a definition (the property has no grammar); SVG 2 CR Appendix H: `auto | <angle> | <number>`, initial `auto`, inherited.
 
 ### `image-rendering` (overridden)
 

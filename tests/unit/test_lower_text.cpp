@@ -2200,6 +2200,16 @@ TEST(LowerText, TextOrientationStandsLatinLettersUprightInVerticalText) {
   EXPECT_EQ(legacy.Items(), (size_t) 1);
   ASSERT_TRUE(LowerText(f, "x=\"50\" y=\"10\" writing-mode=\"tb\" glyph-orientation-vertical=\"90\"", "AB", legacy_sideways));
   EXPECT_EQ(legacy_sideways.Items(), (size_t) 2);
+  // It is a shorthand of text-orientation (CSS Writing Modes 4), so the cascade orders the two: a style declaration of
+  // text-orientation beats the presentation attribute, and `mixed` is a value like another.
+  Lowered beaten, shorthand_wins, invalid;
+  ASSERT_TRUE(LowerText(f, "x=\"50\" y=\"10\" writing-mode=\"tb\" glyph-orientation-vertical=\"0\" style=\"text-orientation: mixed\"", "AB", beaten));
+  EXPECT_EQ(beaten.Items(), sideways.Items()) << "mixed lays Latin letters on their side";
+  ASSERT_TRUE(LowerText(f, "x=\"50\" y=\"10\" writing-mode=\"tb\" style=\"text-orientation: sideways; glyph-orientation-vertical: 0deg\"", "AB", shorthand_wins));
+  EXPECT_EQ(shorthand_wins.Items(), (size_t) 1) << "the later declaration wins";
+  // any other angle is no value of it, so the declaration before it stands
+  ASSERT_TRUE(LowerText(f, "x=\"50\" y=\"10\" writing-mode=\"tb\" style=\"text-orientation: upright; glyph-orientation-vertical: 180deg\"", "AB", invalid));
+  EXPECT_EQ(invalid.Items(), (size_t) 1);
   // in horizontal text it changes nothing
   ASSERT_TRUE(LowerText(f, "x=\"50\" y=\"10\" style=\"text-orientation: upright\"", "AB", horizontal));
   EXPECT_EQ(horizontal.Items(), (size_t) 1);

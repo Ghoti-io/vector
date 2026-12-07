@@ -1105,14 +1105,6 @@ static GVEC_Result span_style(tctx * t, const GVEC_Svg_Instance * inst, const ts
     return r;
   }
   st->orientation = gvec_lw_keyword_is(&v, "upright") ? 1 : gvec_lw_keyword_is(&v, "sideways") || gvec_lw_keyword_is(&v, "sideways-right") ? 2 : 0;
-  if (st->orientation == 0) {
-    /* The SVG 1.1 property that became it: 0 is upright and 90 lies the glyphs on their side (CSS Writing Modes 3, 5.1). */
-    char legacy[32];
-    double angle;
-    if (chain_value(inst, "glyph-orientation-vertical", true, true, legacy, sizeof legacy) && leading_number(legacy, &angle)) {
-      st->orientation = angle == 0 ? 1 : angle == 90 ? 2 : 0;
-    }
-  }
   r = read_style(ctx, inst, GVEC_SVG_PROP_FONT_STRETCH, &v, &ok);
   if (r != GVEC_OK || !ok) {
     t->refused = true;

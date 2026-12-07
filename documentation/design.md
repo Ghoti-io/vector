@@ -203,7 +203,7 @@ for each) and `documentation/properties.md`, and `check-tables` fails when they 
 and the definition stands), `registered` (the pin lacks it: `color-rendering`, `glyph-orientation-horizontal`, `shape-subtract`, `text-autospace-size`) or
 `overridden` (the pin defines it differently from the CR or cannot decide a value for it: `fill` and `stroke`, whose
 `<paint>` has no `<color>` in Fill and Stroke 3; `stroke-width`, which that module makes a list; `stop-color` and
-`stop-opacity`, which have no initial value; `glyph-orientation-vertical`; `text-spacing-trim`, whose pin is older than CSS Text 4 and refuses most of its keywords, and the shorthand `text-spacing`, which takes that grammar and expands it here). An override is never silent:
+`stop-opacity`, which have no initial value; `text-spacing-trim`, whose pin is older than CSS Text 4 and refuses most of its keywords, and the shorthand `text-spacing`, which takes that grammar and expands it here). An override is never silent:
 `gvec_svg_style_context_override_at()` lists them with the sentence they rest on, and building the registry fails if a
 `generated` property is not in the pin or a `registered` one is.
 
