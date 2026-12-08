@@ -393,7 +393,8 @@ static const tstyle * boundary_style(const tctx * t, const tstyle * before, cons
 static void options_of(const tctx * t, const tstyle * first, GLAYINLINE_ParagraphOptions * opts) {
   memset(opts, 0, sizeof *opts);
   opts->direction = first->rtl ? GFNT_BIDI_RTL : GFNT_BIDI_LTR;
-  opts->white_space = GLAYINLINE_WHITE_SPACE_PRE; /* the characters are as the white-space processing left them, and one line */
+  opts->white_space_collapse = GLAYINLINE_WHITE_SPACE_COLLAPSE_PRESERVE; /* the characters are as the white-space processing left them... */
+  opts->no_wrap = true; /* ...and one line */
   opts->writing_mode = t->vertical ? (t->vertical_lr ? GLAYINLINE_WRITING_VERTICAL_LR : GLAYINLINE_WRITING_VERTICAL_RL) : GLAYINLINE_WRITING_HORIZONTAL_TB;
   /* `css_px_per_unit` is left at 0 (the unit is a CSS pixel): it is read for the whole-pixel rounding of half-leading, which a line height `normal`
    * does not have, for a decoration's clearance and for the Japanese phrase model, and this layout asks for none of them. */
@@ -657,7 +658,8 @@ GVEC_Result gvec_lw_text_para_make(tctx * t, size_t from, size_t to, const twrap
   if (wrap) {
     opts.annotations = notes;
     opts.annotation_count = note_count;
-    opts.white_space = wrap->options.white_space;
+    opts.white_space_collapse = wrap->options.white_space_collapse;
+    opts.no_wrap = wrap->options.no_wrap;
     opts.align = wrap->options.align;
     opts.align_last = wrap->options.align_last;
     opts.justify = wrap->options.justify;

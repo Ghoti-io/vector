@@ -214,7 +214,8 @@ static GVEC_Result read_flow(tctx * t, const GVEC_Svg_Instance * inst, wrap_prop
     return r;
   }
   /* The characters are as the white-space processing left them: a kept line feed is a forced break, the rest is preserved, and `nowrap` takes only that break. */
-  o->white_space = gvec_lw_keyword_is(&v, "nowrap") ? GLAYINLINE_WHITE_SPACE_PRE : GLAYINLINE_WHITE_SPACE_PRE_WRAP;
+  o->white_space_collapse = GLAYINLINE_WHITE_SPACE_COLLAPSE_PRESERVE;
+  o->no_wrap = gvec_lw_keyword_is(&v, "nowrap");
   r = keyword_of(t, inst, GVEC_SVG_PROP_TEXT_WRAP_STYLE, &v, &ok);
   if (r != GVEC_OK || !ok) {
     return r;
