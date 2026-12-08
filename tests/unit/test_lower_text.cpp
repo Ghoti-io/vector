@@ -11,6 +11,11 @@
 #include <ghoti.io/shape-scene/glyph_provider.h>
 
 #include <cmath>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <string>
+#include <vector>
 #include "../lower_helpers.h"
 
 using namespace gvec_test;
@@ -1789,10 +1794,114 @@ TEST(LowerText, TheNormalLineHeightIsTheFacesAscentDescentAndGap) {
   EXPECT_DOUBLE_EQ(SizeOf(f, "1lh"), 100.0);
 }
 
-TEST(LowerText, AFontWithoutAnXHeightOrACapHeightHasTheFallbacksOfValues4) {
+TEST(LowerText, TheXHeightAndTheCapHeightAreTheFaces) {
   Fonts f;
   EXPECT_DOUBLE_EQ(SizeOf(f, "1ex"), 50.0);
   EXPECT_DOUBLE_EQ(SizeOf(f, "1cap"), 70.0);
+}
+
+namespace {
+
+/** Copies of the test face, each with `OS/2` and `hmtx` changed, as the font set of a directory of their own, with `sans-serif` for their family. */
+struct PatchedFonts {
+  struct Face {
+    const char * file;
+    unsigned selection;  ///< `fsSelection`
+    unsigned advance;    ///< Of every glyph.
+    unsigned x_height, cap_height;
+  };
+  GFNT_FontSet * set = nullptr;
+  GVEC_Fonts * fonts = nullptr;
+  std::string dir;
+  PatchedFonts(const std::string & name, const std::vector<Face> & faces) : dir("build/" + name) {
+    std::ifstream in("tests/data/fonts/vector-test.ttf", std::ios::binary);
+    const std::vector<unsigned char> upright((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    EXPECT_FALSE(upright.empty());
+    std::filesystem::remove_all(dir);
+    std::filesystem::create_directories(dir);
+    for (const Face & face : faces) {
+      std::vector<unsigned char> b = upright;
+      const auto get16 = [&](size_t at) { return (size_t) ((b[at] << 8) | b[at + 1]); };
+      const auto put16 = [&](size_t at, unsigned v) {
+        b[at] = (unsigned char) (v >> 8);
+        b[at + 1] = (unsigned char) v;
+      };
+      const auto table = [&](const char * tag) {
+        for (size_t i = 0; i < get16(4); i++) {
+          const size_t record = 12 + 16 * i;
+          if (memcmp(&b[record], tag, 4) == 0) {
+            return (get16(record + 8) << 16) | get16(record + 10);
+          }
+        }
+        ADD_FAILURE() << "no table " << tag;
+        return (size_t) 0;
+      };
+      const size_t os2 = table("OS/2"), hmtx = table("hmtx"), hhea = table("hhea");
+      put16(os2, 4);  // the version that has the oblique bit
+      put16(os2 + 62, face.selection);
+      put16(os2 + 86, face.x_height);
+      put16(os2 + 88, face.cap_height);
+      for (size_t g = 0; g < get16(hhea + 34); g++) {
+        put16(hmtx + 4 * g, face.advance);
+      }
+      std::ofstream(dir + "/" + face.file, std::ios::binary).write((const char *) b.data(), (std::streamsize) b.size());
+    }
+    const char * dirs[] = {dir.c_str()};
+    static const GFNT_FontAlias aliases[] = {{"sans-serif", "Vector Test"}};
+    EXPECT_EQ(gfnt_fontset_scan(dirs, 1, aliases, 1, nullptr, &set, nullptr), GFNT_OK);
+    EXPECT_EQ(gvec_fonts_new(set, nullptr, &fonts), GVEC_OK);
+  }
+  ~PatchedFonts() {
+    gvec_fonts_free(fonts);
+    gfnt_fontset_free(set);
+    std::filesystem::remove_all(dir);
+  }
+  /** The font size of the run of `<text font-size=VALUE>A</text>` under a root of 100 with the attributes `root`. */
+  double SizeOf(const std::string & value, const std::string & root = "") {
+    GVEC_Lower_Options options;
+    memset(&options, 0, sizeof options);
+    options.fonts = fonts;
+    Lowered l;
+    LowerSvg(Svg("width=\"400\" height=\"200\" font-size=\"100\" font-family=\"sans-serif\" " + root, "<text font-size=\"" + value + "\">A</text>"), l, 0, 0, &options);
+    GSHSCENE_Glyph_Run run;
+    return ReadRun(l, 0, run) ? run.size : -1;
+  }
+};
+
+}  // namespace
+
+TEST(LowerText, TheCapHeightOfAFaceThatHasNoneIsItsAscentAndTheXHeightHalfAnEm) {
+  // CSS Values 4, 6.1.1: the ascent, 800 units of the test face, stands for the cap height.
+  PatchedFonts f("nocap-fixture", {{"nocap.ttf", 0x0040, 600, 0, 0}});
+  EXPECT_DOUBLE_EQ(f.SizeOf("1cap"), 80.0);
+  EXPECT_DOUBLE_EQ(f.SizeOf("1ex"), 50.0);
+}
+
+TEST(LowerText, AMetricOfAnObliqueTextIsReadOfTheObliqueFaceAndNotOfTheItalic) {
+  // Three faces of one family that differ in the advance of every glyph.
+  PatchedFonts f("slant-fixture", {{"upright.ttf", 0x0040, 600, 500, 700}, {"italic.ttf", 0x0001, 700, 500, 700}, {"oblique.ttf", 0x0200, 800, 500, 700}});
+  EXPECT_DOUBLE_EQ(f.SizeOf("1ch", "font-style=\"normal\""), 60.0);
+  EXPECT_DOUBLE_EQ(f.SizeOf("1ch", "font-style=\"italic\""), 70.0);
+  EXPECT_DOUBLE_EQ(f.SizeOf("1ch", "font-style=\"oblique\""), 80.0);
+}
+
+TEST(LowerText, TheAdvanceOfZeroSetUprightInAVerticalLineIsOneEm) {
+  // `text-orientation` is CSS only (SVG 2 has no presentation attribute of that name).
+  Fonts f;
+  const struct {
+    const char * root;
+    double size;
+  } rows[] = {{"writing-mode=\"vertical-rl\" style=\"text-orientation: upright\"", 100.0},
+      {"writing-mode=\"vertical-lr\" style=\"text-orientation: upright\"", 100.0},
+      {"writing-mode=\"vertical-rl\" style=\"text-orientation: mixed\"", 60.0},
+      {"writing-mode=\"horizontal-tb\" style=\"text-orientation: upright\"", 60.0}};
+  for (const auto & row : rows) {
+    Lowered l;
+    ASSERT_TRUE(LowerText(f, "font-size=\"1ch\"", "A", l, row.root)) << row.root;
+    GSHSCENE_Glyph_Run run;
+    ASSERT_TRUE(ReadRun(l, 0, run)) << row.root;
+    EXPECT_NEAR(run.size, row.size, 1e-9) << row.root;
+  }
 }
 
 TEST(LowerText, TheAdvanceOfAnIdeographTheFaceLacksIsOneEm) {

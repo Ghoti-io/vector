@@ -1151,10 +1151,13 @@ its cell turned to the path's direction there, not left along the line. The span
 faded), and its fill and stroke stay each glyph's. A filter on a span inside a span that has one is refused, not drawn with only one of them.
 
 **X5b The font units are the faces'.** `ex`, `ch`, `cap`, `ic` and the `lh` of a `normal` line height need a face (CSS Values 4, 6.1). A style
-read for a document alone uses the fallbacks the specification names for a font that has none (half an em for `ex` and `ch`, 0.7 for `cap`, an em
-for `ic`, 1.2 em for `normal`). A lowering that is given fonts makes an engine of its own whose callbacks ask them: the face the computed
-`font-family`, weight, width and style select for the character the unit names (`x`, `0`, `H`, U+6C34), its `OS/2` x-height and cap height, the
-advance of the glyph, and ascent, descent and gap of `hhea`; a face that has the value zero, or no such glyph, gets the fallback. Nested documents
+read for a document alone gives the CSS engine no font callbacks, so it assumes what the specification says for a font that has none (half an em
+for `ex` and `ch`, a whole em for `ch` where "0" is set upright, the ascent for `cap`, an em for `ic`), and the engine's own figures where the
+specification states none (0.8 em for the ascent, 1.2 em for `normal`). A lowering that is given fonts makes an engine of its own whose callbacks
+ask them: the face the computed `font-family`, weight, width and style (italic and oblique apart) select for the character the unit names (`x`,
+`0`, `H`, U+6C34), its `OS/2` x-height and cap height, the advance of the glyph, and ascent, descent and gap of `hhea`; a face that has the value
+zero, or no such glyph, gets the same assumption, with the face's ascent for a missing cap height. Where `ch` or `ic` asks for the advance of a
+glyph set upright in a vertical line, the assumed em is used: the font library gives horizontal advances only. Nested documents
 (an external `use`, an `image`) share their parent's engine, since their instances are read through it. The reference corpus is `resvg`'s, which
 takes half the font size for `ex`, so the cases that use it are `ACCEPTED` on the specification and on Chromium, which sizes by the face.
 

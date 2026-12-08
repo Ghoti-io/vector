@@ -77,6 +77,19 @@ static size_t split_families(char * text, const char ** names, size_t capacity) 
   return n;
 }
 
+/* The slant a face is matched by: the same as the text lowering's, so that a metric is read of the face the text is set in. */
+static int slant_of(GMARK_CSS_Font_Style style) {
+  return style == GMARK_CSS_FONT_STYLE_ITALIC ? 1 : style == GMARK_CSS_FONT_STYLE_OBLIQUE ? 2 : 0;
+}
+
+/* Whether the glyph whose advance is asked for is set upright in a vertical line, so that the advance is the vertical one (CSS Writing Modes 4). */
+static bool set_upright(const GMARK_CSS_Font_Query * q, GMARK_CSS_Font_Metric metric) {
+  if (q->writing_mode != GMARK_CSS_WRITING_MODE_VERTICAL_RL && q->writing_mode != GMARK_CSS_WRITING_MODE_VERTICAL_LR) {
+    return false;
+  }
+  return q->text_orientation == GMARK_CSS_TEXT_ORIENTATION_UPRIGHT || (metric == GMARK_CSS_METRIC_IC && q->text_orientation == GMARK_CSS_TEXT_ORIENTATION_MIXED);
+}
+
 /* The face the query asks about, for the character `cp`; NULL when the fonts have none. */
 static const GFNT_Face * query_face(const GVEC_Fonts * fonts, const GMARK_CSS_Font_Query * q, uint32_t cp) {
   const char * names[16];
@@ -91,7 +104,7 @@ static const GFNT_Face * query_face(const GVEC_Fonts * fonts, const GMARK_CSS_Fo
   }
   const GFNT_Face * face = NULL;
   bool found = false;
-  GVEC_Result r = count ? gvec_fonts_face(fonts, names, count, q->weight, q->italic ? 1 : 0, q->width_percent, cp, 0, &face, &found) : GVEC_OK;
+  GVEC_Result r = count ? gvec_fonts_face(fonts, names, count, q->weight, slant_of(q->style), q->width_percent, cp, 0, &face, &found) : GVEC_OK;
   if (buffer) {
     gmark_css_serialize_buffer_free(NULL, buffer);
   }
@@ -111,39 +124,61 @@ static bool advance_em(const GFNT_Face * face, uint32_t cp, double * em) {
   return true;
 }
 
-/* The metrics a font gives (CSS Values 4, 6.1.1): the x-height and the advance of "0" are half the em when the font has none, the cap height
- * 0.7 em, the advance of U+6C34 one em. */
+/* The metrics a font gives (CSS Values 4, 6.1.1). False where the fonts cannot say, and the style engine then assumes what that section says to.
+ * An upright glyph's advance is not read (the font library gives horizontal advances only), so the em it assumes there is used. */
 static bool fonts_metric(void * user, const GMARK_CSS_Font_Query * q, GMARK_CSS_Font_Metric metric, double * px) {
   const GVEC_Fonts * fonts = user;
-  double em = 0;
+  uint32_t cp = 0;
   switch (metric) {
   case GMARK_CSS_METRIC_EX:
-  case GMARK_CSS_METRIC_CH:
-  case GMARK_CSS_METRIC_CAP:
-  case GMARK_CSS_METRIC_IC:
+  case GMARK_CSS_METRIC_ASCENT:
+    cp = 'x';
     break;
-  default:
+  case GMARK_CSS_METRIC_CH:
+    cp = '0';
+    break;
+  case GMARK_CSS_METRIC_CAP:
+    cp = 'H';
+    break;
+  case GMARK_CSS_METRIC_IC:
+    cp = 0x6C34;
+    break;
+  }
+  const bool advance = metric == GMARK_CSS_METRIC_CH || metric == GMARK_CSS_METRIC_IC;
+  if (!cp || (advance && set_upright(q, metric))) {
     return false;
   }
-  const double fallback = metric == GMARK_CSS_METRIC_CAP ? 0.7 : metric == GMARK_CSS_METRIC_IC ? 1.0 : 0.5;
-  const uint32_t cp = metric == GMARK_CSS_METRIC_EX ? 'x' : metric == GMARK_CSS_METRIC_CH ? '0' : metric == GMARK_CSS_METRIC_CAP ? 'H' : 0x6C34;
   const GFNT_Face * face = query_face(fonts, q, cp);
-  em = fallback;
-  if (face) {
-    uint16_t upem = 0;
+  if (!face) {
+    return false;
+  }
+  double em = 0;
+  uint16_t upem = 0;
+  if (advance) {
+    if (!advance_em(face, cp, &em)) {
+      return false;
+    }
+  }
+  else if (gfnt_face_units_per_em(face, &upem, NULL) != GFNT_OK || !upem) {
+    return false;
+  }
+  else if (metric == GMARK_CSS_METRIC_ASCENT) {
+    GFNT_LineMetrics line;
+    if (gfnt_face_line_metrics(face, GFNT_LINE_METRICS_FONT, NULL, &line, NULL) != GFNT_OK || line.ascent < 0) {
+      return false;
+    }
+    em = (double) line.ascent / (double) upem;
+  }
+  else {
     const GFNT_Os2 * os2 = NULL;
-    if (metric == GMARK_CSS_METRIC_CH || metric == GMARK_CSS_METRIC_IC) {
-      double a;
-      if (advance_em(face, cp, &a)) {
-        em = a;
-      }
+    if (gfnt_face_os2(face, &os2, NULL) != GFNT_OK || !os2) {
+      return false;
     }
-    else if (gfnt_face_units_per_em(face, &upem, NULL) == GFNT_OK && upem && gfnt_face_os2(face, &os2, NULL) == GFNT_OK && os2) {
-      const int16_t v = metric == GMARK_CSS_METRIC_EX ? os2->x_height : os2->cap_height;
-      if (v > 0) {
-        em = (double) v / (double) upem;
-      }
+    const int16_t v = metric == GMARK_CSS_METRIC_EX ? os2->x_height : os2->cap_height;
+    if (v <= 0) {
+      return false;
     }
+    em = (double) v / (double) upem;
   }
   *px = q->size_px * em;
   return true;
@@ -155,11 +190,10 @@ static bool fonts_line_height(void * user, const GMARK_CSS_Font_Query * q, doubl
   const GFNT_Face * face = query_face(fonts, q, 'x');
   uint16_t upem = 0;
   GFNT_LineMetrics line;
-  if (face && gfnt_face_units_per_em(face, &upem, NULL) == GFNT_OK && upem && gfnt_face_line_metrics(face, GFNT_LINE_METRICS_FONT, NULL, &line, NULL) == GFNT_OK) {
-    *px = q->size_px * (double) (line.ascent - line.descent + line.line_gap) / (double) upem;
-    return true;
+  if (!face || gfnt_face_units_per_em(face, &upem, NULL) != GFNT_OK || !upem || gfnt_face_line_metrics(face, GFNT_LINE_METRICS_FONT, NULL, &line, NULL) != GFNT_OK) {
+    return false;
   }
-  *px = q->size_px * 1.2;
+  *px = q->size_px * (double) (line.ascent - line.descent + line.line_gap) / (double) upem;
   return true;
 }
 

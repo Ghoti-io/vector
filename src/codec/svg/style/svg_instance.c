@@ -287,41 +287,15 @@ void gvec_svg_element_interface(GMARK_CSS_Element_Interface * table, void * user
 // The environment
 //-----------------------------------------------------------------------------
 
-/* A document has no fonts, so the metrics a font would give are the fallbacks CSS Values 4 and CSS Fonts 4 name: the x-height
- * and the advance of "0" are half the font size when the font has none (Values 4, 6.1.1), the cap height is 0.7 em, the advance
- * of U+6C34 is 1 em, and the `normal` line height is 1.2 em. A lowering that is given fonts has its own engine whose font units are
- * the faces' (gvec_svg_style_context_new_with_fonts()); these are what every other style reads, a function of the document alone. */
-static bool env_font_metric(void * user, const GMARK_CSS_Font_Query * query, GMARK_CSS_Font_Metric metric, double * px) {
-  (void) user;
-  switch (metric) {
-  case GMARK_CSS_METRIC_EX:
-  case GMARK_CSS_METRIC_CH:
-    *px = query->size_px * 0.5;
-    return true;
-  case GMARK_CSS_METRIC_CAP:
-    *px = query->size_px * 0.7;
-    return true;
-  case GMARK_CSS_METRIC_IC:
-    *px = query->size_px;
-    return true;
-  }
-  return false;
-}
-
-static bool env_normal_line_height(void * user, const GMARK_CSS_Font_Query * query, double * px) {
-  (void) user;
-  *px = query->size_px * 1.2;
-  return true;
-}
-
+/* A document has no fonts, so the metrics a font would give are the ones the style engine assumes when it is given no callbacks (CSS Values 4, 6.1.1),
+ * a function of the document alone. A lowering that is given fonts has its own engine whose font units are the faces'
+ * (gvec_svg_style_context_new_with_fonts()). */
 void gvec_svg_environment(GMARK_CSS_Environment * env, double width, double height, GVEC_Color_Scheme scheme, void * user) {
   *env = gmark_css_environment_default();
   env->small_viewport.width = env->large_viewport.width = env->dynamic_viewport.width = width;
   env->small_viewport.height = env->large_viewport.height = env->dynamic_viewport.height = height;
   env->color_scheme = scheme == GVEC_COLOR_SCHEME_DARK ? GMARK_CSS_SCHEME_DARK : GMARK_CSS_SCHEME_LIGHT;
   env->user = user;
-  env->font_metric = env_font_metric;
-  env->normal_line_height = env_normal_line_height;
 }
 
 //-----------------------------------------------------------------------------
