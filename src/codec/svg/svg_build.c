@@ -512,6 +512,9 @@ static GVEC_Svg_Element * build_element(build_ctx * ctx, const GMARK_Tree_Node *
     ctx->error = GVEC_ERR_OOM;
     return NULL;
   }
+  if (e->kind == GVEC_SVG_KIND_FOREIGN_OBJECT) {
+    ctx->doc->has_foreign_object = true;
+  }
   e->order = ctx->next_order++;
   e->handle.element = e;
   ctx->doc->elements[e->order] = e;
@@ -785,8 +788,19 @@ GVEC_Result gvec_svg_build(const void * markup_root, size_t element_count, const
   return GVEC_OK;
 }
 
-GVEC_Result gvec_svg_keep_markup(GVEC_Svg_Document * document, void * tree, size_t elements, const char * const * languages,
+GVEC_Result gvec_svg_keep_markup(GVEC_Svg_Document * document, void * tree, const void * root, size_t elements, const char * const * languages,
     size_t language_count) {
+  const void ** nodes = gvec_arena_array(&document->arena, elements ? elements : 1, sizeof *nodes, 8);
+  if (!nodes) {
+    return GVEC_ERR_OOM;
+  }
+  memset(nodes, 0, (elements ? elements : 1) * sizeof *nodes);
+  size_t n = 0;
+  for (const GMARK_Tree_Node * node = root; node && n < elements; node = gmark_tree_node_next_in_order(root, node, false)) {
+    if (gmark_tree_node_kind(node) == GMARK_TREE_KIND_ELEMENT) {
+      nodes[n++] = node;
+    }
+  }
   if (languages && language_count) {
     const char ** copy = gvec_arena_array(&document->arena, language_count, sizeof *copy, 8);
     if (!copy) {
@@ -802,6 +816,8 @@ GVEC_Result gvec_svg_keep_markup(GVEC_Svg_Document * document, void * tree, size
     document->language_count = language_count;
   }
   document->markup = tree;
+  document->markup_root = root;
+  document->markup_nodes = nodes;
   document->markup_elements = elements;
   return GVEC_OK;
 }

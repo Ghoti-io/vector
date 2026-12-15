@@ -71,6 +71,7 @@
 
 #include <ghoti.io/vector/allocator.h>
 #include <ghoti.io/vector/codec.h>
+#include <ghoti.io/vector/svg.h>
 #include <ghoti.io/vector/core.h>
 
 #include <ghoti.io/shape-scene/allocator.h>
@@ -80,6 +81,8 @@
 #include <ghoti.io/shape-scene/types.h>
 #include <ghoti.io/shape-scene/version.h>
 
+#include <ghoti.io/markup/css.h>
+#include <ghoti.io/markup/tree.h>
 #include <ghoti.io/shape-geometry/map.h>
 #include <ghoti.io/shape-scene/mask.h>
 
@@ -253,6 +256,69 @@ enum {
   GVEC_LOWER_ANIMATED = 1u << 4
 };
 
+/**
+ * @name The content of a foreignObject
+ *
+ * A `foreignObject` holds markup this library does not lay out or paint (HTML). The caller does, through a callback in the options: it is called
+ * once for each `foreignObject` instance that is rendered (or that a clip, mask or filter in the units of a box measures), and answers with a
+ * picture of the content and the rectangle it was drawn at. Vector places that picture: its origin is the rectangle's top left, it is drawn under
+ * the element's composed map and the translation to (x, y), and clipped to the rectangle unless the computed `overflow` is `visible` or `auto` (the
+ * browsers clip by default; the user agent sheet of SVG 2 says nothing of it, and this library's gives `foreignObject` `overflow: hidden`).
+ *
+ * `x`, `y`, `width` and `height` are the element's geometry properties in user units: a percentage is of the viewport, `auto` is 0, a negative size is
+ * an error that draws nothing, and a size of 0 draws nothing. What the caller changes of them (a size beyond what its layout can make is clamped) is
+ * returned, and is reported as a warning (GVEC_DIAG_FOREIGN_OBJECT_CLAMPED) saying which of the four were changed: the rectangle drawn, and the
+ * rectangle a clip, mask or filter measures, is the answer.
+ * @{
+ */
+
+/** The sides of the rectangle a callback clamped, as the `detail` of GVEC_DIAG_FOREIGN_OBJECT_CLAMPED says them. */
+enum {
+  GVEC_FOREIGN_CLAMP_X = 1u << 0,
+  GVEC_FOREIGN_CLAMP_Y = 1u << 1,
+  GVEC_FOREIGN_CLAMP_WIDTH = 1u << 2,
+  GVEC_FOREIGN_CLAMP_HEIGHT = 1u << 3
+};
+
+/** What the callback is asked. Valid for the call only. */
+typedef struct GVEC_Foreign_Request {
+  const GVEC_Svg_Element * element;         ///< The `foreignObject`; its children (any namespace) and attributes are in the typed document.
+  /** The computed style of the element as drawn (the cascade of the document, the user agent sheet included). */
+  const GMARK_CSS_Computed_Style * style;
+  /**
+   * The element's node in the markup tree: for a document made by gvec_doc_load_tree() the caller's own node; for one loaded from bytes the
+   * node of the tree the document keeps while it lives (a document with a `foreignObject` keeps its tree). NULL when no tree is kept.
+   */
+  const GMARK_Tree_Node * markup;
+  double x, y, width, height;               ///< The geometry, in user units, as the document says it.
+  /**
+   * The element's composed map: the user space of the element to the space of the picture the lowering draws in, its own `transform` and every
+   * ancestor's and `use`'s in it. A layout that rasterises at the scale of the map reads the scale from it.
+   */
+  GSHGEOM_Map map;
+  GSHSCENE_Store * store;                   ///< The store the picture must be made in.
+  uint8_t _reserved[8];                     ///< Zero.
+} GVEC_Foreign_Request;
+
+/** What the callback answers. It is filled with the request's rectangle, no clamp and no picture before the call. */
+typedef struct GVEC_Foreign_Result {
+  /**
+   * The rectangle drawn: the request's, or what the callback clamped it to (finite; the size not negative). The library compares it with the
+   * request's and reports the sides that differ (GVEC_FOREIGN_CLAMP_*, the `detail` of GVEC_DIAG_FOREIGN_OBJECT_CLAMPED).
+   */
+  double x, y, width, height;
+  /**
+   * A picture resource of `store`, the content with its origin at the rectangle's top left, with a reference for the library (it releases it);
+   * NULL when there is nothing to draw (an empty content), which is not an error.
+   */
+  const GSHSCENE_Resource * picture;
+} GVEC_Foreign_Result;
+
+/** A callback that draws foreign content. @return GVEC_OK; an error ends the lowering with it (GVEC_ERR_OOM, GVEC_ERR_LIMIT, ...). */
+typedef GVEC_Result (*GVEC_Foreign_Fn)(void * user, const GVEC_Foreign_Request * request, GVEC_Foreign_Result * result);
+
+/** @} */
+
 /** Options for a lowering. Zero-fill it, then set what you need. */
 typedef struct GVEC_Lower_Options {
   uint32_t flags;                        ///< GVEC_LOWER_AT_POSITION, GVEC_LOWER_SET_FOREGROUND, GVEC_LOWER_MARKER_CLOSED_ENDS_OPEN, GVEC_LOWER_GRADIENT_NO_STOPS_USES_FALLBACK.
@@ -339,6 +405,12 @@ typedef struct GVEC_Lower_Options {
   size_t max_resource_instances;
   /** With GVEC_LOWER_ANIMATED: the document time, in milliseconds from the document's begin; finite and not negative (else GVEC_ERR_INVALID). */
   double animation_time_ms;
+  /**
+   * The callback that draws the content of a `foreignObject` (NULL for none: the element is then refused, GVEC_LOWER_FOREIGN_OBJECT, as it was
+   * before there was one). `foreign_user` is its first argument.
+   */
+  GVEC_Foreign_Fn foreign;
+  void * foreign_user;
   uint8_t _reserved[8];                  ///< Zero.
 } GVEC_Lower_Options;
 

@@ -115,6 +115,9 @@ static const char * gvec_svg_parent_element(const GMARK_Tree_Node * node) {
   return NULL;
 }
 
+static GVEC_Result gvec_svg_finish(GVEC_Doc * doc, GMARK_Tree_Document * tree, GMARK_Tree_Node * root, const GMARK_Tree_Location * where,
+    const GVEC_Limits * limits, const GVEC_Load_Options * load_options, GVEC_Diagnostics * diagnostics);
+
 GVEC_Result gvec_svg_load(GVEC_Doc * doc, const unsigned char * data, size_t size, const GVEC_Limits * limits,
     const GVEC_Load_Options * load_options, GVEC_Diagnostics * diagnostics) {
   GMARK_XML_Parse_Options options;
@@ -123,8 +126,6 @@ GVEC_Result gvec_svg_load(GVEC_Doc * doc, const unsigned char * data, size_t siz
   GMARK_Tree_Node * root;
   GMARK_Tree_Location location;
   GMARK_XML_Status status;
-  gvec_svg_doc * svg;
-  size_t elements = 0;
   size_t input_cap =
       doc->transport == GVEC_TRANSPORT_GZIP ? limits->max_inflated_bytes : limits->max_input_bytes;
 
@@ -151,6 +152,23 @@ GVEC_Result gvec_svg_load(GVEC_Doc * doc, const unsigned char * data, size_t siz
     return GVEC_ERR_FORMAT;
   }
 
+  return gvec_svg_finish(doc, tree, root, &location, limits, load_options, diagnostics);
+}
+
+/* Free a tree this load owns; a tree the caller lent (NULL here) is theirs. */
+static void drop_tree(GMARK_Tree_Document * tree) {
+  if (tree) {
+    gmark_tree_document_free(tree);
+  }
+}
+
+/* The load after the parse: count and cap the elements, build the typed document from `root`, keep what is to be kept. `tree` is the parsed
+ * document, owned and freed here, or NULL for a tree that is the caller's. */
+static GVEC_Result gvec_svg_finish(GVEC_Doc * doc, GMARK_Tree_Document * tree, GMARK_Tree_Node * root, const GMARK_Tree_Location * where,
+    const GVEC_Limits * limits, const GVEC_Load_Options * load_options, GVEC_Diagnostics * diagnostics) {
+  gvec_svg_doc * svg;
+  size_t elements = 0;
+  GMARK_Tree_Location location = *where;
   /* The elements cap, which the parser does not count (its own cap is on
    * nodes of every kind); and the external references it kept unresolved. */
   for (GMARK_Tree_Node * node = root; node; node = gmark_tree_node_next_in_order(root, node, false)) {
@@ -162,7 +180,7 @@ GVEC_Result gvec_svg_load(GVEC_Doc * doc, const unsigned char * data, size_t siz
         gmark_tree_node_location(node, &at);
         gvec_diag_add(diagnostics, GVEC_DIAG_ERROR, GVEC_DIAG_LIMIT, GVEC_LIMIT_ELEMENTS, at.line, at.column,
             at.offset, gmark_tree_element_local_name(node), "the document has more than max_elements elements");
-        gmark_tree_document_free(tree);
+        drop_tree(tree);
         return GVEC_ERR_LIMIT;
       }
     }
@@ -173,7 +191,7 @@ GVEC_Result gvec_svg_load(GVEC_Doc * doc, const unsigned char * data, size_t siz
       if (gvec_diag_add(diagnostics, GVEC_DIAG_WARNING, GVEC_DIAG_ENTITY_SKIPPED, 0, at.line, at.column, at.offset,
               gvec_svg_parent_element(node), "an external entity was kept unresolved; nothing was fetched") ==
           GVEC_ERR_OOM) {
-        gmark_tree_document_free(tree);
+        drop_tree(tree);
         return GVEC_ERR_OOM;
       }
     }
@@ -181,7 +199,7 @@ GVEC_Result gvec_svg_load(GVEC_Doc * doc, const unsigned char * data, size_t siz
   /* An unread external subset or parameter entity is DTD knowledge not had; a
    * skipped general entity is reported above, where it is referenced. */
   bool unread_dtd = false;
-  for (size_t i = 0; i < gmark_tree_document_dtd_unread_resource_count(tree); i++) {
+  for (size_t i = 0; tree && i < gmark_tree_document_dtd_unread_resource_count(tree); i++) {
     GMARK_Tree_DTD_Unread_Resource resource;
     if (gmark_tree_document_dtd_unread_resource(tree, i, &resource) &&
         resource.kind != GMARK_TREE_DTD_RESOURCE_GENERAL_ENTITY) {
@@ -191,14 +209,14 @@ GVEC_Result gvec_svg_load(GVEC_Doc * doc, const unsigned char * data, size_t siz
   if (unread_dtd) {
     if (gvec_diag_add(diagnostics, GVEC_DIAG_NOTICE, GVEC_DIAG_DTD_INCOMPLETE, 0, 0, 0, 0, NULL,
             "an external DTD subset or parameter entity was not read; nothing was fetched") == GVEC_ERR_OOM) {
-      gmark_tree_document_free(tree);
+      drop_tree(tree);
       return GVEC_ERR_OOM;
     }
   }
 
   svg = gvec_alloc(doc->allocator, sizeof(*svg));
   if (!svg) {
-    gmark_tree_document_free(tree);
+    drop_tree(tree);
     return GVEC_ERR_OOM;
   }
   memset(svg, 0, sizeof(*svg));
@@ -218,15 +236,16 @@ GVEC_Result gvec_svg_load(GVEC_Doc * doc, const unsigned char * data, size_t siz
   build.color_scheme = load_options ? load_options->color_scheme : GVEC_COLOR_SCHEME_LIGHT;
   build.rebuild = NULL;
   GVEC_Result built = gvec_svg_build(root, elements, &build, doc->allocator, diagnostics, &svg->document);
-  if (built == GVEC_OK && svg->document->has_animation) {
-    /* A lowering at a time builds the document again from the markup with the animated values in it (design A4). */
-    built = gvec_svg_keep_markup(svg->document, tree, elements, build.languages, build.language_count);
+  if (built == GVEC_OK && (svg->document->has_animation || svg->document->has_foreign_object)) {
+    /* A lowering at a time builds the document again from the markup with the animated values in it (design A4); a foreignObject's content is
+     * its markup's (design F1). A borrowed tree is the caller's: it is indexed and not owned. */
+    built = gvec_svg_keep_markup(svg->document, tree, root, elements, build.languages, build.language_count);
     if (built == GVEC_OK) {
       tree = NULL;
     }
   }
   if (tree) {
-    gmark_tree_document_free(tree);
+    drop_tree(tree);
   }
   if (built == GVEC_OK) {
     built = gvec_svg_resolve(svg->document, limits, diagnostics);
@@ -241,6 +260,21 @@ GVEC_Result gvec_svg_load(GVEC_Doc * doc, const unsigned char * data, size_t siz
   }
   doc->priv = svg;
   return GVEC_OK;
+}
+
+GVEC_Result gvec_svg_load_tree(GVEC_Doc * doc, const void * svg, const GVEC_Limits * limits, const GVEC_Load_Options * load_options,
+    GVEC_Diagnostics * diagnostics) {
+  GMARK_Tree_Node * root = (GMARK_Tree_Node *) svg;
+  GMARK_Tree_Location location;
+  memset(&location, 0, sizeof(location));
+  gmark_tree_node_location(root, &location);
+  if (gmark_tree_node_kind(root) != GMARK_TREE_KIND_ELEMENT || !gmark_tree_element_is(root, GMARK_TREE_NS_SVG, "svg")) {
+    gvec_diag_add(diagnostics, GVEC_DIAG_ERROR, GVEC_DIAG_NOT_SVG, 0, location.line, location.column, location.offset,
+        gmark_tree_node_kind(root) == GMARK_TREE_KIND_ELEMENT ? gmark_tree_element_local_name(root) : NULL,
+        "the element is not svg in the SVG namespace");
+    return GVEC_ERR_FORMAT;
+  }
+  return gvec_svg_finish(doc, NULL, root, &location, limits, load_options, diagnostics);
 }
 
 void gvec_svg_free(GVEC_Doc * doc) {

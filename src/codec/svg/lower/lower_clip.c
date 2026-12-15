@@ -564,6 +564,8 @@ static GVEC_Result dnf_product(chain * c, const clip_dnf * a, const clip_dnf * b
   return GVEC_OK;
 }
 
+static void set_box_base(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst);
+
 static GVEC_Result group_box(gvec_lw_ctx * ctx, const GVEC_Svg_Element * refused, const GVEC_Svg_Element * group, const GVEC_Svg_Instance * ginst,
     const GSHGEOM_Map * map, GSHGEOM_Bounds * box, bool * known, int depth, const GVEC_Svg_Element * only);
 static GVEC_Result shape_text(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, const char ** text);
@@ -609,7 +611,12 @@ static GVEC_Result subject_box(chain * c, const GVEC_Svg_Instance * subject, GSH
       r = gvec_lw_image_leaf_box(ctx, subject, &identity, box, &known); /* an image's box is its viewport */
     }
     else {
+      const GSHGEOM_Map saved_base = ctx->box_base;
+      const bool saved_known = ctx->box_base_known;
+      set_box_base(ctx, subject);
       r = group_box(ctx, e, se, subject, &identity, box, &known, 0, NULL);
+      ctx->box_base = saved_base;
+      ctx->box_base_known = saved_known;
     }
     if (r != GVEC_OK) {
       return r;
@@ -1318,10 +1325,11 @@ static GVEC_Result group_box(gvec_lw_ctx * ctx, const GVEC_Svg_Element * refused
     GVEC_Svg_Kind ck = gvec_svg_element_kind(child);
     bool shape = is_shape(ck), container = ck == GVEC_SVG_KIND_G || ck == GVEC_SVG_KIND_A, text_leaf = ck == GVEC_SVG_KIND_TEXT;
     const bool image_leaf = ck == GVEC_SVG_KIND_IMAGE;
+    const bool foreign_leaf = ck == GVEC_SVG_KIND_FOREIGN_OBJECT;
     const bool use_leaf = ck == GVEC_SVG_KIND_USE;
     const bool viewport_leaf = ck == GVEC_SVG_KIND_SVG;
     const bool switch_leaf = ck == GVEC_SVG_KIND_SWITCH;
-    if (!shape && !container && !text_leaf && !image_leaf && !use_leaf && !viewport_leaf && !switch_leaf) {
+    if (!shape && !container && !text_leaf && !image_leaf && !foreign_leaf && !use_leaf && !viewport_leaf && !switch_leaf) {
       switch (ck) {
       case GVEC_SVG_KIND_DEFS: case GVEC_SVG_KIND_DESC: case GVEC_SVG_KIND_TITLE: case GVEC_SVG_KIND_METADATA:
       case GVEC_SVG_KIND_LINEAR_GRADIENT: case GVEC_SVG_KIND_RADIAL_GRADIENT: case GVEC_SVG_KIND_CLIP_PATH: case GVEC_SVG_KIND_MASK:
@@ -1387,9 +1395,10 @@ static GVEC_Result group_box(gvec_lw_ctx * ctx, const GVEC_Svg_Element * refused
       }
       continue;
     }
-    if (text_leaf || image_leaf) {
+    if (text_leaf || image_leaf || foreign_leaf) {
       bool ok;
-      r = text_leaf ? text_leaf_box(ctx, ci, &inner, box, &ok) : gvec_lw_image_leaf_box(ctx, ci, &inner, box, &ok);
+      r = text_leaf ? text_leaf_box(ctx, ci, &inner, box, &ok)
+                    : foreign_leaf ? gvec_lw_foreign_leaf_box(ctx, ci, &inner, box, &ok) : gvec_lw_image_leaf_box(ctx, ci, &inner, box, &ok);
       if (r != GVEC_OK || !ok) {
         *known = false;
         return r;
@@ -1523,12 +1532,54 @@ bool gvec_lw_subject_box(const gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst
   return true;
 }
 
+static GVEC_Result inner_box_in(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, GSHGEOM_Bounds * box, bool * known);
+
+/* The map a foreignObject inside the box of `inst` is drawn under, before the box's own steps: known only for the element being lowered (its frame
+ * is what the walk holds); for another, the measure is of the box in its own units and a content's layout is asked under what it can say. */
+static void set_box_base(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst) {
+  ctx->box_base_known = false;
+  /* The element's own transform may itself be in the units of its box (transform-box), which measures the box: the base is not asked for again then. */
+  if (ctx->frame_inst == inst && ctx->base_busy != inst) {
+    GSHGEOM_Map t;
+    bool usable;
+    const GVEC_Svg_Instance * saved_busy = ctx->base_busy;
+    ctx->base_busy = inst;
+    GVEC_Result r = own_transform(ctx, inst, gvec_svg_instance_element(inst), &t, &usable);
+    ctx->base_busy = saved_busy;
+    ctx->box_base_known = false;
+    if (r == GVEC_OK && usable && gvec_lw_compose(&ctx->frame_map, &t, &ctx->box_base)) {
+      ctx->box_base_known = true;
+    }
+  }
+}
+
 GVEC_Result gvec_lw_inner_box(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, GSHGEOM_Bounds * box, bool * known) {
+  /* A foreignObject in the box is asked its content's layout under the map it is drawn with, which is the element's: its frame and its transform. */
+  const GSHGEOM_Map saved_base = ctx->box_base;
+  const bool saved_known = ctx->box_base_known;
+  set_box_base(ctx, inst);
+  GVEC_Result r = inner_box_in(ctx, inst, box, known);
+  ctx->box_base = saved_base;
+  ctx->box_base_known = saved_known;
+  return r;
+}
+
+static GVEC_Result inner_box_in(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, GSHGEOM_Bounds * box, bool * known) {
   const GVEC_Svg_Element * e = gvec_svg_instance_element(inst);
   *known = true;
   box->empty = 1;
   if (gvec_lw_subject_box(ctx, inst, box)) {
     return GVEC_OK;
+  }
+  if (gvec_svg_element_kind(e) == GVEC_SVG_KIND_FOREIGN_OBJECT) {
+    GSHGEOM_Map identity;
+    bool ok;
+    if (gshgeom_map_identity(2, &identity) != GSHGEOM_OK) {
+      return GVEC_ERR_INTERNAL;
+    }
+    GVEC_Result foreign_result = gvec_lw_foreign_leaf_box(ctx, inst, &identity, box, &ok);
+    *known = ok;
+    return foreign_result;
   }
   if (gvec_svg_element_kind(e) == GVEC_SVG_KIND_IMAGE) {
     GSHGEOM_Map identity;

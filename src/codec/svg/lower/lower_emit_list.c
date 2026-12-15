@@ -55,6 +55,15 @@ static GVEC_Result scene_failure(gvec_lw_ctx * ctx, const gvec_lw_node * node, G
 }
 
 static GVEC_Result emit_use(gvec_lw_ctx * ctx, GSHSCENE_List * list, size_t table, const gvec_lw_node * use) {
+  if (use->resource) {
+    /* A picture the caller made (a foreignObject's content): it is instanced as it is. */
+    bool done;
+    GVEC_Result g = scene_failure(ctx, use, gshscene_list_instance(list, use->resource, &use->map, 0, 0.0), &done);
+    if (g != GVEC_OK || done) {
+      return g;
+    }
+    return gvec_lw_table_add(ctx, table, use->site, 0);
+  }
   GSHSCENE_List * picture_list = NULL;
   GSHSCENE_Result g = gshscene_list_create(ctx->scene_allocator, ctx->scene_limits, ctx->store, &picture_list);
   bool skipped;

@@ -1830,7 +1830,7 @@ static bool declared_d(actx * c, const GVEC_Svg_Element * target, text_span * ou
 
 GVEC_Result gvec_svg_animate(const GVEC_Svg_Document * base, double time_ms, GVEC_Diagnostics * diagnostics, GVEC_Svg_Document ** out) {
   *out = NULL;
-  if (!base->has_animation || !base->markup) {
+  if (!base->has_animation || !base->markup_root) {
     return GVEC_OK;
   }
   actx c;
@@ -2037,7 +2037,7 @@ GVEC_Result gvec_svg_animate(const GVEC_Svg_Document * base, double time_ms, GVE
     build.viewport_height = base->viewport_height;
     build.color_scheme = base->color_scheme;
     build.rebuild = &rb;
-    const GMARK_Tree_Node * root = gmark_tree_document_element((GMARK_Tree_Document *) base->markup);
+    const GMARK_Tree_Node * root = (const GMARK_Tree_Node *) base->markup_root;
     r = gvec_svg_build(root, base->markup_elements, &build, c.allocator, NULL, &animated);
     if (r == GVEC_OK && animated) {
       r = gvec_svg_resolve(animated, &base->limits, NULL);

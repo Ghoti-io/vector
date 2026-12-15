@@ -163,6 +163,9 @@ struct GVEC_Svg_Document {
   GVEC_Limits limits;             ///< The limits the document was loaded under, defaults applied (the style layer's bounds are among them).
   /** The XML parser's tree, kept (and owned) when the document has animation: an animated document is built again from it (anim_doc.c). */
   void * markup;
+  const void * markup_root;       ///< The root element (a GMARK_Tree_Node) of the kept tree, or of the caller's tree a document loaded from one borrows; NULL when none is kept.
+  const void ** markup_nodes;     ///< When a tree is kept: the node of each element of the document as written, by order; else NULL.
+  bool has_foreign_object;        ///< A `foreignObject` is in the document: its tree is kept, for its content's markup.
   size_t markup_elements;         ///< The elements of the tree, as the build was told.
   const char * const * languages; ///< The load's languages (copied into the arena), for a build again; NULL for {"en"}.
   size_t language_count;
@@ -220,9 +223,13 @@ GVEC_INTERNAL_API GVEC_Result gvec_svg_build(const void * markup_root, size_t el
 GVEC_INTERNAL_API gvec_svg_parse_status gvec_svg_type_value(gvec_svg_parse_context * parse, GVEC_Svg_Kind kind, const char * name, const char * raw,
     size_t length, GVEC_Svg_Attribute * out, gvec_svg_parse_error * err);
 
-/** Keep the markup tree (owned from now on) and a copy of the languages in `document`, for a build again. */
-GVEC_INTERNAL_API GVEC_Result gvec_svg_keep_markup(GVEC_Svg_Document * document, void * tree, size_t elements, const char * const * languages,
-    size_t language_count);
+/**
+ * Keep the markup tree and a copy of the languages in `document`, for a build again and for the markup of a `foreignObject`. `tree` (a
+ * GMARK_Tree_Document) is owned from now on, or NULL when the tree is the caller's, which `root` is the element of and which must outlive the
+ * document; the node of each element is indexed.
+ */
+GVEC_INTERNAL_API GVEC_Result gvec_svg_keep_markup(GVEC_Svg_Document * document, void * tree, const void * root, size_t elements,
+    const char * const * languages, size_t language_count);
 
 /** Free what an animated document's animation holds (anim_doc.c); NULL is ignored. */
 GVEC_INTERNAL_API void gvec_anim_state_free(struct gvec_anim_state * state, const GVEC_Allocator * allocator);

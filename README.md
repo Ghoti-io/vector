@@ -60,6 +60,9 @@ This is the first milestone's first step: the library, and loading.
 * **Effects of a box.** A page's `filter: url(#f)`, `clip-path: url(#c)` or `mask-image: url(#m)` on an HTML
   box names an element of the document: `gvec_effects_lower` lowers it for the box (the border box, for the
   units of the bounding box) into a filter resource, a mask resource or clips of the caller's store.
+* **A `foreignObject`'s content.** The options take a callback that lays out and draws the content (HTML, for a page) and answers with a
+  rectangle and a picture; the lowering places the picture at the rectangle, clipped to it, and reports a clamped rectangle as a warning.
+  `gvec_doc_load_tree` loads an `svg` element of a tree the caller already holds, so the callback is handed the caller's own node.
 * **Resources.** A document that names bytes it does not hold (an `image` of a URL, a `style` with an
   `@import`, a `use` of an element of another file) is refused by default. `GVEC_Lower_Options::resolver` is
   the one door: a callback the caller supplies, asked for each reference resolved against the document's

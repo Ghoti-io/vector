@@ -376,6 +376,7 @@ void gvec_lw_end(gvec_lw_ctx * ctx) {
   gvec_free(ctx->allocator, ctx->refused);
   gvec_free(ctx->allocator, ctx->font_faces);
   gvec_free(ctx->allocator, ctx->use_stack);
+  gvec_lw_foreign_free(ctx);
   gvec_lw_image_cache_free(ctx);
   for (size_t i = 0; i < ctx->table_count; i++) {
     gvec_free(ctx->allocator, ctx->tables[i].site);
@@ -1280,6 +1281,41 @@ static GVEC_Result lw_image(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, c
       }
     }
   }
+  if (group) {
+    gvec_lw_wrap_leave(ctx);
+    if (r == GVEC_OK) {
+      r = gvec_lw_attach(ctx, parent, group);
+    }
+  }
+  return r;
+}
+
+//-----------------------------------------------------------------------------
+// `foreignObject`
+//-----------------------------------------------------------------------------
+
+/* The caller's picture of the content, at the element's rectangle, clipped to it unless `overflow` says otherwise (design F1). */
+static GVEC_Result lw_foreign_object(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, const GSHGEOM_Map * frame, gvec_lw_node * parent) {
+  const GVEC_Svg_Element * e = gvec_svg_instance_element(inst);
+  common c;
+  GVEC_Result r = prepare(ctx, inst, frame, true, &c);
+  if (r != GVEC_OK || !c.draw) {
+    return r;
+  }
+  ctx->item_crisp = false;
+  gvec_lw_node * content;
+  r = gvec_lw_foreign_node(ctx, inst, &c.local, &content);
+  if (r != GVEC_OK || !content) {
+    return r;
+  }
+  gvec_lw_node * group;
+  bool skip;
+  r = opacity_group(ctx, e, &c, &group, &skip);
+  if (r != GVEC_OK || skip) {
+    return r;
+  }
+  gvec_lw_node * target = TARGET(group, parent);
+  r = gvec_lw_attach(ctx, target, content);
   if (group) {
     gvec_lw_wrap_leave(ctx);
     if (r == GVEC_OK) {
@@ -2252,7 +2288,8 @@ static GVEC_Result lw_content(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst,
     r = lw_image(ctx, inst, frame, parent);
     break;
   case GVEC_SVG_KIND_FOREIGN_OBJECT:
-    r = lw_refused_kind(ctx, inst, GVEC_LOWER_FOREIGN_OBJECT, "foreignObject content is never rendered by this library", false);
+    r = ctx->options && ctx->options->foreign ? lw_foreign_object(ctx, inst, frame, parent)
+                                              : lw_refused_kind(ctx, inst, GVEC_LOWER_FOREIGN_OBJECT, "the content of a foreignObject is drawn by the caller's callback, and none was given", false);
     break;
   case GVEC_SVG_KIND_AUDIO:
   case GVEC_SVG_KIND_VIDEO:
@@ -2274,7 +2311,21 @@ static GVEC_Result lw_content(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst,
 
 /* An element: its content, under the clips its `clip-path` makes when it has one (SVG 2, 14.3; the clips are outside the element's own
  * opacity group, which composes the same way, a clip and an opacity commuting). */
+static GVEC_Result lw_element_body(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, const GSHGEOM_Map * frame, gvec_lw_node * parent);
+
+/* The element being lowered and its frame are what a measure of its box needs to give a foreignObject inside it the map it is drawn under. */
 static GVEC_Result lw_element(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, const GSHGEOM_Map * frame, gvec_lw_node * parent) {
+  const GVEC_Svg_Instance * saved_inst = ctx->frame_inst;
+  const GSHGEOM_Map saved_map = ctx->frame_map;
+  ctx->frame_inst = inst;
+  ctx->frame_map = *frame;
+  GVEC_Result r = lw_element_body(ctx, inst, frame, parent);
+  ctx->frame_inst = saved_inst;
+  ctx->frame_map = saved_map;
+  return r;
+}
+
+static GVEC_Result lw_element_body(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, const GSHGEOM_Map * frame, gvec_lw_node * parent) {
   gvec_lw_clip_state state;
   gvec_lw_node * clips[GVEC_LW_CLIP_MAX + 2 + GVEC_LW_FILTER_LIST_MAX]; /* the clips, the mask's group, and the filter's instance and groups */
   size_t count = 0;

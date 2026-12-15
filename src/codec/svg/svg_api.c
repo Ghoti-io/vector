@@ -33,6 +33,7 @@
 #include "../../core/core_internal.h"
 #include "svg_doc.h"
 #include "svg_internal.h"
+#include "animate/anim_internal.h"
 
 const GVEC_Svg_Document * gvec_svg_document_of(const GVEC_Doc * doc) {
   if (!doc || !doc->codec || !doc->priv || strcmp(doc->codec->name, "svg") != 0) {
@@ -43,6 +44,19 @@ const GVEC_Svg_Document * gvec_svg_document_of(const GVEC_Doc * doc) {
 
 const GVEC_Svg_Document * gvec_svg_document(const GVEC_Doc * doc) {
   return gvec_svg_document_of(doc);
+}
+
+const GMARK_Tree_Node * gvec_svg_element_markup(const GVEC_Svg_Document * document, const GVEC_Svg_Element * element) {
+  if (!document || !element) {
+    return NULL;
+  }
+  /* An animated document is built again from the document as written, which holds the tree. */
+  const GVEC_Svg_Element * written = gvec_anim_written_element(document, element);
+  const GVEC_Svg_Document * base = document->base ? document->base : document;
+  if (!base || !base->markup_nodes || !written || written->order >= base->markup_elements) {
+    return NULL;
+  }
+  return (const GMARK_Tree_Node *) base->markup_nodes[written->order];
 }
 
 const GVEC_Svg_Element * gvec_svg_root(const GVEC_Svg_Document * document) {

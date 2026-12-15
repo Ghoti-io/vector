@@ -89,6 +89,128 @@ static GVEC_Result trim(GSHSCENE_Edit * edit, uint64_t group, size_t keep) {
   return GVEC_OK;
 }
 
+/* The most groups open at once in a picture the caller made. */
+#define GVEC_LW_FOREIGN_NEST 64
+
+/* A picture the caller made (a foreignObject's content) as the nodes of a hidden container: the scene's edit has no instance of a picture, only
+ * of a node, so each item of the list is a node of its own kind, a push of a clip or a group a group that holds what is inside it, and an instance of
+ * another picture a hidden container of its own. The keys are the container's key and the item's place. */
+static GVEC_Result picture_nodes(gvec_lw_ctx * ctx, GSHSCENE_Edit * edit, uint64_t container, uint64_t base, uint32_t site, const GSHSCENE_Resource * picture,
+    size_t depth) {
+  const GSHSCENE_List * list = gshscene_resource_picture(picture);
+  if (!list || depth >= GVEC_LW_FOREIGN_NEST) {
+    return gvec_lw_refuse(ctx, ctx->sites[site].element, GVEC_LOWER_LIMIT, "the foreignObject's picture nests deeper than the lowering carries into a scene");
+  }
+  uint64_t parents[GVEC_LW_FOREIGN_NEST];
+  size_t positions[GVEC_LW_FOREIGN_NEST];
+  size_t open = 0;
+  parents[0] = container;
+  positions[0] = 0;
+  const size_t count = gshscene_list_count(list);
+  for (size_t i = 0; i < count; i++) {
+    const GSHSCENE_Item * item = NULL;
+    if (gshscene_list_item(list, i, &item) != GSHSCENE_OK || !item) {
+      return GVEC_ERR_INTERNAL;
+    }
+    GSHSCENE_Node props;
+    uint64_t id = 0;
+    bool skipped = false;
+    /* The kind of the item is in the key: an edit cannot change the kind of a node, so a picture that has a stroke where the last had a fill is another node. */
+    const uint64_t key = gvec_lw_key(base, ((uint64_t) i + 1) * 16 + (uint64_t) item->kind, GVEC_LW_ROLE_SHAPE);
+    bool push = false;
+    switch (item->kind) {
+    case GSHSCENE_ITEM_CLIP_POP:
+    case GSHSCENE_ITEM_GROUP_POP:
+      if (open == 0 || trim(edit, parents[open], positions[open]) != GVEC_OK) {
+        return GVEC_ERR_INTERNAL;
+      }
+      open--;
+      continue;
+    case GSHSCENE_ITEM_FILL:
+      gshscene_node_init(GSHSCENE_NODE_SHAPE, &props);
+      props.map = item->map;
+      props.resource = item->resource;
+      props.fill_rule = item->fill_rule;
+      props.paint = item->paint;
+      props.antialias = item->antialias;
+      break;
+    case GSHSCENE_ITEM_STROKE:
+      gshscene_node_init(GSHSCENE_NODE_STROKE, &props);
+      props.map = item->map;
+      props.resource = item->resource;
+      props.style = item->style;
+      props.paint = item->paint;
+      props.antialias = item->antialias;
+      break;
+    case GSHSCENE_ITEM_CLIP_PUSH:
+      gshscene_node_init(GSHSCENE_NODE_GROUP, &props);
+      props.clip = item->resource;
+      props.clip_map = item->map;
+      props.clip_rule = item->fill_rule;
+      push = true;
+      break;
+    case GSHSCENE_ITEM_GROUP_PUSH:
+      gshscene_node_init(GSHSCENE_NODE_GROUP, &props);
+      props.opacity = item->group.opacity;
+      props.blend_space = item->group.blend_space;
+      props.composite = item->group.composite;
+      props.ordering = item->group.ordering;
+      props.isolation = item->group.isolation;
+      props.knockout = item->group.knockout;
+      props.soft_mask = item->group.soft_mask;
+      if (item->group.soft_mask) {
+        props.soft_mask_map = item->group.soft_mask_map;
+      }
+      props.filter = item->group.filter;
+      props.filter_mode = item->group.filter_mode;
+      push = true;
+      break;
+    case GSHSCENE_ITEM_PLACEHOLDER:
+      gshscene_node_init(GSHSCENE_NODE_PLACEHOLDER, &props);
+      props.map = item->map;
+      props.placeholder = item->placeholder;
+      break;
+    case GSHSCENE_ITEM_INSTANCE: {
+      GSHSCENE_Node holder;
+      gshscene_node_init(GSHSCENE_NODE_GROUP, &holder);
+      holder.flags = GSHSCENE_NODE_HIDDEN;
+      uint64_t holder_id = 0;
+      GVEC_Result r = put(ctx, edit, parents[open], positions[open], gvec_lw_key(key, 1, GVEC_LW_ROLE_CONTAINER), site, &holder, &holder_id, &skipped);
+      if (r != GVEC_OK || skipped) {
+        return r;
+      }
+      positions[open]++;
+      r = picture_nodes(ctx, edit, holder_id, gvec_lw_key(key, 1, GVEC_LW_ROLE_CONTAINER), site, item->resource, depth + 1);
+      if (r != GVEC_OK) {
+        return r;
+      }
+      gshscene_node_init(GSHSCENE_NODE_INSTANCE, &props);
+      props.map = item->map;
+      props.target = holder_id;
+      break;
+    }
+    default:
+      return gvec_lw_refuse(ctx, ctx->sites[site].element, GVEC_LOWER_FOREIGN_OBJECT, "a picture with an item the retained scene has no node for (a projective one) is not lowered into an edit");
+    }
+    props.layer = item->layer;
+    props.depth = item->depth;
+    GVEC_Result r = put(ctx, edit, parents[open], positions[open], key, site, &props, &id, &skipped);
+    if (r != GVEC_OK || skipped) {
+      return r;
+    }
+    positions[open]++;
+    if (push) {
+      if (open + 1 >= GVEC_LW_FOREIGN_NEST) {
+        return gvec_lw_refuse(ctx, ctx->sites[site].element, GVEC_LOWER_LIMIT, "the foreignObject's picture nests groups deeper than the lowering carries into a scene");
+      }
+      open++;
+      parents[open] = id;
+      positions[open] = 0;
+    }
+  }
+  return trim(edit, parents[0], positions[0]);
+}
+
 static GVEC_Result emit_use(gvec_lw_ctx * ctx, GSHSCENE_Edit * edit, uint64_t group, size_t * position, const gvec_lw_node * use) {
   bool skipped;
   GSHSCENE_Node container;
@@ -99,7 +221,8 @@ static GVEC_Result emit_use(gvec_lw_ctx * ctx, GSHSCENE_Edit * edit, uint64_t gr
   if (r != GVEC_OK || skipped) {
     return r;
   }
-  r = edit_children(ctx, edit, container_id, use->first);
+  r = use->resource ? picture_nodes(ctx, edit, container_id, use->container_key, use->container_site, use->resource, 0)
+                    : edit_children(ctx, edit, container_id, use->first);
   if (r != GVEC_OK) {
     return r;
   }

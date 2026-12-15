@@ -209,6 +209,15 @@ typedef struct gvec_lw_ctx {
    * box of the element it is asked of is `subject_box` (the box's border box), in the box's own space. */
   const GVEC_Svg_Instance * subject;
   GSHGEOM_Bounds subject_box;
+  /* The element being lowered and its parent's map, which a measure made for its box (a clip, mask or filter in the units of the box) uses to
+   * give a foreignObject inside the box the map it will be drawn under (lower_foreign.c). */
+  const GVEC_Svg_Instance * base_busy;  ///< The element whose own transform is being read for a box base: not read again under it.
+  const GVEC_Svg_Instance * frame_inst;
+  GSHGEOM_Map frame_map;
+  GSHGEOM_Map box_base;      ///< While a box is measured: the map of the measured element's space to the drawing's, or `box_base_known` is false.
+  bool box_base_known;
+  struct gvec_lw_foreign ** foreign; ///< The answers (in the arena), asked-for order.
+  size_t foreign_count, foreign_capacity;
   gvec_lw_table * tables;
   size_t table_count, table_capacity;
   struct gradient_cache * gradients; ///< What of each paint server does not depend on the element that uses it (lower_gradient.c).
@@ -388,6 +397,38 @@ GVEC_INTERNAL_API GVEC_Result gvec_lw_element_box(gvec_lw_ctx * ctx, const GVEC_
 
 /** Apply the document's style sheets, and report the first one that is not applied (the walk does it before it draws). */
 GVEC_INTERNAL_API GVEC_Result gvec_lw_sheets(gvec_lw_ctx * ctx);
+
+/** What the callback of a `foreignObject` said of one instance (lower_foreign.c). */
+typedef enum gvec_lw_foreign_state {
+  GVEC_LW_FOREIGN_NOTHING = 0, ///< It draws nothing (a size of 0, or a negative one, which is an error that draws nothing; no picture).
+  GVEC_LW_FOREIGN_READY,       ///< `x`, `y`, `width` and `height` are the rectangle, `picture` the content (NULL: empty).
+  GVEC_LW_FOREIGN_REFUSED      ///< Refused (already reported): no callback, or a picture that is not one.
+} gvec_lw_foreign_state;
+
+typedef struct gvec_lw_foreign {
+  const GVEC_Svg_Element * element;   ///< With `use` and `map`, what an answer was asked under.
+  const GVEC_Svg_Instance * use;      ///< The `use` instance the element is drawn in (NULL for the document's own).
+  GSHGEOM_Map map;
+  gvec_lw_foreign_state state;
+  double x, y, width, height;
+  const GSHSCENE_Resource * picture; ///< Held by the context.
+  size_t picture_items;
+} gvec_lw_foreign;
+
+/**
+ * The answer for a `foreignObject` instance: the callback is called the first time, and the answer kept for the rest of the lowering, so that what a
+ * clip, mask or filter measures is what is drawn. `scene_map` is the instance's composed map. @p out is valid until the lowering ends.
+ */
+GVEC_INTERNAL_API GVEC_Result gvec_lw_foreign_get(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, const GSHGEOM_Map * scene_map, const gvec_lw_foreign ** out);
+
+/** The `foreignObject` of @p inst in a box measured under @p map (the instance's own transform in it): the rectangle's box merged into @p box; *ok false when it is not known. */
+GVEC_INTERNAL_API GVEC_Result gvec_lw_foreign_leaf_box(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, const GSHGEOM_Map * map, GSHGEOM_Bounds * box, bool * ok);
+
+/** The USE node that draws the foreignObject's picture at its rectangle, clipped to it unless `overflow` says otherwise (lower_foreign.c); NULL when nothing is drawn. */
+GVEC_INTERNAL_API GVEC_Result gvec_lw_foreign_node(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, const GSHGEOM_Map * local, gvec_lw_node ** out);
+
+/** Free what the callback's answers hold (the context's end). */
+GVEC_INTERNAL_API void gvec_lw_foreign_free(gvec_lw_ctx * ctx);
 
 /** Whether `inst` stands in for a box of CSS layout (`ctx->subject`); then `*box` is that box. */
 GVEC_INTERNAL_API bool gvec_lw_subject_box(const gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, GSHGEOM_Bounds * box);

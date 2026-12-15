@@ -1024,6 +1024,18 @@ PLANTS += [
      "a reference to an element of another kind is lowered as if it were the kind asked for"),
     ("EF6", "src/codec/svg/lower/lower_effect.c", "        out->clips[i].map = nodes[i]->map;", "        out->clips[i].map = q->map;",
      "a clip of a box is placed by the box's map alone, without the clipPath's units, transform and the shape's"),
+    ("FO1", "src/codec/svg/lower/lower_foreign.c", "  const bool clips = !(gvec_lw_keyword_is(&overflow, \"visible\") || gvec_lw_keyword_is(&overflow, \"auto\"));", "  const bool clips = false;",
+     "a foreignObject is never clipped to its rectangle, whatever its overflow says"),
+    ("FO2", "src/codec/svg/lower/lower_foreign.c", "  uint32_t clamped = (a.x != x ? GVEC_FOREIGN_CLAMP_X : 0u) |", "  uint32_t clamped = 0u * (a.x != x ? GVEC_FOREIGN_CLAMP_X : 0u) |",
+     "a clamp of the rectangle is drawn but not reported"),
+    ("FO3", "src/codec/svg/lower/lower_foreign.c", "  use->map = at;", "  use->map = *local;",
+     "the picture is drawn at the origin of the element and not at the corner of its rectangle"),
+    ("FO4", "src/codec/svg/lower/lower_foreign.c", "  if (!(w > 0) || !(h > 0)) {\n    return remember(ctx, &entry, out);", "  if (!(w > 0) && !(h > 0)) {\n    return remember(ctx, &entry, out);",
+     "an element with one size of zero or below is asked for its content and drawn"),
+    ("FO5", "src/codec/svg/lower/lower_walk.c", "  ctx->frame_map = *frame;\n  GVEC_Result r = lw_element_body", "  GVEC_Result r = lw_element_body",
+     "a foreignObject measured by an ancestor's box is asked under another map than the one it is drawn with"),
+    ("FO6", "src/codec/svg/lower/lower_emit_edit.c", "  return trim(edit, parents[0], positions[0]);", "  return GVEC_OK;",
+     "the edit of a picture the caller made keeps the nodes a former picture left"),
 ]
 
 # The root check of L8 is unreachable while the probe is correct (the probe

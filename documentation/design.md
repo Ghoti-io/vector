@@ -516,8 +516,8 @@ is one clip region in that element's space (its `transform` moves it); `rect()` 
 `inset()`, so they are the same. The box is the fill box, the stroke box (the default: the fill box widened by half the stroke width,
 which is exact for a rectangle, circle or ellipse; for a path, line, polyline or polygon a join or a cap reaches further and the box
 is refused), or the view box (whose origin must be the viewport's). A group, a `use`, a nested `svg`, a `switch` and text are measured
-by the box of what they draw (the stroke box takes in the strokes of what is inside); one that holds a `foreignObject`, whose box is
-not measured, is refused. A circle with no radius is `closest-side` of the fill box and a percentage is of the normalized diagonal, as
+by the box of what they draw (the stroke box takes in the strokes of what is inside); one that holds a `foreignObject` has the rectangle the caller's callback answered
+with in its box (design F3), and is refused only where the callback is missing. A circle with no radius is `closest-side` of the fill box and a percentage is of the normalized diagonal, as
 CSS Shapes says; a percentage in `inset()` is of the width for the left and the right and of the height for the top and the bottom,
 whatever the number of values. `inset()` radii that overlap on a side are all scaled by one factor, as CSS Backgrounds does.
 `shape()` is read as the path data it stands for (`move`, `line`, `hline`, `vline`, `curve` with one or two control points, `smooth`,
@@ -529,7 +529,7 @@ shapes is an inner clip (H11).
 the group draws: the union of the fill boxes of the shapes in it (and in the `g` and `a` inside it), each moved by its transforms; a
 rotated or skewed shape is boxed by its segments, one with an arc by its box, `display` takes a shape out and `visibility` and `opacity`
 do not. The box also takes in text, an image, a `use`, a `switch` (the child it draws) and a nested `svg` or a `symbol` drawn by a `use` (their content through the
-viewBox, the clip of the viewport not shortening it, SVG 2, 8.10); a group that holds a `foreignObject` has no box and is refused. A gradient that `context-fill` or `context-stroke` names is placed in the box of the context element, in that element's user
+viewBox, the clip of the viewport not shortening it, SVG 2, 8.10); a group that holds a `foreignObject` has the box of the rectangle its callback answered with (F3), and none, so a refusal, where there is no callback. A gradient that `context-fill` or `context-stroke` names is placed in the box of the context element, in that element's user
 space: for a marker, the shape the marker is on (the picture's placement and the drawn shape's own map are undone), for a `use`, what its
 referent draws, moved by `x` and `y`. A paint a shape takes from an outer context stays refused, and so does a pattern one.
 
@@ -580,7 +580,7 @@ masked element's own user space (its frame and its `transform`), under a clip to
 the luminance is taken in while the picture is blended as it is, which is what the reference engines do. A box with no area, a region of no size and a
 mask with nothing in it hide the element. A `mask` on the `mask` element is a mask of its picture; if the `mask` properties followed from a mask come back
 to it, that mask has no mask of its own (as in the browsers and `resvg`), and a child of a mask that names a mask being made is drawn unmasked. A `mask`
-naming nothing, or what is no `mask`, is as if it were not specified. A mask in the units of the box of an element that holds a `foreignObject`,
+naming nothing, or what is no `mask`, is as if it were not specified. A mask in the units of the box of an element that holds a refused `foreignObject`,
 and a mask of a document the resolver does not supply (S9), are refused (GVEC_LOWER_MASK). Equal masks of equal boxes are one resource.
 
 **H20 Blend modes and isolation.** `mix-blend-mode` (read in a style, never as a presentation attribute) is the composite operator of the group the
@@ -1105,7 +1105,7 @@ the no-break space included; between two characters of a script written without 
 is, and so is one that overflows. The room is the glyph's `trail`, the spacing after it. Not done: `hyphens: auto` (it needs a dictionary of hyphenation patterns for each language, and the suite has none: a
 decision about data, so it is `manual` until then). `tab-size` has no effect, as in Chromium, where a tab in SVG text is one space whatever the property says (probed).
 
-**Not done, and why.** `foreignObject` needs an HTML layout engine the suite does not have yet, so it stays refused (and so does the box of anything that holds one) until one exists. `audio`, `video`, `canvas` and `iframe` as SVG-namespace elements are not drawn by browsers either: in Chromium each is an unknown `SVGElement` with a 0 by 0 box that paints nothing, whatever its `x`, `y`, `width`, `height` or `poster`; the lowering matches that (it draws nothing and reports the element as embedded content that is not rendered). The HTML elements of those names inside a `foreignObject` wait for the same engine.
+**Not done, and why.** `audio`, `video`, `canvas` and `iframe` as SVG-namespace elements are not drawn by browsers either: in Chromium each is an unknown `SVGElement` with a 0 by 0 box that paints nothing, whatever its `x`, `y`, `width`, `height` or `poster`; the lowering matches that (it draws nothing and reports the element as embedded content that is not rendered). The HTML elements of those names inside a `foreignObject` are the callback's.
 `text-overflow` has no effect on SVG text.
 
 **S10 What is not done.** An `@import` with a `scope` condition is refused (the others are applied when they hold). The `tref` of SVG 1.1 (removed in SVG 2, and by the browsers) and the `feImage` of an
@@ -1199,6 +1199,29 @@ document is, and its options and store must outlive it.
 
 **B5 Not here.** A list of filters, a list of mask layers, a basic shape and a geometry box are the caller's to split and measure (a basic shape's reference box is CSS layout's); a reference into
 another document is the caller's to load and ask of; the box's own transform is in the request's map, and the box's background, border and content are not in the document.
+
+## The content of a `foreignObject` (F1 to F5)
+
+A `foreignObject` holds markup this library does not lay out or paint. The caller does, through `GVEC_Lower_Options.foreign`: the lowering reads the
+element's `x`, `y`, `width` and `height` in user units (`auto` is 0, a percentage is of the viewport), and where both sizes are above zero it calls the
+callback once for each instance it draws or measures. The request carries the element, its computed style, the node of the markup tree, the rectangle
+and the map the element is drawn under; the answer is a rectangle and a picture of the caller's store.
+
+- **F1. The picture is placed, not drawn.** It is an instance under the map of the element composed with a translation to the answered rectangle's
+  corner (the picture's own origin is that corner), inside a clip of the rectangle unless the computed `overflow` is `visible` or `auto`. Opacity,
+  `transform`, `clip-path`, `mask` and `filter` on the element apply to it as to any element. The edit emitter gives the picture's items as nodes
+  of a hidden container, because a scene's instance names a node and not a picture; an item with no node form (a projective one) is the one refusal.
+- **F2. A clamp is an answer.** A layout may need a rectangle other than the attributes' (a minimum content width). The rectangle the callback
+  returns is the one drawn, clipped to and measured, and the difference is a warning, `GVEC_DIAG_FOREIGN_OBJECT_CLAMPED`, whose `detail` names the
+  sides (`GVEC_FOREIGN_CLAMP_*`). A size of zero or below draws nothing, and the callback is not asked.
+- **F3. The box.** The border box of a `foreignObject` is its rectangle, so a `clip-path`, `mask` or `filter` in the units of the box of a group that holds
+  one is placed on it. A box is measured under the map the element is drawn with (the callback sees the same map in both, so one answer serves both).
+  Without a callback the element has no box and what needs one is refused as before.
+- **F4. The tree.** `gvec_doc_load_tree` loads an `svg` element of a tree the caller already has (an HTML document with an inline `svg`), borrowing
+  it, so the request's markup node is the caller's own. A document loaded from bytes keeps its tree while it lives when it holds a `foreignObject`.
+  The page's style sheets are not applied to a document loaded from a tree: the caller passes the computed style it has.
+- **F5. The user agent sheet.** SVG 2 (6.8) leaves a `foreignObject`'s `overflow` at `visible`, and Chromium and Firefox both clip its content to the
+  rectangle (a block larger than the rectangle is cut at the edge, probed in both), so the sheet here gives it `overflow: hidden`.
 
 ## Animation (A1 to A12)
 

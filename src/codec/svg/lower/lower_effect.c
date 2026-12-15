@@ -109,6 +109,8 @@ static void forget(gvec_lw_ctx * ctx) {
     gshscene_resource_release(ctx->held[i]);
   }
   ctx->held_count = 0;
+  ctx->foreign_count = 0;
+  ctx->frame_inst = NULL;
   ctx->site_count = 0;
   size_t count = gvec_svg_element_count(ctx->document);
   if (ctx->refused) {

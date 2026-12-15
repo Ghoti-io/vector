@@ -251,6 +251,47 @@ GVEC_Result gvec_doc_load(
   return GVEC_OK;
 }
 
+GVEC_Result gvec_doc_load_tree(const GMARK_Tree_Node * svg, const GVEC_Load_Options * options, GVEC_Diagnostics * diagnostics, GVEC_Doc ** out_doc) {
+  GVEC_Limits resolved;
+  GVEC_Limit_Field field = GVEC_LIMIT_INPUT_BYTES;
+  if (!svg || !out_doc) {
+    return GVEC_ERR_INVALID;
+  }
+  if (options) {
+    for (size_t i = 0; i < sizeof(options->_reserved); i++) {
+      if (options->_reserved[i] != 0) {
+        return GVEC_ERR_INVALID;
+      }
+    }
+    if (!(options->viewport_width >= 0 && options->viewport_width <= 1e9) || !(options->viewport_height >= 0 && options->viewport_height <= 1e9) ||
+        (unsigned) options->color_scheme >= GVEC_COLOR_SCHEME_COUNT) {
+      return GVEC_ERR_INVALID;
+    }
+  }
+  GVEC_Result r = gvec_limits_resolve(options ? options->limits : NULL, &resolved, &field);
+  if (r != GVEC_OK) {
+    gvec_diag_add(diagnostics, GVEC_DIAG_ERROR, GVEC_DIAG_LIMIT, field, 0, 0, 0, NULL, "a limit is above its ceiling, or a reserved byte is not zero");
+    return r;
+  }
+  gvec_diag_set_cap(diagnostics, resolved.max_diagnostics);
+  const GVEC_Allocator * allocator = options ? options->allocator : NULL;
+  GVEC_Doc * doc = gvec_alloc(allocator, sizeof(*doc));
+  if (!doc) {
+    return GVEC_ERR_OOM;
+  }
+  memset(doc, 0, sizeof(*doc));
+  doc->allocator = allocator;
+  doc->codec = &gvec_svg_codec;
+  doc->transport = GVEC_TRANSPORT_NONE;
+  r = gvec_svg_load_tree(doc, svg, &resolved, options, diagnostics);
+  if (r != GVEC_OK) {
+    gvec_free(allocator, doc);
+    return r;
+  }
+  *out_doc = doc;
+  return GVEC_OK;
+}
+
 void gvec_doc_free(GVEC_Doc * doc) {
   if (!doc) {
     return;

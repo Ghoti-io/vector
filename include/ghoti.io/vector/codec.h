@@ -49,6 +49,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include <ghoti.io/markup/tree.h>
+
 #include <ghoti.io/vector/core.h>
 #include <ghoti.io/vector/stream.h>
 
@@ -155,6 +157,19 @@ typedef struct GVEC_Load_Options {
  */
 GVEC_API GVEC_Result gvec_doc_load(GVEC_Stream * stream, const GVEC_Load_Options * options,
     GVEC_Diagnostics * diagnostics, GVEC_Doc ** out_doc);
+
+/**
+ * Make a document from an `svg` element of a markup tree that the caller holds (an inline `svg` of a page), as gvec_doc_load() makes one from
+ * bytes: the typed document is built from the subtree and the tree is not copied. The tree is borrowed: it must outlive the document and not change
+ * while it is alive, and a `foreignObject`'s content is the tree's own nodes (GVEC_Foreign_Request::markup, lower.h). The page's style sheets
+ * are not applied to the document (only the document's own `style` elements and attributes are), which is the page's to do before it asks.
+ *
+ * @param svg The `svg` element, in the SVG namespace.
+ * @param options NULL for the defaults; `limits` and `allocator` mean what they mean to gvec_doc_load().
+ * @return GVEC_OK; GVEC_ERR_FORMAT for an element that is not `svg` in the SVG namespace; GVEC_ERR_LIMIT, GVEC_ERR_OOM, GVEC_ERR_INVALID.
+ */
+GVEC_API GVEC_Result gvec_doc_load_tree(const GMARK_Tree_Node * svg, const GVEC_Load_Options * options, GVEC_Diagnostics * diagnostics,
+    GVEC_Doc ** out_doc);
 
 /** Free a document. Ignored when NULL. */
 GVEC_API void gvec_doc_free(GVEC_Doc * doc);

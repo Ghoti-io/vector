@@ -88,6 +88,13 @@ GVEC_INTERNAL_API GVEC_Result gvec_svg_parse_failed(
 GVEC_INTERNAL_API GVEC_Result gvec_svg_load(GVEC_Doc * doc, const unsigned char * data, size_t size,
     const GVEC_Limits * limits, const GVEC_Load_Options * options, GVEC_Diagnostics * diagnostics);
 
+/** The load of an `svg` element of a tree the caller holds (gvec_doc_load_tree). */
+GVEC_INTERNAL_API GVEC_Result gvec_svg_load_tree(GVEC_Doc * doc, const void * svg, const GVEC_Limits * limits, const GVEC_Load_Options * options,
+    GVEC_Diagnostics * diagnostics);
+
+/** The node of the markup tree an element was built from, or NULL when the document keeps no tree (an animated document's elements are looked up by the element as written). */
+GVEC_INTERNAL_API const GMARK_Tree_Node * gvec_svg_element_markup(const GVEC_Svg_Document * document, const GVEC_Svg_Element * element);
+
 /** Free the SVG document. */
 GVEC_INTERNAL_API void gvec_svg_free(GVEC_Doc * doc);
 

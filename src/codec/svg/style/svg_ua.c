@@ -28,7 +28,11 @@
  * sheet, one declaration to a list (so that the bound on the declarations of a `style` attribute, which the engine applies to every list,
  * never refuses the sheet's own).
  *
- *     svg:not(:root), image, marker, pattern, symbol          { overflow: hidden }
+ *     svg:not(:root), image, marker, pattern, symbol,
+ *     foreignObject                                           { overflow: hidden }
+ *
+ * The last selector is not in SVG 2 6.8: the sheet there leaves a foreignObject's overflow visible, and Chromium and Firefox both clip its content to
+ * its rectangle (probed with a block larger than the rectangle). The browsers are what the document is drawn as, so the rule is here.
  *     *:not(svg), *:not(foreignObject) > svg                  { transform-origin: 0 0 }
  *     *[xml|space=preserve]                                   { white-space-collapse: preserve-spaces }
  *     defs, clipPath, mask, marker, desc, title, metadata,
@@ -52,7 +56,7 @@ size_t gvec_svg_ua_declarations(const GVEC_Svg_Instance * instance, const char *
   size_t n = 0;
   bool svg = e->kind == GVEC_SVG_KIND_SVG;
   if ((svg && parent) || e->kind == GVEC_SVG_KIND_IMAGE || e->kind == GVEC_SVG_KIND_MARKER || e->kind == GVEC_SVG_KIND_PATTERN ||
-      e->kind == GVEC_SVG_KIND_SYMBOL) {
+      e->kind == GVEC_SVG_KIND_SYMBOL || e->kind == GVEC_SVG_KIND_FOREIGN_OBJECT) {
     out[n++] = "overflow:hidden";
   }
   if (!svg || (parent && parent->kind != GVEC_SVG_KIND_FOREIGN_OBJECT)) {

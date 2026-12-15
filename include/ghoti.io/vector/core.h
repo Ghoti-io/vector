@@ -215,6 +215,7 @@ typedef enum GVEC_Diag_Code {
   GVEC_DIAG_RENDERING_DISABLED, ///< An element's geometry disables its rendering (a viewport or viewBox of zero size, SVG 2 8.2): nothing is drawn for it, and that is the document's meaning, not a refusal.
   GVEC_DIAG_IMAGE_UNUSABLE, ///< An `image` or `feImage` names data that cannot be used (no data, a file that cannot be read, bytes no decoder reads, a reference that is not an image): nothing is drawn for it, as a browser draws nothing for a broken image, and that is not a refusal. `detail` is a GVEC_Image_Problem (lower.h).
   GVEC_DIAG_ANIMATION_INVALID, ///< An animation element is in error and is ignored (a lowering at a time): a list or value it needs is not in its grammar, or it targets nothing it can animate. The message says which.
+  GVEC_DIAG_FOREIGN_OBJECT_CLAMPED, ///< A `foreignObject` is drawn at another rectangle than its attributes say, because the caller's callback clamped it (GVEC_Foreign_Result, lower.h). A warning. `detail` is the GVEC_FOREIGN_CLAMP_* bits of the sides that were clamped.
   GVEC_DIAG_CODE_COUNT      ///< One past the last code; not a code.
 } GVEC_Diag_Code;
 
