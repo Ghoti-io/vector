@@ -48,6 +48,13 @@ gives two spans different spacing values or has CJK colon or dot marks under a `
 (the reference is the frozen output of the earlier layout, which none of this was ever part of), so the behaviour is held by the unit tests of `test_lower_text_spacing.cpp` and
 `test_lower_text_language.cpp`, which a plant of each rule makes fail.
 
+Run on 2026-12-15 with `font` dd1d0ac, `layout-inline` f2a9ce7, `markup` 5ab7607f and vector e1e6a7d: 125 differences of 29 cases were not accepted and eight entries
+were stale. Causes: markup 701c595a maps the obsolete SVG 1.1 values of writing-mode, so the diagnostic that dropped them is gone (rule G5, 21 documents of the
+corpus and two of the lowering's); vector e1e6a7d's message for a foreignObject (rule F1, two documents); layout-inline 435ed19 and the changes after it balance the
+lines of a shape's flow (rule G25, one case); layout-inline 2aec4f0 makes the grid a whole number of steps to the caller's unit, which moves the hanging baseline of
+one vertical document by 0.004 (rule S11) and makes the letter-spacing, size-ratio and line-width entries that rounded to the old grid stale. The causes are attributed
+from the commit messages and the measured values; the dump was not bisected over the layout-inline commits (each needs vector rebuilt against it).
+
 ## What the dump holds, and what it does not
 
 Each file is the dump of one document: the load and lowering results, every diagnostic (a refusal is one), the faces (a face at a
