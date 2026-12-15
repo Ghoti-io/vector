@@ -1011,6 +1011,19 @@ PLANTS += [
     ("CB8", TX, "const double t[2] = {x + (double) bitmap.bearing_x * sx, y - (double) bitmap.bearing_y * sy};", "const double t[2] = {x, y - (double) bitmap.bearing_y * sy};", "a picture's left bearing is dropped"),
     ("CB9", TX, "  uint32_t ppem = size >= 1 ? (uint32_t) (size + 0.5) : 1;", "  uint32_t ppem = size >= 1 ? (uint32_t) size : 1;", "the size is truncated, not rounded, to the strike's ppem"),
     ("CB10", TX, "  const uint64_t bytes = (uint64_t) bitmap.width * (uint64_t) bitmap.height * 4u;", "  const uint64_t bytes = (uint64_t) bitmap.width * (uint64_t) bitmap.height * 3u;", "a picture's decoded size is counted at three bytes a pixel"),
+    # The effects of a box of CSS layout (lower_effect.c): a box stands in for the element, and the element's own code makes the resource.
+    ("EF1", CL, "    *all = !(box->max.x > box->min.x) || !(box->max.y > box->min.y);\n    return GVEC_OK;", "    *all = false;\n    return GVEC_OK;",
+     "a clip in the units of the box, on a box with no area, is placed on it instead of hiding the box"),
+    ("EF2", CL, "  if (gvec_lw_subject_box(ctx, inst, box)) {\n    return GVEC_OK;\n  }", "  if (false) {\n    return GVEC_OK;\n  }",
+     "a filter or a mask in the units of the box does not find the box the caller measured"),
+    ("EF3", "src/codec/svg/lower/lower_filter.c", "  return make_filter(ctx, subject, *own_space ? &identity : local, filter, state, out);", "  return make_filter(ctx, subject, local, filter, state, out);",
+     "a filter of a box whose map rotates is made in the space of the list, where no sink filters it, and not in the box's own"),
+    ("EF4", "src/codec/svg/lower/lower_effect.c", "    memset(ctx->refused, 0, count * sizeof *ctx->refused);", "    (void) count;",
+     "a refusal is reported for the first box that meets it and for no other"),
+    ("EF5", "src/codec/svg/lower/lower_effect.c", "  if (!target || gvec_svg_element_kind(target) != wanted[q->kind]) {", "  if (!target || (wanted[0] && gvec_svg_element_kind(target) != wanted[q->kind])) {",
+     "a reference to an element of another kind is lowered as if it were the kind asked for"),
+    ("EF6", "src/codec/svg/lower/lower_effect.c", "        out->clips[i].map = nodes[i]->map;", "        out->clips[i].map = q->map;",
+     "a clip of a box is placed by the box's map alone, without the clipPath's units, transform and the shape's"),
 ]
 
 # The root check of L8 is unreachable while the probe is correct (the probe

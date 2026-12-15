@@ -57,6 +57,9 @@ This is the first milestone's first step: the library, and loading.
   polylines. What cannot be drawn yet is refused whole, one diagnostic with the element, its line and a
   reason (`documentation/refusals.md`), and a `GVEC_Lower_Trace` maps an entry of a sink's report back to the
   element it came from.
+* **Effects of a box.** A page's `filter: url(#f)`, `clip-path: url(#c)` or `mask-image: url(#m)` on an HTML
+  box names an element of the document: `gvec_effects_lower` lowers it for the box (the border box, for the
+  units of the bounding box) into a filter resource, a mask resource or clips of the caller's store.
 * **Resources.** A document that names bytes it does not hold (an `image` of a URL, a `style` with an
   `@import`, a `use` of an element of another file) is refused by default. `GVEC_Lower_Options::resolver` is
   the one door: a callback the caller supplies, asked for each reference resolved against the document's

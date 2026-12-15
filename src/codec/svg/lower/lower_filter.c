@@ -2466,3 +2466,15 @@ GVEC_Result gvec_lw_filter_begin(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * in
   }
   return GVEC_OK;
 }
+
+GVEC_Result gvec_lw_filter_of_element(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * subject, const GSHGEOM_Map * local, const GVEC_Svg_Element * filter,
+    gvec_lw_filter_state * state, const GSHSCENE_Resource ** out, bool * own_space) {
+  fmap probe;
+  GSHGEOM_Map identity;
+  if (gshgeom_map_identity(2, &identity) != GSHGEOM_OK) {
+    return GVEC_ERR_INTERNAL;
+  }
+  /* As gvec_lw_filter_begin(): a rotated or skewed map is filtered in a picture of its own, in the box's space. */
+  *own_space = !fmap_make(local, &probe);
+  return make_filter(ctx, subject, *own_space ? &identity : local, filter, state, out);
+}

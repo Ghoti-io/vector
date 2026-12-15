@@ -1172,6 +1172,34 @@ takes the box of the referent's instance, moved by the `use`'s `x` and `y` and t
 nothing or of an element `display` removes adds nothing. The box of a `use` of a viewport (a `symbol` or a nested `svg`) is still not known,
 and a clip or filter in the box units on it is refused as before.
 
+## The effects of a box that is not an element (B1 to B5)
+
+A page names a filter, a clip path or a mask of an SVG document from a box of CSS layout (`filter: url(#f)`, `clip-path: url(#c)`, `mask-image: url(#m)` on an HTML element). That box is not an element of
+the document and the walk never meets it, so the caller holds it and asks for the effect: `gvec_effects_create()` makes a session over a document and the options of a lowering, and
+`gvec_effects_lower()` answers one request (a kind, the id the `url()` names, the box, the map of the box's space to the group's, and for a mask a layer's `mask-mode`) with a filter resource, a mask
+resource or the clips of the box, in the caller's store.
+
+**B1 Same code.** The element the reference names is lowered by the code that lowers it for an SVG element, with the referenced element's own instance standing in as the subject, so that what
+is reported is reported at it. The three questions the walk asks of the element a reference is applied to (its bounding box, for the units `objectBoundingBox`; its viewport, for the lengths in
+percent; its map) are answered by the request: the box is the caller's border box (CSS Masking 1 and Filter Effects 1 give an element with associated CSS layout box the border box for
+its reference box), the viewport is the document's, and the map is the request's. A gate holds the two forms equal: a rect with the property, lowered as SVG, gives the same resource, map and rule as
+the request for the rect's box.
+
+**B2 States.** A reference to nothing, or to an element of another kind, is no effect (`NONE`: the box is drawn as it is, as both browsers do and as the SVG element's own lowering has it). A
+box with no area where the units are those of the box, a clip of nothing, a mask that covers nothing and a filter in error hide the box (`HIDES`). What is not lowered is `REFUSED`, reported as a
+`GVEC_DIAG_LOWER_REFUSED` at the referenced element with the reason it has for an SVG element; it is reported for every request that meets it, not once for the session. A refusal is not an
+effect that hides: a caller that draws the box without it draws the wrong picture.
+
+**B3 A map that rotates.** No sink filters in the space of a list under a map that rotates or skews, so the filter of such a box is made in the box's own space and `own_space` is set: the caller
+draws the box in a picture of its own, that picture under a group with the filter, and the group's picture under the map (the lowering does the same for an element, with a hidden container).
+
+**B4 What a session is.** It keeps the style context of the document, so that a request does not style the document again; every request begins with nothing of the last (the nodes, the sites, the
+refusals reported and the resources held are dropped; the resources of an answer are retained for the caller, which releases them with `gvec_effect_release()`). It is one thread at a time, as a
+document is, and its options and store must outlive it.
+
+**B5 Not here.** A list of filters, a list of mask layers, a basic shape and a geometry box are the caller's to split and measure (a basic shape's reference box is CSS layout's); a reference into
+another document is the caller's to load and ask of; the box's own transform is in the request's map, and the box's background, border and content are not in the document.
+
 ## Animation (A1 to A12)
 
 The normative texts are SVG 2's processing modes (conform.html, "Processing modes") and styling 6.6 ("Animation of presentation attributes

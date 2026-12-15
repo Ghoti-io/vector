@@ -592,6 +592,12 @@ static GVEC_Result subject_box(chain * c, const GVEC_Svg_Instance * subject, GSH
   *all = false;
   *refused = true;
   GVEC_Result r;
+  if (gvec_lw_subject_box(ctx, subject, box)) {
+    /* A box of CSS layout: its border box, which the caller measured. */
+    *refused = false;
+    *all = !(box->max.x > box->min.x) || !(box->max.y > box->min.y);
+    return GVEC_OK;
+  }
   if (!is_shape(gvec_svg_element_kind(se))) {
     GSHGEOM_Map identity;
     bool known = true;
@@ -1509,10 +1515,21 @@ static GVEC_Result element_box_in(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * i
   return GVEC_OK;
 }
 
+bool gvec_lw_subject_box(const gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, GSHGEOM_Bounds * box) {
+  if (!ctx->subject || ctx->subject != inst) {
+    return false;
+  }
+  *box = ctx->subject_box;
+  return true;
+}
+
 GVEC_Result gvec_lw_inner_box(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, GSHGEOM_Bounds * box, bool * known) {
   const GVEC_Svg_Element * e = gvec_svg_instance_element(inst);
   *known = true;
   box->empty = 1;
+  if (gvec_lw_subject_box(ctx, inst, box)) {
+    return GVEC_OK;
+  }
   if (gvec_svg_element_kind(e) == GVEC_SVG_KIND_IMAGE) {
     GSHGEOM_Map identity;
     bool ok;
@@ -1862,6 +1879,21 @@ GVEC_Result gvec_lw_clip_begin(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst
   c.inst = inst;
   c.nodes = out;
   r = add_clip(&c, clip_path, &local, 0, state);
+  *count = c.count;
+  return r;
+}
+
+GVEC_Result gvec_lw_clip_of_element(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * subject, const GSHGEOM_Map * local, const GVEC_Svg_Element * clip_path,
+    gvec_lw_clip_state * state, gvec_lw_node ** out, size_t * count) {
+  *state = GVEC_LW_CLIP_REFUSED;
+  *count = 0;
+  chain c;
+  memset(&c, 0, sizeof c);
+  c.ctx = ctx;
+  c.element = gvec_svg_instance_element(subject);
+  c.inst = subject;
+  c.nodes = out;
+  GVEC_Result r = add_clip(&c, clip_path, local, 0, state);
   *count = c.count;
   return r;
 }

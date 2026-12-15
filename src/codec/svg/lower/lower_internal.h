@@ -155,6 +155,9 @@ typedef struct gvec_lw_caps {
   size_t marker_instances; ///< Marker instances in one lowering.
 } gvec_lw_caps;
 
+/** The options of a lowering checked (lower_entry.c): GVEC_ERR_INVALID for a reserved byte, a flag or a foreground that is not valid. */
+GVEC_INTERNAL_API GVEC_Result gvec_lw_check_options(const GVEC_Lower_Options * options);
+
 /** The state of one lowering. */
 typedef struct gvec_lw_ctx {
   const GVEC_Doc * doc;
@@ -202,6 +205,10 @@ typedef struct gvec_lw_ctx {
   GSHGEOM_Map item_local;
   bool item_crisp;                   ///< The shape being drawn has `shape-rendering` crispEdges or optimizeSpeed.
   bool tracing;
+  /* An effect lowered for a box of CSS layout that is not an element of the document (lower_effect.c): `subject` stands in for it, and the bounding
+   * box of the element it is asked of is `subject_box` (the box's border box), in the box's own space. */
+  const GVEC_Svg_Instance * subject;
+  GSHGEOM_Bounds subject_box;
   gvec_lw_table * tables;
   size_t table_count, table_capacity;
   struct gradient_cache * gradients; ///< What of each paint server does not depend on the element that uses it (lower_gradient.c).
@@ -379,6 +386,12 @@ GVEC_INTERNAL_API GVEC_Result gvec_lw_box_transform(gvec_lw_ctx * ctx, const GVE
     GSHGEOM_Map * out, bool * known);
 GVEC_INTERNAL_API GVEC_Result gvec_lw_element_box(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, GSHGEOM_Bounds * box, bool * known);
 
+/** Apply the document's style sheets, and report the first one that is not applied (the walk does it before it draws). */
+GVEC_INTERNAL_API GVEC_Result gvec_lw_sheets(gvec_lw_ctx * ctx);
+
+/** Whether `inst` stands in for a box of CSS layout (`ctx->subject`); then `*box` is that box. */
+GVEC_INTERNAL_API bool gvec_lw_subject_box(const gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, GSHGEOM_Bounds * box);
+
 /** The inverse of a 2D map; false when it has none (or the result is not finite). */
 GVEC_INTERNAL_API bool gvec_lw_invert(const GSHGEOM_Map * map, GSHGEOM_Map * out);
 
@@ -505,6 +518,14 @@ GVEC_INTERNAL_API GVEC_Result gvec_lw_text_shadow_filter(gvec_lw_ctx * ctx, cons
 GVEC_INTERNAL_API GVEC_Result gvec_lw_filter_begin(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, const GSHGEOM_Map * frame,
     gvec_lw_filter_state * state, gvec_lw_filter_set * set);
 
+/**
+ * The resource of the `filter` element @p filter for a box that is not an element (lower_effect.c): as gvec_lw_filter_begin() makes it for the element
+ * @p subject. @p local is the map of the box's space to the list's; `*own_space` is set, and the filter made in the box's own space, when that map
+ * rotates or skews (the filter is then applied to a picture of the box, which is under the map).
+ */
+GVEC_INTERNAL_API GVEC_Result gvec_lw_filter_of_element(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * subject, const GSHGEOM_Map * local,
+    const GVEC_Svg_Element * filter, gvec_lw_filter_state * state, const GSHSCENE_Resource ** out, bool * own_space);
+
 typedef enum gvec_lw_mask_state {
   GVEC_LW_MASK_NONE = 0, ///< The element is not masked: draw it as it is.
   GVEC_LW_MASK_NODE,     ///< `out` is a group with the soft mask: draw the element under it.
@@ -536,6 +557,13 @@ GVEC_INTERNAL_API GVEC_Result gvec_lw_mask_layers(gvec_lw_ctx * ctx, const GVEC_
  */
 GVEC_INTERNAL_API GVEC_Result gvec_lw_mask_begin(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, const GSHGEOM_Map * frame,
     gvec_lw_mask_state * state, gvec_lw_node ** out);
+
+/**
+ * The clips of the `clipPath` @p clip_path for a box that is not an element (lower_effect.c): as gvec_lw_clip_begin() makes the clips of the element
+ * @p subject, whose bounding box is the box. @p local is the map of the box's space to the list's.
+ */
+GVEC_INTERNAL_API GVEC_Result gvec_lw_clip_of_element(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * subject, const GSHGEOM_Map * local,
+    const GVEC_Svg_Element * clip_path, gvec_lw_clip_state * state, gvec_lw_node ** out, size_t * count);
 
 /** The most clip nodes one element's `clip-path` makes: a clip that is clipped is a nested clip, to this depth. */
 #define GVEC_LW_CLIP_MAX 8

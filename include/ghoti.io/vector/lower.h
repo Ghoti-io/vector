@@ -80,6 +80,9 @@
 #include <ghoti.io/shape-scene/types.h>
 #include <ghoti.io/shape-scene/version.h>
 
+#include <ghoti.io/shape-geometry/map.h>
+#include <ghoti.io/shape-scene/mask.h>
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -359,6 +362,133 @@ GVEC_API GVEC_Result gvec_doc_lower_edit(const GVEC_Doc * doc, const GVEC_Lower_
  */
 GVEC_API GVEC_Result gvec_doc_lower_list(const GVEC_Doc * doc, const GVEC_Lower_Options * options,
     GSHSCENE_List * list, GVEC_Diagnostics * diagnostics);
+
+/**
+ * @name Effects of a box that is not an element
+ *
+ * A box of CSS layout (an HTML element) names a filter, a clip path or a mask of an SVG document with `filter: url(#f)`, `clip-path: url(#c)` or
+ * `mask-image: url(#m)`. The box is not an SVG element, so it is not in the document and the walk never meets it: the caller holds the box and asks
+ * this library for the effect. The element the reference names is lowered exactly as it is for an SVG element, with one difference: where the
+ * element's units are those of the bounding box (`filterUnits`, `primitiveUnits`, `clipPathUnits`, `maskUnits`, `maskContentUnits`
+ * `objectBoundingBox`, the default of the first and the last but one) the box is the one the caller gives, which for a box of CSS layout is its
+ * border box (CSS Masking 1, 5.1 for a clip; Filter Effects 1, 6 for a filter; CSS Masking 1, 6.1 for a mask: the reference box of an element with
+ * associated CSS layout box is the border box).
+ *
+ * The answer is a resource of the caller's store (a filter, a mask) or the clips of the box (a path or a union, each with the map that places it),
+ * which the caller attaches to the group or clip it draws the box with: a filter and a mask are slots of a group, a clip is a clip push around the
+ * box's content, the first the outermost. Nothing is drawn here, and nothing of the box (its background, border or content) is in the document.
+ * What names more than one thing (a list of filters, a list of mask layers, a `clip-path` that is a basic shape or a geometry box) is the caller's
+ * to split and measure; a reference is one element of one document, and a reference to another document is the caller's to load (it is a document
+ * of its own to this library, which fetches nothing).
+ *
+ * A session is made once for a document and an options record and asked for each box of each frame: it keeps the style context of the document,
+ * so that an element is not styled again for each box. It is one thread at a time, as the document is. Its options (and what they point to:
+ * the fonts, the resolver, the limits, the store) must outlive it.
+ * @{
+ */
+
+/** What an effect is lowered from (GVEC_Effect_Request::kind). The numbers are stable. */
+typedef enum GVEC_Effect_Kind {
+  GVEC_EFFECT_FILTER = 1,  ///< A `filter` element.
+  GVEC_EFFECT_CLIP,        ///< A `clipPath` element.
+  GVEC_EFFECT_MASK         ///< A `mask` element.
+} GVEC_Effect_Kind;
+
+/** What came of a request (GVEC_Effect::state). The numbers are stable. */
+typedef enum GVEC_Effect_State {
+  /**
+   * The reference names nothing the box can be drawn with: no element of that id, an element of another kind, or a reference that closes a loop.
+   * The box is drawn as it is (CSS Masking 1 for a clip and a mask, Filter Effects 1 for a filter, which both browsers follow). No diagnostic.
+   */
+  GVEC_EFFECT_NONE = 0,
+  GVEC_EFFECT_APPLY,       ///< `filter`, `mask` or `clips` holds the effect.
+  GVEC_EFFECT_HIDES,       ///< The effect lets nothing of the box be seen (a clip of nothing, a mask that covers nothing, a filter in error, a box with no area where the units are of the box): draw nothing for it.
+  /**
+   * The effect is not lowered, and the reason is in the diagnostics (a GVEC_DIAG_LOWER_REFUSED entry at the element). The box is not drawn
+   * with it: a caller that draws the box without the effect draws the wrong picture, and the reason is the caller's to report.
+   */
+  GVEC_EFFECT_REFUSED
+} GVEC_Effect_State;
+
+/** The most clips one request makes (a clip that is itself clipped is a nested clip). */
+#define GVEC_EFFECT_CLIP_MAX 8
+
+/** What is asked: zero-fill it, then set the fields. */
+typedef struct GVEC_Effect_Request {
+  GVEC_Effect_Kind kind;
+  /** The id of the element, as `url(#id)` spells it, with its percent escapes decoded: the first element of the document with that id. */
+  const char * id;
+  /** The box, in the box's own space: the border box, which the units of the bounding box name. `width` and `height` are finite and not negative. */
+  double x, y, width, height;
+  /**
+   * The map of the box's own space to the space the caller draws in (the space of the group, or of the clip, the effect goes on): the caller's
+   * transform of the box and of what is above it that is not in the group's own space. A zero-filled map is not a map; set it with
+   * gshgeom_map_identity() for none.
+   */
+  GSHGEOM_Map map;
+  /**
+   * A mask: GSHSCENE_MASK_ALPHA or GSHSCENE_MASK_LUMINANCE for the `mask-mode` of a layer that says which, 0 for `match-source`, which is the
+   * `mask-type` of the element (luminance by default).
+   */
+  uint32_t mask_mode;
+  uint8_t _reserved[8];  ///< Zero.
+} GVEC_Effect_Request;
+
+/** One clip of an answer: push it with this map and rule (gshscene_list_clip_push(), or the clip of a group of an edit). */
+typedef struct GVEC_Effect_Clip {
+  const GSHSCENE_Resource * resource;  ///< A path or a clip union of the store; owned by the GVEC_Effect.
+  GSHGEOM_Map map;                     ///< Places it in the space of the request's `map`'s target (the box's, the clipPath's and the shape's transforms and the units are in it).
+  GSHGEOM_Fill_Rule rule;
+} GVEC_Effect_Clip;
+
+/** An answer. Zero-fill it before the call; release it with gvec_effect_release(). */
+typedef struct GVEC_Effect {
+  GVEC_Effect_State state;
+  /** FILTER, APPLY: a filter resource of the store, for a group's filter slot. Its lengths are in the space the group draws in. */
+  const GSHSCENE_Resource * filter;
+  /**
+   * FILTER, APPLY: the box's map rotates or skews, which no sink filters in the space of the list (a filter is applied in canonical space, which a
+   * group with such a map does not have): `filter` is then in the box's own space, and the caller draws the box in a picture of its own, that
+   * picture under a group with the filter, and the group's picture under the request's map. False when `filter` is in the space of the request's map.
+   */
+  bool own_space;
+  /** MASK, APPLY: a mask resource of the store, for a group's soft-mask slot, placed in the space of the request's map (an identity placement). */
+  const GSHSCENE_Resource * mask;
+  size_t clip_count;                              ///< CLIP, APPLY: the clips, outermost first.
+  GVEC_Effect_Clip clips[GVEC_EFFECT_CLIP_MAX];
+} GVEC_Effect;
+
+/** A session that lowers the effects of boxes (see above). */
+typedef struct GVEC_Effects GVEC_Effects;
+
+/**
+ * Make a session for a document. `options->store` is required: the resources are made in it, and it must be the store of every list and scene they
+ * are used in. The flags, the limits, the fonts, the resolver and the other fields mean what they mean for a lowering, and `parent`, `position`,
+ * `trace` and `animation_time_ms` are not read. A refusal is reported to `diagnostics`, which may be NULL and must outlive the session.
+ *
+ * @return GVEC_OK; GVEC_ERR_INVALID for a NULL argument, a document of a format with no effects, a reserved byte that is not zero or no store;
+ *   GVEC_ERR_OOM.
+ */
+GVEC_API GVEC_Result gvec_effects_create(const GVEC_Doc * doc, const GVEC_Lower_Options * options, GVEC_Diagnostics * diagnostics,
+    GVEC_Effects ** out_effects);
+
+/** Free a session. The resources of the answers it gave are the callers', and stay. Ignored when NULL. */
+GVEC_API void gvec_effects_free(GVEC_Effects * effects);
+
+/**
+ * Lower the effect of one box.
+ *
+ * @param out_effect Written on every return but an error: GVEC_EFFECT_NONE, APPLY, HIDES or REFUSED, and on APPLY the resources, each with a
+ *   reference for the caller.
+ * @return GVEC_OK whatever the state; GVEC_ERR_INVALID for a NULL argument, a kind out of the enum, a box that is not finite or has a negative size, a map that
+ *   is not 2D, a mask mode that is neither of the two, or a reserved byte that is not zero; GVEC_ERR_OOM. After an error `out_effect` holds nothing.
+ */
+GVEC_API GVEC_Result gvec_effects_lower(GVEC_Effects * effects, const GVEC_Effect_Request * request, GVEC_Effect * out_effect);
+
+/** Release the resources of an answer and zero it. Ignored when NULL. */
+GVEC_API void gvec_effect_release(GVEC_Effect * effect);
+
+/** @} */
 
 /**
  * The size the document draws at, in the user units its drawing is lowered in: for an SVG, the used width and height of the

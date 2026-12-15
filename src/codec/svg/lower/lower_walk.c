@@ -2434,7 +2434,7 @@ GVEC_Result gvec_lw_root_size(gvec_lw_ctx * ctx, double * width, double * height
 
 /* The sheets of the document's `style` elements are applied by the style layer. One it cannot apply (an `@import`, which is never fetched, or a
  * conditional rule) refuses its element: drawing without it would be drawing the wrong picture. */
-static GVEC_Result refuse_stylesheets(gvec_lw_ctx * ctx) {
+GVEC_Result gvec_lw_sheets(gvec_lw_ctx * ctx) {
   GVEC_Result r = gvec_svg_style_sheets(ctx->style);
   if (r != GVEC_OK) {
     return r;
@@ -2502,7 +2502,7 @@ static GVEC_Result lw_background(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * ro
 }
 
 GVEC_Result gvec_lw_walk(gvec_lw_ctx * ctx) {
-  GVEC_Result sheets = refuse_stylesheets(ctx);
+  GVEC_Result sheets = gvec_lw_sheets(ctx);
   if (sheets != GVEC_OK) {
     return sheets;
   }

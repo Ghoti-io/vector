@@ -31,7 +31,7 @@
 #include "../svg_internal.h"
 #include "lower_internal.h"
 
-static GVEC_Result check_options(const GVEC_Lower_Options * options) {
+GVEC_Result gvec_lw_check_options(const GVEC_Lower_Options * options) {
   if (!options) {
     return GVEC_OK;
   }
@@ -52,7 +52,7 @@ static GVEC_Result check_options(const GVEC_Lower_Options * options) {
 
 GVEC_Result gvec_svg_lower_edit(const GVEC_Doc * doc, const GVEC_Lower_Options * options, GSHSCENE_Edit * edit,
     GVEC_Diagnostics * diagnostics) {
-  GVEC_Result r = check_options(options);
+  GVEC_Result r = gvec_lw_check_options(options);
   if (r != GVEC_OK) {
     return r;
   }
@@ -83,7 +83,7 @@ GVEC_Result gvec_svg_lower_edit(const GVEC_Doc * doc, const GVEC_Lower_Options *
 
 GVEC_Result gvec_svg_lower_list(const GVEC_Doc * doc, const GVEC_Lower_Options * options, GSHSCENE_List * list,
     GVEC_Diagnostics * diagnostics) {
-  GVEC_Result r = check_options(options);
+  GVEC_Result r = gvec_lw_check_options(options);
   if (r != GVEC_OK) {
     return r;
   }
