@@ -2037,6 +2037,9 @@ GVEC_Result gvec_svg_animate(const GVEC_Svg_Document * base, double time_ms, GVE
     build.viewport_height = base->viewport_height;
     build.color_scheme = base->color_scheme;
     build.rebuild = &rb;
+    build.target = base->target;
+    build.view = base->view;
+    build.view_count = base->view_count;
     const GMARK_Tree_Node * root = (const GMARK_Tree_Node *) base->markup_root;
     r = gvec_svg_build(root, base->markup_elements, &build, c.allocator, NULL, &animated);
     if (r == GVEC_OK && animated) {

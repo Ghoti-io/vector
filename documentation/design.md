@@ -1222,6 +1222,9 @@ and the map the element is drawn under; the answer is a rectangle and a picture 
   The page's style sheets are not applied to a document loaded from a tree by themselves: the caller passes the computed
   declarations it has through `GVEC_Load_Options.host_style`, which are above the document's own sheets (author origin,
   `!important` as the text says, no sheet's specificity beats them).
+- **The URL's fragment.** `GVEC_Load_Options.fragment` is the fragment the document was fetched by (SVG 2, "Linking"): a `view`
+  element's id or an `svgView(...)` gives the root its `viewBox` and `preserveAspectRatio`, and any other element's id makes it the
+  one `:target` matches. The markup (the caller's tree) is not changed, and a build again for an animation takes the same.
 - **F5. The user agent sheet.** SVG 2 (6.8) leaves a `foreignObject`'s `overflow` at `visible`, and Chromium and Firefox both clip its content to the
   rectangle (a block larger than the rectangle is cut at the edge, probed in both), so the sheet here gives it `overflow: hidden`.
 

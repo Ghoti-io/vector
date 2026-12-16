@@ -159,6 +159,13 @@ typedef struct GVEC_Load_Options {
    */
   GVEC_Host_Style_Fn host_style;
   void * host_user; ///< Passed to `host_style`.
+  /**
+   * The fragment of the URL the document was fetched by, without its `#`; NULL for none (SVG 2,
+   * "Linking", fragment identifiers). The id of a `view` element takes that view's `viewBox` and `preserveAspectRatio` for the
+   * document's; `svgView(viewBox(...);preserveAspectRatio(...))` gives them itself; the id of any other element makes it the
+   * one `:target` matches. A caller's tree is not changed.
+   */
+  const char * fragment;
   uint8_t _reserved[8];        ///< Zero.
 } GVEC_Load_Options;
 

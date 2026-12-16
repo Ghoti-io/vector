@@ -640,3 +640,34 @@ int main(int argc, char ** argv) {
   testing::InitGoogleTest(&argc, argv);
   return RUN_ALL_TESTS();
 }
+
+namespace {
+// The hash of `svg` loaded with `fragment` (NULL for none).
+uint64_t FragmentHash(const std::string & svg, const char * fragment) {
+  GVEC_Stream * stream = nullptr;
+  EXPECT_EQ(gvec_stream_create_memory(svg.data(), svg.size(), &stream), GVEC_OK);
+  GVEC_Load_Options options;
+  std::memset(&options, 0, sizeof options);
+  options.fragment = fragment;
+  GVEC_Doc * doc = nullptr;
+  EXPECT_EQ(gvec_doc_load(stream, &options, nullptr, &doc), GVEC_OK);
+  uint64_t hash = 0;
+  EXPECT_EQ(gvec_doc_hash(doc, &hash), GVEC_OK);
+  gvec_doc_free(doc);
+  gvec_stream_destroy(stream);
+  return hash;
+}
+} // namespace
+
+// SVG 2, "Linking": a view's id, or svgView(), gives the document its viewBox; any other fragment changes no attribute.
+TEST(Load, AUrlFragmentSelectsAView) {
+  auto doc = [](const std::string & box) {
+    return "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"" + box +
+        "\"><view id=\"v\" viewBox=\"5 0 5 5\"/><rect id=\"r\" width=\"10\" height=\"10\"/></svg>";
+  };
+  const std::string whole = doc("0 0 9 9"); // as long as the views, so that what follows stands where it did
+  EXPECT_EQ(FragmentHash(whole, "v"), FragmentHash(doc("5 0 5 5"), nullptr));
+  EXPECT_EQ(FragmentHash(whole, "svgView(viewBox(1,1,2,2))"), FragmentHash(doc("1,1,2,2"), nullptr));
+  EXPECT_EQ(FragmentHash(whole, "nothing"), FragmentHash(whole, nullptr));
+  EXPECT_NE(FragmentHash(whole, "v"), FragmentHash(whole, nullptr));
+}

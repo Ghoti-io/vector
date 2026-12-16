@@ -263,6 +263,12 @@ static uint32_t cb_child_content(void * user, GMARK_CSS_Element_Handle handle) {
   return content;
 }
 
+/* `:target` is the element the load's fragment named. */
+static uint64_t cb_state(void * user, GMARK_CSS_Element_Handle handle) {
+  (void) user;
+  return (element_of(handle)->flags & GVEC_SVG_ELEMENT_TARGET) ? GMARK_CSS_STATE_TARGET : 0;
+}
+
 void gvec_svg_element_interface(GMARK_CSS_Element_Interface * table, void * user) {
   memset(table, 0, sizeof *table);
   table->size = sizeof *table;
@@ -282,6 +288,7 @@ void gvec_svg_element_interface(GMARK_CSS_Element_Interface * table, void * user
   table->first_child = cb_first_child;
   table->last_child = cb_last_child;
   table->child_content = cb_child_content;
+  table->state = cb_state;
 }
 
 //-----------------------------------------------------------------------------

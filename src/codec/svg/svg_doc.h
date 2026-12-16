@@ -108,6 +108,7 @@ struct GVEC_Svg_Node {
 #define GVEC_SVG_ELEMENT_ON_CYCLE 2u
 #define GVEC_SVG_ELEMENT_EXPANSION_LIMITED 4u
 #define GVEC_SVG_ELEMENT_KEY_COLLISION 8u
+#define GVEC_SVG_ELEMENT_TARGET 16u   ///< The element the load's fragment names (`:target`).
 
 /**
  * What the style layer's element interface is handed for an element: the element, and nothing the instance adds. A selector is matched
@@ -170,6 +171,9 @@ struct GVEC_Svg_Document {
   bool has_foreign_object;        ///< A `foreignObject` is in the document: its tree is kept, for its content's markup.
   size_t markup_elements;         ///< The elements of the tree, as the build was told.
   const char * const * languages; ///< The load's languages (copied into the arena), for a build again; NULL for {"en"}.
+  const char * target;              ///< The load's `:target` id (copied into the arena), for a build again; NULL for none.
+  const struct gvec_svg_override * view; ///< The root attributes the load's fragment gives (copied into the arena), for a build again.
+  size_t view_count;
   size_t language_count;
   /** An animated document: the time it is at and what the style layer and the lowering apply (anim_doc.c); NULL for a document as written. */
   struct gvec_anim_state * anim;
@@ -202,6 +206,9 @@ typedef struct gvec_svg_build_options {
   double viewport_height;
   GVEC_Color_Scheme color_scheme;
   const gvec_svg_rebuild * rebuild; ///< NULL for a build of the markup as written.
+  const char * target;            ///< The id of the element `:target` matches; NULL for none.
+  const struct gvec_svg_override * view; ///< Attributes the root takes in place of the markup's (element 0): a selected view's.
+  size_t view_count;              ///< Their number, at most 2.
 } gvec_svg_build_options;
 
 /** The document of a GVEC_Doc whose codec is SVG, or NULL. */

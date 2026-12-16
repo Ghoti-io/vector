@@ -564,6 +564,29 @@ static GVEC_Svg_Element * build_element(build_ctx * ctx, const GMARK_Tree_Node *
       rebuild->from_base[base] = e;
     }
   }
+  if (base == 0 && ctx->options->view_count) {
+    /* The root takes the selected view's attributes; an animation's own value of one of them is above the view's. */
+    gvec_svg_override * merged = gvec_arena_array(arena, ov_count + ctx->options->view_count, sizeof *merged, 8);
+    if (!merged) {
+      ctx->error = GVEC_ERR_OOM;
+      return NULL;
+    }
+    size_t n = 0;
+    for (; n < ov_count; n++) {
+      merged[n] = ov[n];
+    }
+    for (size_t v = 0; v < ctx->options->view_count; v++) {
+      size_t k = 0;
+      while (k < ov_count && strcmp(ov[k].name, ctx->options->view[v].name) != 0) {
+        k++;
+      }
+      if (k == ov_count) {
+        merged[n++] = ctx->options->view[v];
+      }
+    }
+    ov = merged;
+    ov_count = n;
+  }
   bool * ov_used = ov_count ? gvec_arena_array(arena, ov_count, sizeof *ov_used, 1) : NULL;
   if (ov_count && !ov_used) {
     ctx->error = GVEC_ERR_OOM;
@@ -603,6 +626,9 @@ static GVEC_Svg_Element * build_element(build_ctx * ctx, const GMARK_Tree_Node *
     kept++;
     if (a->cls == GVEC_SVG_ATTR_TYPED && a->grammar == GVEC_SVG_GRAMMAR_ID && !e->id) {
       e->id = a->raw;
+      if (ctx->options->target && strcmp(a->raw, ctx->options->target) == 0) {
+        e->flags |= GVEC_SVG_ELEMENT_TARGET;
+      }
     }
     if (a->cls == GVEC_SVG_ATTR_TYPED && a->grammar == GVEC_SVG_GRAMMAR_HREF && a->value.reference.kind != GVEC_SVG_REF_EMPTY) {
       if (strcmp(a->name, "href") == 0 || !e->href) {

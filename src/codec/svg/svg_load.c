@@ -162,6 +162,57 @@ static void drop_tree(GMARK_Tree_Document * tree) {
   }
 }
 
+/* The two attributes of the root a view gives. */
+static const char * const kViewAttributes[] = {"viewBox", "preserveAspectRatio"};
+
+/* The value of `name(...)` among the `;` separated parts of an `svgView(...)` fragment; false when it is not there. */
+static bool view_part(const char * spec, const char * name, const char ** value, size_t * length) {
+  size_t n = strlen(name);
+  for (const char * at = spec; at; at = strchr(at, ';'), at = at ? at + 1 : NULL) {
+    if (strncmp(at, name, n) == 0 && at[n] == '(') {
+      const char * end = strchr(at + n + 1, ')');
+      if (!end) {
+        return false;
+      }
+      *value = at + n + 1;
+      *length = (size_t) (end - *value);
+      return true;
+    }
+  }
+  return false;
+}
+
+/* The root attributes the URL fragment names (SVG 2, "Linking"): the `viewBox` and `preserveAspectRatio` of the `view`
+ * element with that id, or those written in an `svgView(...)`. Returns how many; the values are the tree's or the
+ * fragment's. Any other fragment gives none (`:target` is the build's). */
+static size_t select_view(const GMARK_Tree_Node * root, const char * fragment, gvec_svg_override view[2]) {
+  size_t count = 0;
+  const GMARK_Tree_Node * found = NULL;
+  bool written = strncmp(fragment, "svgView(", 8) == 0;
+  for (const GMARK_Tree_Node * node = root; node && !written && !found; node = gmark_tree_node_next_in_order(root, node, false)) {
+    GMARK_Tree_Attribute id;
+    if (gmark_tree_node_kind(node) == GMARK_TREE_KIND_ELEMENT && gmark_tree_element_is(node, GMARK_TREE_NS_SVG, "view")
+        && gmark_tree_element_get_attribute(node, NULL, "id", &id) && id.value_length == strlen(fragment)
+        && memcmp(id.value, fragment, id.value_length) == 0) {
+      found = node;
+    }
+  }
+  for (size_t i = 0; i < 2; i++) {
+    GMARK_Tree_Attribute a;
+    memset(&view[count], 0, sizeof view[count]);
+    view[count].name = kViewAttributes[i];
+    if (written && view_part(fragment + 8, kViewAttributes[i], &view[count].value, &view[count].length)) {
+      count++;
+    }
+    else if (found && gmark_tree_element_get_attribute(found, NULL, kViewAttributes[i], &a)) {
+      view[count].value = a.value;
+      view[count].length = a.value_length;
+      count++;
+    }
+  }
+  return count;
+}
+
 /* The load after the parse: count and cap the elements, build the typed document from `root`, keep what is to be kept. `tree` is the parsed
  * document, owned and freed here, or NULL for a tree that is the caller's. */
 static GVEC_Result gvec_svg_finish(GVEC_Doc * doc, GMARK_Tree_Document * tree, GMARK_Tree_Node * root, const GMARK_Tree_Location * where,
@@ -235,7 +286,28 @@ static GVEC_Result gvec_svg_finish(GVEC_Doc * doc, GMARK_Tree_Document * tree, G
   build.viewport_height = load_options ? load_options->viewport_height : 0;
   build.color_scheme = load_options ? load_options->color_scheme : GVEC_COLOR_SCHEME_LIGHT;
   build.rebuild = NULL;
+  build.target = load_options ? load_options->fragment : NULL;
+  gvec_svg_override view[2];
+  build.view = view;
+  build.view_count = build.target ? select_view(root, build.target, view) : 0;
   GVEC_Result built = gvec_svg_build(root, elements, &build, doc->allocator, diagnostics, &svg->document);
+  if (built == GVEC_OK && build.target) {
+    size_t n = strlen(build.target);
+    char * copy = gvec_arena_strndup(&svg->document->arena, build.target, n);
+    built = copy ? GVEC_OK : GVEC_ERR_OOM;
+    svg->document->target = copy;
+  }
+  if (built == GVEC_OK && build.view_count) {
+    gvec_svg_override * kept = gvec_arena_array(&svg->document->arena, build.view_count, sizeof *kept, 8);
+    built = kept ? GVEC_OK : GVEC_ERR_OOM;
+    for (size_t i = 0; built == GVEC_OK && i < build.view_count; i++) {
+      kept[i] = view[i];
+      kept[i].value = gvec_arena_strndup(&svg->document->arena, view[i].value, view[i].length);
+      built = kept[i].value ? GVEC_OK : GVEC_ERR_OOM;
+    }
+    svg->document->view = kept;
+    svg->document->view_count = build.view_count;
+  }
   if (built == GVEC_OK && (svg->document->has_animation || svg->document->has_foreign_object || (!tree && load_options && load_options->host_style))) {
     /* A lowering at a time builds the document again from the markup with the animated values in it (design A4); a foreignObject's content is
      * its markup's (design F1). A borrowed tree is the caller's: it is indexed and not owned. */
