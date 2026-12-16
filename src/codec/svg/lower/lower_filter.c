@@ -1182,7 +1182,7 @@ static GVEC_Result primitive(fbuild * b, const GVEC_Svg_Element * el, const GVEC
         size_t n;
         if (raw(el, "edgeMode", &s, &n)) {
           p->edge_mode = word_is(s, n, "duplicate") ? GSHSCENE_FILTER_EDGE_DUPLICATE : word_is(s, n, "wrap") ? GSHSCENE_FILTER_EDGE_WRAP
-              : GSHSCENE_FILTER_EDGE_NONE;
+              : word_is(s, n, "mirror") ? GSHSCENE_FILTER_EDGE_MIRROR : GSHSCENE_FILTER_EDGE_NONE;
         }
       }
       break;
@@ -1280,7 +1280,7 @@ static GVEC_Result primitive(fbuild * b, const GVEC_Svg_Element * el, const GVEC
       p->edge_mode = GSHSCENE_FILTER_EDGE_DUPLICATE;
       if (raw(el, "edgeMode", &s, &n)) {
         p->edge_mode = word_is(s, n, "wrap") ? GSHSCENE_FILTER_EDGE_WRAP : word_is(s, n, "none") ? GSHSCENE_FILTER_EDGE_NONE
-            : GSHSCENE_FILTER_EDGE_DUPLICATE;
+            : word_is(s, n, "mirror") ? GSHSCENE_FILTER_EDGE_MIRROR : GSHSCENE_FILTER_EDGE_DUPLICATE;
       }
       p->preserve_alpha = raw(el, "preserveAlpha", &s, &n) && word_is(s, n, "true") ? 1u : 0u;
       break;

@@ -167,6 +167,21 @@ TEST(LowerFilter, ColorMatrixTransferShadowMorphologyAndConvolutionCarryTheirAtt
   EXPECT_EQ(f.primitives[5].y_channel, (uint32_t) GSHSCENE_FILTER_CHANNEL_G);
 }
 
+TEST(LowerFilter, AMirrorEdgeModeIsTheScenesMirror) {
+  for (const char * element : {"<feGaussianBlur stdDeviation=\"2\" edgeMode=\"mirror\"/>",
+           "<feConvolveMatrix order=\"3\" kernelMatrix=\"0 1 0 1 -4 1 0 1 0\" edgeMode=\"mirror\"/>"}) {
+    Lowered l;
+    LowerSvg(Svg("width=\"100\" height=\"100\"",
+                 std::string("<filter id=\"f\">") + element + "</filter><rect width=\"20\" height=\"20\" filter=\"url(#f)\"/>"),
+        l);
+    ASSERT_EQ(l.list_result, GVEC_OK);
+    ASSERT_NE(l.Item(0).group.filter, nullptr);
+    GSHSCENE_Filter f;
+    ASSERT_EQ(gshscene_resource_filter(l.Item(0).group.filter, &f), GSHSCENE_OK);
+    EXPECT_EQ(f.primitives[0].edge_mode, (uint32_t) GSHSCENE_FILTER_EDGE_MIRROR) << element;
+  }
+}
+
 TEST(LowerFilter, ADisplacementMapScaleIsInTheListsUnitsWhateverScalesTheElement) {
   Lowered l;
   LowerSvg(Svg("width=\"40\" height=\"40\" viewBox=\"0 0 20 20\"", "<defs><filter id=\"f\"><feDisplacementMap in2=\"SourceGraphic\" scale=\"5\"/></filter></defs>"
