@@ -610,6 +610,9 @@ static GVEC_Result subject_box(chain * c, const GVEC_Svg_Instance * subject, GSH
     if (gvec_svg_element_kind(se) == GVEC_SVG_KIND_IMAGE) {
       r = gvec_lw_image_leaf_box(ctx, subject, &identity, box, &known); /* an image's box is its viewport */
     }
+    else if (gvec_svg_element_kind(se) == GVEC_SVG_KIND_FOREIGN_OBJECT) {
+      r = gvec_lw_foreign_leaf_box(ctx, subject, &identity, box, &known); /* a foreignObject's box is its rectangle */
+    }
     else {
       const GSHGEOM_Map saved_base = ctx->box_base;
       const bool saved_known = ctx->box_base_known;

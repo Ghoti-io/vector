@@ -33,6 +33,7 @@
 
 #include "svg_style.h"
 #include "svg_used.h"
+#include "../svg_internal.h"
 
 //-----------------------------------------------------------------------------
 // The element interface
@@ -734,7 +735,7 @@ static GVEC_Result compute_one(GVEC_Svg_Style_Context * context, GVEC_Svg_Instan
   memset(&result, 0, sizeof result);
   /* The user agent's style sheet, as the declarations of the rules that match this element. */
   const char * rules[GVEC_SVG_UA_MAX];
-  GMARK_CSS_Style_Entry entries[GVEC_SVG_UA_MAX];
+  GMARK_CSS_Style_Entry entries[GVEC_SVG_UA_MAX + 1];
   size_t count = gvec_svg_ua_declarations(instance, rules);
   for (size_t i = 0; i < count; i++) {
     memset(&entries[i], 0, sizeof entries[i]);
@@ -742,6 +743,22 @@ static GVEC_Result compute_one(GVEC_Svg_Style_Context * context, GVEC_Svg_Instan
     entries[i].keys.rule = (uint32_t) i;
     entries[i].text.data = rules[i];
     entries[i].text.length = strlen(rules[i]);
+  }
+  /* What the host document's style sheets declare for the element (GVEC_Load_Options::host_style), above every sheet of the subtree. */
+  const GVEC_Svg_Document * base = context->document->base ? context->document->base : context->document;
+  if (base->host_style) {
+    const GMARK_Tree_Node * node = gvec_svg_element_markup(context->document, e);
+    size_t length = 0;
+    const char * text = node ? base->host_style(base->host_user, node, &length) : NULL;
+    if (text && length) {
+      memset(&entries[count], 0, sizeof entries[count]);
+      entries[count].keys.origin = GMARK_CSS_ORIGIN_AUTHOR;
+      entries[count].keys.specificity.a = entries[count].keys.specificity.b = entries[count].keys.specificity.c = 0xFFFF;
+      entries[count].keys.sheet = UINT32_MAX;
+      entries[count].text.data = text;
+      entries[count].text.length = length;
+      count++;
+    }
   }
   /* What is wrong with an element's style is the same whichever instance of it is drawn: said once. */
   bool first = gvec_svg_once_first(context, GVEC_ONCE_STYLE, e);

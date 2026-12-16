@@ -57,6 +57,7 @@
 #define GVEC_Foreign_Fn GHOTIIO_VECTOR(GVEC_Foreign_Fn)
 #define GVEC_Foreign_Request GHOTIIO_VECTOR(GVEC_Foreign_Request)
 #define GVEC_Foreign_Result GHOTIIO_VECTOR(GVEC_Foreign_Result)
+#define GVEC_Host_Style_Fn GHOTIIO_VECTOR(GVEC_Host_Style_Fn)
 #define GVEC_Image_Problem GHOTIIO_VECTOR(GVEC_Image_Problem)
 #define GVEC_Limit_Field GHOTIIO_VECTOR(GVEC_Limit_Field)
 #define GVEC_Limits GHOTIIO_VECTOR(GVEC_Limits)

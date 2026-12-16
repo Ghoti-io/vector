@@ -192,6 +192,21 @@ TEST(LowerForeign, AClampedRectangleIsDrawnAndMeasuredAsAnsweredAndReportedAsAWa
   EXPECT_EQ(l.Refusals(), (size_t) 0) << "a clamp is a warning, not a refusal";
 }
 
+TEST(LowerForeign, AClipOnTheElementItselfInTheUnitsOfItsBoxMeasuresItsRectangle) {
+  Callback cb;
+  Lowered l;
+  LowerWith(&cb,
+      Svg("width=\"200\" height=\"200\"",
+          "<clipPath id=\"c\" clipPathUnits=\"objectBoundingBox\"><rect width=\"0.5\" height=\"1\"/></clipPath>"
+          "<foreignObject x=\"10\" y=\"20\" width=\"60\" height=\"40\" clip-path=\"url(#c)\"><div xmlns=\"http://www.w3.org/1999/xhtml\"/></foreignObject>"),
+      l);
+  ASSERT_EQ(l.list_result, GVEC_OK);
+  ASSERT_EQ(l.Refusals(), (size_t) 0) << "the box of a foreignObject is its rectangle";
+  EXPECT_EQ(l.Item(0).kind, GSHSCENE_ITEM_CLIP_PUSH);
+  EXPECT_EQ(l.Item(0).map.m[0][0], 60.0);
+  EXPECT_EQ(l.Item(0).map.m[1][1], 40.0);
+}
+
 TEST(LowerForeign, AClipInTheUnitsOfTheBoxMeasuresTheRectangleTheLayoutUsed) {
   Callback cb;
   cb.clamp_width = 30;
@@ -411,4 +426,67 @@ TEST(LowerForeign, ATreeThatIsNotSvgIsRefused) {
 int main(int argc, char ** argv) {
   ::testing::InitGoogleTest(&argc, argv);
   return RUN_ALL_TESTS();
+}
+
+namespace {
+
+struct HostStyle {
+  const GMARK_Tree_Node * fo;
+  int calls;
+  static const char * Run(void * user, const GMARK_Tree_Node * element, size_t * length) {
+    HostStyle * h = static_cast<HostStyle *>(user);
+    h->calls++;
+    if (element != h->fo) {
+      return nullptr;
+    }
+    static const char text[] = "display: none !important";
+    *length = sizeof text - 1;
+    return text;
+  }
+};
+
+} // namespace
+
+TEST(LowerForeign, TheHostDocumentsDeclarationsAreAboveTheSubtreesOwnSheets) {
+  const char * page = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100\" height=\"100\"><style>foreignObject { display: inline !important }</style>"
+                      "<foreignObject x=\"1\" y=\"2\" width=\"30\" height=\"20\"/></svg>";
+  GMARK_XML_Parse_Options po = gmark_xml_parse_options_default();
+  GMARK_XML_Error error;
+  std::memset(&error, 0, sizeof error);
+  GMARK_Tree_Document * tree = nullptr;
+  ASSERT_EQ(gmark_xml_parse(page, std::strlen(page), &po, &tree, &error), GMARK_XML_OK);
+  GMARK_Tree_Node * svg = gmark_tree_document_element(tree);
+  HostStyle host = {nullptr, 0};
+  for (GMARK_Tree_Node * n = gmark_tree_node_first_child(svg); n; n = gmark_tree_node_next_sibling(n)) {
+    if (gmark_tree_node_kind(n) == GMARK_TREE_KIND_ELEMENT && std::strcmp(gmark_tree_element_local_name(n), "foreignObject") == 0) {
+      host.fo = n;
+    }
+  }
+  ASSERT_NE(host.fo, nullptr);
+  for (int styled = 0; styled < 2; styled++) {
+    GVEC_Load_Options load;
+    std::memset(&load, 0, sizeof load);
+    if (styled) {
+      load.host_style = HostStyle::Run;
+      load.host_user = &host;
+    }
+    Loaded loaded;
+    loaded.result = gvec_doc_load_tree(svg, &load, &loaded.diagnostics, &loaded.doc);
+    ASSERT_EQ(loaded.result, GVEC_OK);
+    Callback cb;
+    Lowered l;
+    std::swap(l.loaded.doc, loaded.doc);
+    l.loaded.result = GVEC_OK;
+    GVEC_Lower_Options options;
+    std::memset(&options, 0, sizeof options);
+    options.foreign = Callback::Run;
+    options.foreign_user = &cb;
+    LowerBoth(l.loaded, l, &options);
+    ASSERT_EQ(l.list_result, GVEC_OK);
+    EXPECT_EQ(cb.calls == 0, styled == 1) << "the host's display: none removes the element";
+    gvec_doc_free(l.loaded.doc);
+    l.loaded.doc = nullptr;
+  }
+  EXPECT_GT(host.calls, 0);
+  gmark_tree_document_free(tree);
 }

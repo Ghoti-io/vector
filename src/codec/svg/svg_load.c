@@ -236,13 +236,17 @@ static GVEC_Result gvec_svg_finish(GVEC_Doc * doc, GMARK_Tree_Document * tree, G
   build.color_scheme = load_options ? load_options->color_scheme : GVEC_COLOR_SCHEME_LIGHT;
   build.rebuild = NULL;
   GVEC_Result built = gvec_svg_build(root, elements, &build, doc->allocator, diagnostics, &svg->document);
-  if (built == GVEC_OK && (svg->document->has_animation || svg->document->has_foreign_object)) {
+  if (built == GVEC_OK && (svg->document->has_animation || svg->document->has_foreign_object || (!tree && load_options && load_options->host_style))) {
     /* A lowering at a time builds the document again from the markup with the animated values in it (design A4); a foreignObject's content is
      * its markup's (design F1). A borrowed tree is the caller's: it is indexed and not owned. */
     built = gvec_svg_keep_markup(svg->document, tree, root, elements, build.languages, build.language_count);
     if (built == GVEC_OK) {
       tree = NULL;
     }
+  }
+  if (built == GVEC_OK && !tree && load_options) {
+    svg->document->host_style = load_options->host_style;
+    svg->document->host_user = load_options->host_user;
   }
   if (tree) {
     drop_tree(tree);

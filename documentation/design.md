@@ -1219,7 +1219,9 @@ and the map the element is drawn under; the answer is a rectangle and a picture 
   Without a callback the element has no box and what needs one is refused as before.
 - **F4. The tree.** `gvec_doc_load_tree` loads an `svg` element of a tree the caller already has (an HTML document with an inline `svg`), borrowing
   it, so the request's markup node is the caller's own. A document loaded from bytes keeps its tree while it lives when it holds a `foreignObject`.
-  The page's style sheets are not applied to a document loaded from a tree: the caller passes the computed style it has.
+  The page's style sheets are not applied to a document loaded from a tree by themselves: the caller passes the computed
+  declarations it has through `GVEC_Load_Options.host_style`, which are above the document's own sheets (author origin,
+  `!important` as the text says, no sheet's specificity beats them).
 - **F5. The user agent sheet.** SVG 2 (6.8) leaves a `foreignObject`'s `overflow` at `visible`, and Chromium and Firefox both clip its content to the
   rectangle (a block larger than the rectangle is cut at the edge, probed in both), so the sheet here gives it `overflow: hidden`.
 
