@@ -209,6 +209,9 @@ typedef struct gvec_lw_ctx {
    * box of the element it is asked of is `subject_box` (the box's border box), in the box's own space. */
   const GVEC_Svg_Instance * subject;
   GSHGEOM_Bounds subject_box;
+  /** The clipPath or mask a box's effect refers to, whose instances take the box's size as their viewport; NULL for none. */
+  const GVEC_Svg_Element * viewport_element;
+  double viewport_width, viewport_height;
   /* The element being lowered and its parent's map, which a measure made for its box (a clip, mask or filter in the units of the box) uses to
    * give a foreignObject inside the box the map it will be drawn under (lower_foreign.c). */
   const GVEC_Svg_Instance * base_busy;  ///< The element whose own transform is being read for a box base: not read again under it.

@@ -298,6 +298,9 @@ loading an icon costs, and depends only on the viewport, the color scheme and th
 with the default allocator share engines kept for each environment (eight at most), which are immutable and safe on any
 thread; `gvec_svg_style_cache_clear()` releases them. A context with another allocator builds its own engine through it.
 
+A box's `clip-path` or `mask` that is a `url()` takes the box's border box as the viewport of its `userSpaceOnUse` percentages, as
+its filter does.
+
 ## The lowering (P1 to P10)
 
 `lower.h` is the public face; `src/codec/svg/lower/` holds the walk and the two emitters. The lowering reads the typed

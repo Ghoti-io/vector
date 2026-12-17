@@ -35,6 +35,7 @@
 #include <ghoti.io/shape-scene/paint.h>
 
 #include "../animate/anim_internal.h"
+#include "../svg_internal.h"
 #include "lower_internal.h"
 
 /* A reference chain is followed for this many gradients and no further: a loop repeats elements, so cutting it anywhere uses what
@@ -102,7 +103,11 @@ GVEC_Result gvec_lw_instance_of(gvec_lw_ctx * ctx, const GVEC_Svg_Element * e, c
   if (r != GVEC_OK) {
     return r;
   }
-  return gvec_svg_instance_child(ctx->style, above, e, out);
+  r = gvec_svg_instance_child(ctx->style, above, e, out);
+  if (r == GVEC_OK && e == ctx->viewport_element) {
+    gvec_svg_instance_set_viewport(*out, ctx->viewport_width, ctx->viewport_height);
+  }
+  return r;
 }
 
 static double clamp01(double v) {

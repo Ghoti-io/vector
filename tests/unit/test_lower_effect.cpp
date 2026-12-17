@@ -187,6 +187,20 @@ TEST(LowerEffect, AClipOfABoxIsTheClipsOfTheSameClipPathOnAnElementThatHasTheBox
   gvec_effect_release(&e);
 }
 
+TEST(LowerEffect, ThePercentagesOfAClipInUserSpaceAreTheBoxes) {
+  EffectFixture f;
+  f.Make("<svg width=\"0\" height=\"0\"><clipPath id=\"cp\"><rect x=\"50%\" width=\"50%\" height=\"100%\"/></clipPath></svg>"
+         "<clipPath id=\"cn\"><rect x=\"30\" width=\"30\" height=\"40\"/></clipPath>");
+  GVEC_Effect a{}, b{};
+  ASSERT_EQ(f.Ask(GVEC_EFFECT_CLIP, "cp", 0, 0, 60, 40, Identity(), &a), GVEC_OK);
+  ASSERT_EQ(f.Ask(GVEC_EFFECT_CLIP, "cn", 0, 0, 60, 40, Identity(), &b), GVEC_OK);
+  ASSERT_EQ(a.state, GVEC_EFFECT_APPLY);
+  ASSERT_EQ(b.state, GVEC_EFFECT_APPLY);
+  EXPECT_EQ(a.clips[0].resource, b.clips[0].resource);
+  gvec_effect_release(&a);
+  gvec_effect_release(&b);
+}
+
 TEST(LowerEffect, AClipInUserUnitsDoesNotReadTheBox) {
   EffectFixture f;
   f.Make("<rect x=\"10\" y=\"20\" width=\"60\" height=\"40\" clip-path=\"url(#cu)\"/>");

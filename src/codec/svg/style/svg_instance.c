@@ -651,6 +651,12 @@ void gvec_svg_instance_override(
   }
 }
 
+void gvec_svg_instance_set_viewport(const GVEC_Svg_Instance * instance, double width, double height) {
+  GVEC_Svg_Instance * mine = (GVEC_Svg_Instance *)instance; /* made by this library's arena, never a caller's constant */
+  mine->viewport_width = width;
+  mine->viewport_height = height;
+}
+
 void gvec_svg_instance_viewport(const GVEC_Svg_Instance * instance, double * out_width, double * out_height) {
   if (!instance) {
     return;
