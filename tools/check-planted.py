@@ -538,6 +538,8 @@ PLANTS = [
     # The filter lowering (lower_filter.c): the primitives' fields, the inputs, the order of the wrappers, href, and the CSS functions.
     ("BXV1", "src/codec/svg/lower/lower_filter.c", "  if (ctx->subject == inst && !ctx->subject_box.empty) {\n", "  if (0) {\n",
      "a box's userSpaceOnUse filter percentages are read against the filter's own svg"),
+    ("TNT1", "src/codec/svg/lower/lower_filter.c", "  if (kind == GVEC_SVG_KIND_FE_DISPLACEMENT_MAP && map_tainted) {\n", "  if (0) {\n",
+     "a tainted displacement map still displaces"),
     ("F1", "src/codec/svg/lower/lower_filter.c", "      p->kind = GSHSCENE_FILTER_OFFSET;\n", "      p->kind = GSHSCENE_FILTER_FLOOD;\n", "an feOffset is lowered as a flood"),
     ("F2", W, "    ctx->opacity_moved = inst;\n", "", "the element's opacity group stays inside its filter, so it fades what the filter reads"),
     ("F3", "src/codec/svg/lower/lower_filter.c", "        v2[0] = v2[1] = 0; /* a negative deviation disables the effect: the result is the input (Filter Effects) */\n",

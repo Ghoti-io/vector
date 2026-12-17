@@ -227,6 +227,7 @@ typedef struct gvec_lw_ctx {
   const GVEC_Svg_Instance * opacity_moved; ///< The instance whose `opacity` its filter group carries (the opacity applies to the filtered result: lower_filter.c).
   const GVEC_Svg_Element * filter_active[GVEC_LW_FILTER_NESTING]; ///< The filters being built, outermost first: an feImage of an element lowers that element under them (lower_filter.c).
   size_t filter_active_count;
+  bool filter_source_tainted; ///< Whether the filter step before this one of the element's list gave a tainted result.
   bool filter_cycle;                 ///< A filter on the stack was met again while lowering an feImage's element: the feImage draws nothing.
   const GVEC_Svg_Instance * filter_owner; ///< The instance whose filter group the walk is filling (lw_element): what it draws is what the filter takes as its input.
   bool filter_rendered;              ///< The element of `filter_owner` is rendered, whatever it paints: its filtered group is drawn though nothing is inside (lower_walk.c).

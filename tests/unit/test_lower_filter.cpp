@@ -914,3 +914,19 @@ TEST(LowerFilter, ADropShadowColorIsAnyColorTheStyleLayerReads) {
   ASSERT_EQ(f.primitive_count, 1u);
   EXPECT_GT(f.primitives[0].color.rgba[0], 2 * f.primitives[0].color.rgba[2]) << "a red-orange, in whatever space the style layer keeps it";
 }
+
+// Filter Effects 1, "Tainted Filter Primitives": a flood colored by currentcolor (itself, or in a relative color) taints, a displacement map that is
+// tainted passes its input through, and a flood in a written color does not taint.
+TEST(LowerFilterTaint, ATaintedDisplacementMapPassesItsInputThrough) {
+  const char * const colors[] = {"currentcolor", "color(from currentcolor srgb 0.5 0 0.5)", "green"};
+  for (int i = 0; i < 3; i++) {
+    Lowered l;
+    LowerSvg(Doc("<filter id=\"f\"><feFlood flood-color=\"" + std::string(colors[i]) + "\"/><feOffset dx=\"1\"/>"
+                 "<feDisplacementMap in=\"SourceGraphic\" scale=\"100\"/></filter>"),
+             l);
+    GSHSCENE_Filter f;
+    ASSERT_TRUE(FilterOf(l, &f)) << colors[i];
+    ASSERT_EQ(f.primitive_count, 3u);
+    EXPECT_EQ(f.primitives[2].kind, (uint32_t) (i < 2 ? GSHSCENE_FILTER_OFFSET : GSHSCENE_FILTER_DISPLACEMENT_MAP)) << colors[i];
+  }
+}

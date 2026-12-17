@@ -31,6 +31,7 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <strings.h>
 
 #include <ghoti.io/math/basic.h>
 #include <ghoti.io/shape-geometry/map.h>
@@ -247,7 +248,20 @@ typedef struct fbuild {
   const GSHSCENE_Resource * slot_pictures[GSHSCENE_FILTER_MAX_PRIMITIVES]; /* the pictures of the elements the feImages draw, one a slot (FL25), each held here */
   GSHGEOM_Map slot_maps[GSHSCENE_FILTER_MAX_PRIMITIVES];                   /* and where each is placed: the element's space to the list's */
   size_t slot_count;
+  /* Filter Effects 1, "Tainted Filter Primitives": a primitive colored by `currentcolor`, an feImage, and whatever takes one of those as an input.
+   * An feDisplacementMap whose map is tainted passes its input through.  The source graphic is tainted only by the filter before this one in the
+   * element's list, as Chromium and Firefox have it. */
+  bool tainted[GSHSCENE_FILTER_MAX_PRIMITIVES];
+  bool prim_tainted;               /* the primitive being made reads `currentcolor` or an image */
+  bool source_tainted;
 } fbuild;
+
+static bool input_tainted(const fbuild * b, const GSHSCENE_Filter_Input * in) {
+  if (in->kind == GSHSCENE_FILTER_INPUT_RESULT) {
+    return b->tainted[in->index];
+  }
+  return b->source_tainted && (in->kind == GSHSCENE_FILTER_INPUT_SOURCE_GRAPHIC || in->kind == GSHSCENE_FILTER_INPUT_SOURCE_ALPHA);
+}
 
 #define MERGE_POOL (GSHSCENE_FILTER_MAX_PRIMITIVES * 4u)
 #define VALUE_POOL (GSHSCENE_FILTER_MAX_VALUES)
@@ -369,6 +383,7 @@ static GVEC_Result flood_of(fbuild * b, const GVEC_Svg_Element * el, GSHSCENE_Fi
   if (!c) {
     return refuse_with(b, "a flood color that is not a plain color is not lowered");
   }
+  b->prim_tainted = b->prim_tainted || c->current_color;
   if (c->kind == GVEC_SVG_COLOR_FOREGROUND) {
     r = foreground_color(b, el, c, &p->color);
     if (r != GVEC_OK) {
@@ -405,6 +420,7 @@ static GVEC_Result lighting_color_of(fbuild * b, const GVEC_Svg_Element * el, GS
   if (!c) {
     return refuse_with(b, "a lighting color that is not a plain color is not lowered");
   }
+  b->prim_tainted = b->prim_tainted || c->current_color;
   if (c->kind == GVEC_SVG_COLOR_FOREGROUND) {
     r = foreground_color(b, el, c, &p->color);
     p->color.rgba[3] = 1;
@@ -937,6 +953,13 @@ static GVEC_Result primitive(fbuild * b, const GVEC_Svg_Element * el, const GVEC
     return refuse_with(b, "the filter has more primitives than the waist carries");
   }
   p->color_space = space;
+  b->prim_tainted = kind == GVEC_SVG_KIND_FE_IMAGE;
+  bool in_tainted = !none && input_tainted(b, &in0);
+  const bool map_tainted = two && input_tainted(b, &in1);
+  in_tainted = in_tainted || map_tainted;
+  for (size_t i = 0; i < merge_count; i++) {
+    in_tainted = in_tainted || input_tainted(b, &b->merge_inputs[merge_first + i]);
+  }
   GSHSCENE_Filter_Input * slot = b->inputs[at];
   slot[0] = in0;
   slot[1] = in1;
@@ -1342,6 +1365,13 @@ static GVEC_Result primitive(fbuild * b, const GVEC_Svg_Element * el, const GVEC
   if (p->subregion_mask == 0) {
     memset(p->subregion, 0, sizeof p->subregion);
   }
+  if (kind == GVEC_SVG_KIND_FE_DISPLACEMENT_MAP && map_tainted) {
+    p->kind = GSHSCENE_FILTER_OFFSET; /* by nothing: the input as it is */
+    p->scale = p->scale_y = 0;
+    p->x_channel = p->y_channel = 0;
+    p->input_count = 1;
+  }
+  b->tainted[b->count] = b->prim_tainted || in_tainted;
   b->names[b->count] = NULL;
   b->name_len[b->count] = 0;
   {
@@ -1531,6 +1561,7 @@ static GVEC_Result make_filter(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst
   }
   memcpy(b.region, region, sizeof b.region);
   b.local = *local;
+  b.source_tainted = ctx->filter_source_tainted;
   /* an feImage of an element lowers that element, whose own filter may be this one: a filter met again is a cycle (the feImage draws nothing) */
   for (size_t i = 0; i < ctx->filter_active_count; i++) {
     if (ctx->filter_active[i] == filter) {
@@ -1562,6 +1593,7 @@ static GVEC_Result make_filter(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst
     }
   }
   ctx->filter_active_count--;
+  ctx->filter_source_tainted = b.prev >= 0 && b.tainted[b.prev];
   const GSHSCENE_Resource * resource = NULL;
   if (r == GVEC_OK && !b.refused) {
     if (b.invalid || b.count == 0) {
@@ -1869,6 +1901,7 @@ static GVEC_Result css_function(fbuild * b, const char * text, bool * ok) {
   slot[0].index = b->prev < 0 ? 0 : (uint32_t) b->prev;
   p->input_count = 1;
   p->inputs = slot;
+  b->tainted[at] = input_tainted(b, slot);
   double v;
   if (word_is(text, name_len, "blur")) {
     size_t pos = 0;
@@ -2035,6 +2068,11 @@ static GVEC_Result css_function(fbuild * b, const char * text, bool * ok) {
         return cr;
       }
     }
+    bool reads_current = current || !color_given;
+    for (size_t i = 0; i + 12 <= arg_len && !reads_current; i++) {
+      reads_current = strncasecmp(args + i, "currentcolor", 12) == 0;
+    }
+    b->tainted[at] = b->tainted[at] || reads_current;
     p->kind = GSHSCENE_FILTER_DROP_SHADOW;
     fmap_vector(&b->map, len[0], len[1], &p->dx, &p->dy);
     double dev[2] = {len[2], len[2]}; /* the third length is the standard deviation itself, not box-shadow's blur radius (Filter Effects 1, drop-shadow()) */
@@ -2073,6 +2111,7 @@ static GVEC_Result make_function_filter(gvec_lw_ctx * ctx, const GVEC_Svg_Instan
   b.ctx = ctx;
   b.target = e;
   b.prev = -1;
+  b.source_tainted = ctx->filter_source_tainted;
   if (!fmap_make(local, &b.map)) {
     return GVEC_ERR_INTERNAL;
   }
@@ -2090,6 +2129,7 @@ static GVEC_Result make_function_filter(gvec_lw_ctx * ctx, const GVEC_Svg_Instan
   for (size_t i = first; r == GVEC_OK && ok && !b.refused && i < first + count; i++) {
     r = css_function(&b, v->references[i].text, &ok);
   }
+  ctx->filter_source_tainted = b.prev >= 0 && b.tainted[b.prev];
   const GSHSCENE_Resource * resource = NULL;
   if (r == GVEC_OK && !b.refused && !ok) {
     r = gvec_lw_refuse(ctx, e, GVEC_LOWER_FILTER, "a filter function with arguments this library does not read (a color it does not know, a unit other than px) is not lowered");
@@ -2428,6 +2468,7 @@ GVEC_Result gvec_lw_filter_begin(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * in
   /* A rotated or skewed element is filtered in a picture of its own, whose space is the element's: the filter is then in that space and the
    * sink filters in canonical space (D-FL8); an axis-aligned one is filtered in the list's through its map. */
   const GSHSCENE_Resource * resources[GVEC_LW_FILTER_LIST_MAX];
+  ctx->filter_source_tainted = false;
   for (size_t k = 0; k < step_count; k++) {
     const GSHGEOM_Map * at = plain ? &local : &identity;
     gvec_lw_filter_state one;

@@ -940,6 +940,22 @@ GVEC_Result gvec_svg_style_color_of_text(GVEC_Svg_Style_Context * context, const
   return r;
 }
 
+/* Whether `currentcolor` is written anywhere in a color: itself, as the origin of a relative color, or as an item of a mix. */
+static bool reads_current_color(const GMARK_CSS_Color * c, unsigned depth) {
+  if (!c || depth > 6) {
+    return false;
+  }
+  if (c->kind == GMARK_CSS_COLOR_KEYWORD && c->keyword == GMARK_CSS_COLOR_KW_CURRENTCOLOR) {
+    return true;
+  }
+  for (size_t i = 0; i < c->item_count; i++) {
+    if (reads_current_color(c->items[i], depth + 1)) {
+      return true;
+    }
+  }
+  return reads_current_color(c->origin, depth + 1);
+}
+
 GVEC_Result gvec_svg_used_color(GVEC_Svg_Style_Context * context, const GVEC_Svg_Instance * instance, const GMARK_CSS_Value * value,
     const GVEC_Svg_Element * where, GVEC_Svg_Color * out) {
   context = gvec_svg_owner(context, instance);
@@ -954,10 +970,14 @@ GVEC_Result gvec_svg_used_color(GVEC_Svg_Style_Context * context, const GVEC_Svg
     if (!current || current->kind != GMARK_CSS_VAL_COLOR || !current->color) {
       return refuse(context, where, 0, "the color property has no color value");
     }
-    return color_of(context, instance, current->color, where, false, out);
+    r = color_of(context, instance, current->color, where, false, out);
+    out->current_color = 1;
+    return r;
   }
   if (!value || value->kind != GMARK_CSS_VAL_COLOR || !value->color) {
     return refuse(context, where, 0, "the value is not a color");
   }
-  return color_of(context, instance, value->color, where, true, out);
+  GVEC_Result r = color_of(context, instance, value->color, where, true, out);
+  out->current_color = reads_current_color(value->color, 0);
+  return r;
 }

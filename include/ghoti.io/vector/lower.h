@@ -503,7 +503,12 @@ typedef struct GVEC_Effect_Request {
    * `mask-type` of the element (luminance by default).
    */
   uint32_t mask_mode;
-  uint8_t _reserved[8];  ///< Zero.
+  /**
+   * Nonzero when the step before this one of the element's `filter` list gave a tainted result (Filter Effects 1, "Tainted Filter Primitives"): a
+   * `drop-shadow()` in `currentcolor`, say.  The source graphic of this filter is then tainted.
+   */
+  uint8_t source_tainted;
+  uint8_t _reserved[7];  ///< Zero.
 } GVEC_Effect_Request;
 
 /** One clip of an answer: push it with this map and rule (gshscene_list_clip_push(), or the clip of a group of an edit). */
@@ -524,6 +529,7 @@ typedef struct GVEC_Effect {
    * picture under a group with the filter, and the group's picture under the request's map. False when `filter` is in the space of the request's map.
    */
   bool own_space;
+  bool tainted;           ///< A filter whose result is tainted: what GVEC_Effect_Request::source_tainted takes for the next step of the list.
   /** MASK, APPLY: a mask resource of the store, for a group's soft-mask slot, placed in the space of the request's map (an identity placement). */
   const GSHSCENE_Resource * mask;
   size_t clip_count;                              ///< CLIP, APPLY: the clips, outermost first.

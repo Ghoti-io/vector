@@ -167,6 +167,7 @@ static GVEC_Result lower_one(gvec_lw_ctx * ctx, const GVEC_Effect_Request * q, G
     gvec_lw_filter_state state;
     const GSHSCENE_Resource * resource = NULL;
     bool own = false;
+    ctx->filter_source_tainted = q->source_tainted != 0;
     r = gvec_lw_filter_of_element(ctx, subject, &q->map, target, &state, &resource, &own);
     if (r != GVEC_OK) {
       return r;
@@ -180,6 +181,7 @@ static GVEC_Result lower_one(gvec_lw_ctx * ctx, const GVEC_Effect_Request * q, G
     else if (state == GVEC_LW_FILTER_NODE) {
       r = retain(ctx, resource, &out->filter);
       out->own_space = own;
+      out->tainted = ctx->filter_source_tainted;
       out->state = GVEC_EFFECT_APPLY;
     }
     return r;
