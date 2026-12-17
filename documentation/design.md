@@ -1133,8 +1133,8 @@ the format disables its rendering, SVG 2, 11.4) and a `use` of nothing. These ar
 Filter Effects 1 says "the whole filter chain is ignored" for one, so the element is drawn as it is, with the other filters of its list ignored too (Firefox
 does so for a lone reference and a list; SVG 1.1, and the resvg corpus that follows it, do not render the element).
 
-**X3 `visibility`.** A shape or a leaf with `visibility: hidden` or `collapse` is not drawn, and has no filtered result (it never reaches the
-point where its group is marked). A container with `visibility: hidden` is not a leaf: its filter is applied and its children, which inherit the
+**X3 `visibility`.** A shape or a leaf with `visibility: hidden` or `collapse` is not drawn, but it is rendered: its filter is applied to an
+empty image, so the primitives that need no source (a flood, an image, a turbulence) still draw. A container with `visibility: hidden` is not a leaf: its filter is applied and its children, which inherit the
 value, draw nothing unless one sets `visible`.
 
 **X4 The box is the geometry's.** A shape that paints nothing keeps its geometry's box for `objectBoundingBox` filter units and for the region;

@@ -2,7 +2,8 @@
 <!-- A filter on an element that paints nothing (Filter Effects 1, 3: the filter is applied to the element's rendering, which is empty, and
      what its primitives make without a source is drawn). Row one: fill none with a flood over the user-space region, a fill-opacity of zero
      with a flood over the box of the element, and a transparent color with a tile of a flood. Row two: a line, a turned rect, and a use of an
-     unpainted shape. Row three, drawn as nothing: a hidden shape, a shape of opacity zero, a rect of no width, and an element of display none. -->
+     unpainted shape. Row three: a hidden shape, whose flood is drawn as it paints nothing and is still rendered; then, drawn as nothing, a shape
+     of opacity zero, a rect of no width, and an element of display none. -->
 <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
   <rect width="64" height="64" fill="#ecf0f1"/>
   <filter id="user" filterUnits="userSpaceOnUse" x="2" y="2" width="12" height="12"><feFlood flood-color="#27ae60"/></filter>

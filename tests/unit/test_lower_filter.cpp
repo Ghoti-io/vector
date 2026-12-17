@@ -710,8 +710,6 @@ TEST(LowerFilter, AnElementThatIsNotRenderedHasNoFilteredResult) {
   } const cases[] = {
       {"display none", "<rect width=\"10\" height=\"10\" fill=\"none\" display=\"none\" filter=\"url(#f)\""},
       {"opacity zero", "<rect width=\"10\" height=\"10\" fill=\"none\" opacity=\"0\" filter=\"url(#f)\""},
-      {"visibility hidden", "<rect width=\"10\" height=\"10\" fill=\"none\" visibility=\"hidden\" filter=\"url(#f)\""},
-      {"visibility collapse", "<rect width=\"10\" height=\"10\" fill=\"none\" visibility=\"collapse\" filter=\"url(#f)\""},
       {"a width of zero", "<rect width=\"0\" height=\"10\" fill=\"none\" filter=\"url(#f)\""},
       {"a radius of zero", "<circle r=\"0\" fill=\"none\" filter=\"url(#f)\""},
       {"an empty path", "<path d=\"\" fill=\"none\" filter=\"url(#f)\""},
@@ -729,6 +727,35 @@ TEST(LowerFilter, AnElementThatIsNotRenderedHasNoFilteredResult) {
   LowerSvg(DocOf(kFlood, "<rect width=\"10\" height=\"10\" fill=\"red\" filter=\"url(#f)\""), visible);
   EXPECT_EQ(visible.Count(GSHSCENE_ITEM_GROUP_PUSH), (size_t) 1);
   EXPECT_EQ(visible.Count(GSHSCENE_ITEM_FILL), (size_t) 1);
+}
+
+// `visibility` hides what an element paints and leaves it rendered, so its filter is applied to an empty image and what needs
+// no source still draws (web-platform-tests svg-visibility-hidden-element-with-filter).
+TEST(LowerFilter, AHiddenShapeIsStillFiltered) {
+  for (const char * state : {"hidden", "collapse"}) {
+    Lowered l;
+    LowerSvg(DocOf(kFlood, std::string("<rect width=\"10\" height=\"10\" fill=\"red\" visibility=\"") + state + "\" filter=\"url(#f)\""), l);
+    ExpectOnlyTheFilterGroup(l, state);
+  }
+}
+
+// A divisor of zero is the default (Filter Effects 1, `divisor`), a negative base frequency is none, and a lighting with no
+// light source lights nothing: transparent black, diffuse or specular.
+TEST(LowerFilter, ADivisorOfZeroANegativeFrequencyAndNoLightAreDefaults) {
+  Lowered l;
+  LowerSvg(Doc("<filter id=\"f\"><feConvolveMatrix kernelMatrix=\"1 1 1 1 1 1 1 1 1\" divisor=\"0\"/>"
+               "<feTurbulence baseFrequency=\"-1 0.5\"/><feDiffuseLighting/><feSpecularLighting/></filter>"),
+      l);
+  GSHSCENE_Filter f;
+  ASSERT_TRUE(FilterOf(l, &f));
+  ASSERT_EQ(f.primitive_count, 4u);
+  EXPECT_EQ(f.primitives[0].divisor, 9.0);
+  EXPECT_EQ(f.primitives[1].sx, 0.0);
+  EXPECT_GT(f.primitives[1].sy, 0.0);
+  EXPECT_EQ(f.primitives[2].kind, (uint32_t) GSHSCENE_FILTER_FLOOD);
+  EXPECT_EQ(f.primitives[2].opacity, 0.0);
+  EXPECT_EQ(f.primitives[3].kind, (uint32_t) GSHSCENE_FILTER_FLOOD);
+  EXPECT_EQ(f.primitives[3].opacity, 0.0);
 }
 
 TEST(LowerFilter, AGroupWithAHiddenChildIsFilteredAndAGroupThatIsHiddenItselfIsAContainerStill) {

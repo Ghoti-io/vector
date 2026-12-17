@@ -484,6 +484,16 @@ static uint32_t blend_composite(const GVEC_Svg_Style_Value * v) {
   return 0;
 }
 
+/* The element of the filter group being filled is rendered, though it may paint nothing. A filter is applied to what an element renders,
+ * and an element with no visible paint renders an empty image: the filter's primitives that need no source (a flood, an image, a
+ * turbulence, a tile of a flood) still draw (Filter Effects 1, 3). An element that is not rendered at all (`display`, a condition, an
+ * opacity of zero, a shape with no geometry, a reference to nothing) has no filtered result. */
+static void mark_rendered(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst) {
+  if (ctx->filter_owner == inst) {
+    ctx->filter_rendered = true;
+  }
+}
+
 /*
  * The part of an element's preparation every kind shares. Sets `draw` false, with a refusal where one is due, when the element
  * is not drawn.
@@ -513,6 +523,7 @@ static GVEC_Result prepare(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, co
   }
   c->visible = !(gvec_lw_keyword_is(&v, "hidden") || gvec_lw_keyword_is(&v, "collapse"));
   if (leaf && !c->visible) {
+    mark_rendered(ctx, inst); /* a hidden element is rendered, and paints nothing: its filter's primitives that need no source draw */
     return GVEC_OK;
   }
   /* The features of the later stories refuse the element whole, so that nothing is half drawn. */
@@ -566,16 +577,6 @@ static GVEC_Result prepare(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, co
     ctx->opacity_moved = NULL;
   }
   return GVEC_OK;
-}
-
-/* The element of the filter group being filled is rendered, though it may paint nothing. A filter is applied to what an element renders,
- * and an element with no visible paint renders an empty image: the filter's primitives that need no source (a flood, an image, a
- * turbulence, a tile of a flood) still draw (Filter Effects 1, 3). An element that is not rendered at all (`display`, a condition, an
- * opacity of zero, a shape with no geometry, a reference to nothing) has no filtered result. */
-static void mark_rendered(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst) {
-  if (ctx->filter_owner == inst) {
-    ctx->filter_rendered = true;
-  }
 }
 
 /*

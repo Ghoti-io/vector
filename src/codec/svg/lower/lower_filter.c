@@ -434,6 +434,18 @@ static GVEC_Result lighting_color_of(fbuild * b, const GVEC_Svg_Element * el, GS
   return GVEC_OK;
 }
 
+static bool has_light(const GVEC_Svg_Element * el) {
+  for (const GVEC_Svg_Element * c = gvec_svg_element_first_child(el); c; c = gvec_svg_element_next_sibling(c)) {
+    const GVEC_Svg_Kind k = gvec_svg_element_kind(c);
+    if (k == GVEC_SVG_KIND_FE_DISTANT_LIGHT || k == GVEC_SVG_KIND_FE_POINT_LIGHT || k == GVEC_SVG_KIND_FE_SPOT_LIGHT) {
+      return true;
+    }
+  }
+  return false;
+}
+
+static void transparent_result(GSHSCENE_Filter_Primitive * p);
+
 /** The light source child of a lighting primitive, in the list's space; false when there is none or it is invalid. */
 static bool light_of(const fbuild * b, const GVEC_Svg_Element * el, GSHSCENE_Filter_Light * lt) {
   for (const GVEC_Svg_Element * c = gvec_svg_element_first_child(el); c; c = gvec_svg_element_next_sibling(c)) {
@@ -1282,9 +1294,13 @@ static GVEC_Result primitive(fbuild * b, const GVEC_Svg_Element * el, const GVEC
       for (size_t i = 0; i < count; i++) {
         sum += kernel[i];
       }
-      if (!number_attr(el, "divisor", (sum > -1e-9 && sum < 1e-9) ? 1 : sum, &divisor) || divisor == 0 || !number_attr(el, "bias", 0, &bias)) {
+      const double usual = (sum > -1e-9 && sum < 1e-9) ? 1 : sum;
+      if (!number_attr(el, "divisor", usual, &divisor) || !number_attr(el, "bias", 0, &bias)) {
         b->invalid = true;
         return GVEC_OK;
+      }
+      if (divisor == 0) {
+        divisor = usual; /* "If the specified divisor is 0 then the default value will be used instead" (Filter Effects 1) */
       }
       double tx, ty;
       if (!number_attr(el, "targetX", (double) (long) (ox / 2), &tx) || !number_attr(el, "targetY", (double) (long) (oy / 2), &ty) ||
@@ -1318,8 +1334,8 @@ static GVEC_Result primitive(fbuild * b, const GVEC_Svg_Element * el, const GVEC
         return GVEC_OK;
       }
       if (freq[0] < 0 || freq[1] < 0) {
-        b->invalid = true; /* a negative frequency is an error: the element is not rendered */
-        return GVEC_OK;
+        freq[0] = freq[0] < 0 ? 0 : freq[0]; /* a negative frequency is an error, which the browsers take as none */
+        freq[1] = freq[1] < 0 ? 0 : freq[1];
       }
       /* The noise is a function of the point in the element's user space.  The waist's primitive is in the list's space, so its frequency is
        * per unit of that space (the user one divided by the map's scale) and its origin is where the user space's origin lies in it.  Only a
@@ -1341,6 +1357,11 @@ static GVEC_Result primitive(fbuild * b, const GVEC_Svg_Element * el, const GVEC
     case GVEC_SVG_KIND_FE_SPECULAR_LIGHTING: {
       const bool spec = kind == GVEC_SVG_KIND_FE_SPECULAR_LIGHTING;
       p->kind = spec ? GSHSCENE_FILTER_SPECULAR_LIGHTING : GSHSCENE_FILTER_DIFFUSE_LIGHTING;
+      if (!has_light(el)) {
+        /* No light falls on the surface: the result is transparent black, which the later primitives still read. */
+        transparent_result(p);
+        break;
+      }
       if (!number_attr(el, "surfaceScale", 1, &p->surface_scale) || !number_attr(el, spec ? "specularConstant" : "diffuseConstant", 1, &p->constant) ||
           p->constant < 0 || (spec && (!number_attr(el, "specularExponent", 1, &p->exponent) || p->exponent < 1 || p->exponent > 128)) ||
           !light_of(b, el, &p->light)) {
