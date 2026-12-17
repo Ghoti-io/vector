@@ -124,6 +124,20 @@ TEST(LowerEffect, TheUnitsOfTheBoundingBoxAreTheBoxesAndItsMapPlacesTheFilter) {
   gvec_effect_release(&e);
 }
 
+// The viewport of a box's userSpaceOnUse percentages is its border box, not the `svg` the filter happens to sit in.
+TEST(LowerEffect, ThePercentagesOfUserSpaceAreTheBoxes) {
+  EffectFixture f;
+  f.Make("<filter id=\"fu\" filterUnits=\"userSpaceOnUse\" x=\"0\" y=\"0\" width=\"100%\" height=\"100%\"><feFlood flood-color=\"green\"/></filter>");
+  GVEC_Effect a{}, b{};
+  ASSERT_EQ(f.Ask(GVEC_EFFECT_FILTER, "fu", 0, 0, 60, 40, Identity(), &a), GVEC_OK);
+  ASSERT_EQ(f.Ask(GVEC_EFFECT_FILTER, "fu", 0, 0, 30, 40, Identity(), &b), GVEC_OK);
+  ASSERT_EQ(a.state, GVEC_EFFECT_APPLY);
+  ASSERT_EQ(b.state, GVEC_EFFECT_APPLY);
+  EXPECT_NE(a.filter, b.filter);
+  gvec_effect_release(&a);
+  gvec_effect_release(&b);
+}
+
 TEST(LowerEffect, AMapThatRotatesAsksForAPictureOfTheBoxAndTheFilterIsInTheBoxsSpace) {
   EffectFixture f;
   f.Make("<rect x=\"10\" y=\"20\" width=\"60\" height=\"40\" filter=\"url(#f)\"/>");
