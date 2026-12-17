@@ -138,6 +138,28 @@ TEST(LowerEffect, ThePercentagesOfUserSpaceAreTheBoxes) {
   gvec_effect_release(&b);
 }
 
+// The oracle for the same: an SVG element of the box's size in an `svg` viewport of that size. The filter's holder is zero by zero, as a
+// page's `<svg width="0" height="0">` of definitions is.
+TEST(LowerEffect, ThePercentagesOfUserSpaceAreThoseOfAnElementInAViewportOfTheBoxsSize) {
+  EffectFixture f;
+  f.Make("<svg width=\"0\" height=\"0\"><filter id=\"fz\" filterUnits=\"userSpaceOnUse\" x=\"0\" y=\"0\" width=\"100%\" height=\"100%\">"
+         "<feFlood flood-color=\"green\"/></filter></svg>"
+         "<svg width=\"60\" height=\"40\"><rect width=\"60\" height=\"40\" filter=\"url(#fz)\"/></svg>");
+  ASSERT_EQ(f.l.list_result, GVEC_OK);
+  const GSHSCENE_Resource * element = nullptr;
+  for (size_t i = 0; i < f.l.Items(); i++) {
+    if (f.l.Item(i).kind == GSHSCENE_ITEM_GROUP_PUSH && f.l.Item(i).group.filter) {
+      element = f.l.Item(i).group.filter;
+    }
+  }
+  ASSERT_NE(element, nullptr);
+  GVEC_Effect e{};
+  ASSERT_EQ(f.Ask(GVEC_EFFECT_FILTER, "fz", 0, 0, 60, 40, Identity(), &e), GVEC_OK);
+  ASSERT_EQ(e.state, GVEC_EFFECT_APPLY);
+  EXPECT_EQ(e.filter, element);
+  gvec_effect_release(&e);
+}
+
 TEST(LowerEffect, AMapThatRotatesAsksForAPictureOfTheBoxAndTheFilterIsInTheBoxsSpace) {
   EffectFixture f;
   f.Make("<rect x=\"10\" y=\"20\" width=\"60\" height=\"40\" filter=\"url(#f)\"/>");
