@@ -35,6 +35,11 @@
 #include "../svg_internal.h"
 #include "lower_internal.h"
 
+/** Whether @p v is neither infinite nor a NaN. Not isfinite(): the Windows C library's macro type-checks a float branch for a double. */
+static inline bool is_finite(double v) {
+  return v - v == 0.0;
+}
+
 struct GVEC_Effects {
   gvec_lw_ctx ctx;
   GVEC_Lower_Options options; ///< A copy: the caller's record need not outlive the call that made the session.
@@ -256,7 +261,7 @@ GVEC_Result gvec_effects_lower(GVEC_Effects * effects, const GVEC_Effect_Request
     }
   }
   if ((request->kind != GVEC_EFFECT_FILTER && request->kind != GVEC_EFFECT_CLIP && request->kind != GVEC_EFFECT_MASK) || !request->id ||
-      !isfinite(request->x) || !isfinite(request->y) || !isfinite(request->width) || !isfinite(request->height) || request->width < 0 ||
+      !is_finite(request->x) || !is_finite(request->y) || !is_finite(request->width) || !is_finite(request->height) || request->width < 0 ||
       request->height < 0 || (request->mask_mode != 0 && request->mask_mode != GSHSCENE_MASK_ALPHA && request->mask_mode != GSHSCENE_MASK_LUMINANCE) ||
       gshgeom_map_check(&request->map) != GSHGEOM_OK || request->map.dim != 2) {
     return GVEC_ERR_INVALID;
