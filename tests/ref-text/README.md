@@ -59,7 +59,7 @@ Run on 2026-12-22 with `markup` 5fd2b61e: one case was not accepted, resvg's `ba
 (rule N1). This library needs markup c366abcc or later from here on: it asks for the exact numbers of a value, which an earlier markup does not have.
 
 Run on 2026-12-22 with `layout-inline` f5cd8ff, which gives out places across the line as exact sums on a grid of 2^-28 of a step: all accepted, none stale. A height in
-tenths comes out some 5e-12 off (95.168 as 95.16800000000512), which the tolerance of 1e-9 for every case (`*`, rule S11) covers. The vertical document whose
+tenths comes out some 1e-11 off (95.168 as 95.16800000000512, 101.376 as 101.3760000000184), which the tolerance of 1e-9 for every case (`*`, rule S11) covers. The vertical document whose
 hanging baseline 2aec4f0 had moved by 0.004 has the reference's 79.36 again, so its entry is gone. The layout-inline commits just before f5cd8ff had a coarser grid (up to 1.2e-7
 off in these cases) and are not accepted: this library needs f5cd8ff or later.
 
