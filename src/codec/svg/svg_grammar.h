@@ -94,6 +94,13 @@ GVEC_INTERNAL_API bool gvec_svg_is_wsp(unsigned char c);
 GVEC_INTERNAL_API bool gvec_svg_scan_number(
     const char * s, size_t n, size_t * pos, double * out, gvec_svg_parse_error * err);
 
+/** Room for what gvec_svg_format_number() writes: a sign, 17 digits, `e-1234` and the end. */
+#define GVEC_SVG_NUMBER_TEXT 32
+
+/** Write `v` rounded to `significant` digits (1 to 17) as a number of SVG and CSS: digits and, when it is not 0, an exponent (`125e-1`). The
+ *  decimal point of printf() is the locale's, and a comma is no part of a number. What is not finite is `nan`, which no grammar takes. Returns the length. */
+GVEC_INTERNAL_API size_t gvec_svg_format_number(char out[GVEC_SVG_NUMBER_TEXT], double v, unsigned significant);
+
 /** `wsp* number wsp*`. */
 GVEC_INTERNAL_API gvec_svg_parse_status gvec_svg_parse_number(
     const char * s, size_t n, double * out, gvec_svg_parse_error * err);

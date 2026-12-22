@@ -708,7 +708,11 @@ static parse_status path_from_text(gvec_lw_ctx * ctx, const char * start, size_t
 
 /* The text of the number `v`, appended to `*w` (which has room), with a space before it. */
 static void put_number(char ** w, double v) {
-  *w += sprintf(*w, " %.9g", v);
+  char text[GVEC_SVG_NUMBER_TEXT];
+  const size_t n = gvec_svg_format_number(text, v, 9);
+  *(*w)++ = ' ';
+  memcpy(*w, text, n + 1);
+  *w += n;
 }
 
 /* `to` or `by`: true for `by` (relative). */

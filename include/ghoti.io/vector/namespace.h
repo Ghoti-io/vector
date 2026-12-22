@@ -294,6 +294,7 @@
 #define gvec_svg_engine_make_private GHOTIIO_VECTOR(gvec_svg_engine_make_private)
 #define gvec_svg_engine_release GHOTIIO_VECTOR(gvec_svg_engine_release)
 #define gvec_svg_environment GHOTIIO_VECTOR(gvec_svg_environment)
+#define gvec_svg_format_number GHOTIIO_VECTOR(gvec_svg_format_number)
 #define gvec_svg_free GHOTIIO_VECTOR(gvec_svg_free)
 #define gvec_svg_grammar_for GHOTIIO_VECTOR(gvec_svg_grammar_for)
 #define gvec_svg_grammar_name GHOTIIO_VECTOR(gvec_svg_grammar_name)

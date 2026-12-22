@@ -630,7 +630,10 @@ static GVEC_Result sample_color(sampler * m, double w, GSHSCENE_Paint * paint, b
   if (m->from.n > 200 || m->to.n > 200) {
     return GVEC_OK;
   }
-  int n = snprintf(text, sizeof text, "color-mix(%s, %.*s %.10g%%, %.*s %.10g%%)", m->method, (int) m->from.n, m->from.p, (1.0 - w) * 100.0, (int) m->to.n, m->to.p, w * 100.0);
+  char first[GVEC_SVG_NUMBER_TEXT], second[GVEC_SVG_NUMBER_TEXT];
+  gvec_svg_format_number(first, (1.0 - w) * 100.0, 10);
+  gvec_svg_format_number(second, w * 100.0, 10);
+  int n = snprintf(text, sizeof text, "color-mix(%s, %.*s %s%%, %.*s %s%%)", m->method, (int) m->from.n, m->from.p, first, (int) m->to.n, m->to.p, second);
   if (n <= 0 || (size_t) n >= sizeof text) {
     return GVEC_OK;
   }

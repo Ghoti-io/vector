@@ -67,6 +67,47 @@ bool gvec_svg_scan_number(const char * s, size_t n, size_t * pos, double * out, 
   return true;
 }
 
+size_t gvec_svg_format_number(char out[GVEC_SVG_NUMBER_TEXT], double v, unsigned significant) {
+  GMATH_DecimalDigits d;
+  size_t at = 0;
+  if (v == 0) {
+    memcpy(out, "0", 2);
+    return 1;
+  }
+  if (gmath_decimal_round_significant(v, significant, GMATH_DECIMAL_TIE_EVEN, &d) != GMATH_OK) {
+    memcpy(out, "nan", 4);
+    return 3;
+  }
+  size_t length = d.length;
+  int exponent = d.exponent;
+  while (length > 1 && d.digits[length - 1] == '0') {
+    length--;
+    exponent++;
+  }
+  if (d.negative) {
+    out[at++] = '-';
+  }
+  memcpy(out + at, d.digits, length);
+  at += length;
+  if (exponent != 0) {
+    char reversed[8];
+    size_t r = 0;
+    unsigned e = exponent < 0 ? 0u - (unsigned)exponent : (unsigned)exponent;
+    out[at++] = 'e';
+    if (exponent < 0) {
+      out[at++] = '-';
+    }
+    for (; e; e /= 10) {
+      reversed[r++] = (char)('0' + e % 10);
+    }
+    while (r) {
+      out[at++] = reversed[--r];
+    }
+  }
+  out[at] = 0;
+  return at;
+}
+
 gvec_svg_parse_status gvec_svg_parse_number(const char * s, size_t n, double * out, gvec_svg_parse_error * err) {
   size_t pos = skip_wsp(s, n, 0);
   double v;

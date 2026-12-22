@@ -2235,7 +2235,11 @@ GVEC_Result gvec_lw_text_shadow_filter(gvec_lw_ctx * ctx, const GVEC_Svg_Element
     if (color_n == 0) {
       memcpy(color, "currentcolor", 13);
     }
-    snprintf(function, sizeof function, "drop-shadow(%s %.9gpx %.9gpx %.9gpx)", color, lengths[0], lengths[1], lengths[2] / 2.0);
+    char number[3][GVEC_SVG_NUMBER_TEXT];
+    gvec_svg_format_number(number[0], lengths[0], 9);
+    gvec_svg_format_number(number[1], lengths[1], 9);
+    gvec_svg_format_number(number[2], lengths[2] / 2.0, 9);
+    snprintf(function, sizeof function, "drop-shadow(%s %spx %spx %spx)", color, number[0], number[1], number[2]);
     bool parsed;
     r = css_function(&b, function, &parsed);
     if (r != GVEC_OK || b.refused || !parsed) {
