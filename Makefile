@@ -1081,21 +1081,23 @@ help: ## Display this help
 ####################################################################
 # Flag stamps. At the end so they are not the default goal, and so the
 # directories they name have already been assigned.
+# Each is written under a name of its own process first, so that two makes in one
+# tree do not take each other's file.
 ####################################################################
 
 .PHONY: force-flags
 
 $(FLAGS_STAMP): force-flags
 	@mkdir -p $(@D)
-	@printf '%s\n' '$(CC) $(CXX) $(LIB_CFLAGS) $(CFLAGS) $(CXXFLAGS) $(LDFLAGS) $(INCLUDE) $(SELF_LIBRARY) $(DEP_LIBS) $(AS_NEEDED) $(TESTFLAGS) $(TEST_LDFLAGS) $(OS_SPECIFIC_LIBRARY_NAME_FLAG) $(conf_cflags) $(conf_libs)' > $@.new
-	@cmp -s $@.new $@ 2>/dev/null && rm -f $@.new || mv -f $@.new $@
+	@printf '%s\n' '$(CC) $(CXX) $(LIB_CFLAGS) $(CFLAGS) $(CXXFLAGS) $(LDFLAGS) $(INCLUDE) $(SELF_LIBRARY) $(DEP_LIBS) $(AS_NEEDED) $(TESTFLAGS) $(TEST_LDFLAGS) $(OS_SPECIFIC_LIBRARY_NAME_FLAG) $(conf_cflags) $(conf_libs)' > $@.$$$$; \
+	cmp -s $@.$$$$ $@ 2>/dev/null && rm -f $@.$$$$ || mv -f $@.$$$$ $@
 
 $(CLANG_SAN_FLAGS_STAMP): force-flags
 	@mkdir -p $(@D)
-	@printf '%s\n' '$(FUZZ_CC) $(CLANG_SAN_CFLAGS) $(INCLUDE) $(LDFLAGS) $(DEP_LIBS)' > $@.new
-	@cmp -s $@.new $@ 2>/dev/null && rm -f $@.new || mv -f $@.new $@
+	@printf '%s\n' '$(FUZZ_CC) $(CLANG_SAN_CFLAGS) $(INCLUDE) $(LDFLAGS) $(DEP_LIBS)' > $@.$$$$; \
+	cmp -s $@.$$$$ $@ 2>/dev/null && rm -f $@.$$$$ || mv -f $@.$$$$ $@
 
 $(ASAN_FLAGS_STAMP): force-flags
 	@mkdir -p $(@D)
-	@printf '%s\n' '$(CC) $(CXX) $(ASAN_CFLAGS) $(ASAN_CXXFLAGS) $(ASAN_LDFLAGS) $(INCLUDE) $(ASAN_SELF_LIBRARY) $(DEP_LIBS) $(TESTFLAGS)' > $@.new
-	@cmp -s $@.new $@ 2>/dev/null && rm -f $@.new || mv -f $@.new $@
+	@printf '%s\n' '$(CC) $(CXX) $(ASAN_CFLAGS) $(ASAN_CXXFLAGS) $(ASAN_LDFLAGS) $(INCLUDE) $(ASAN_SELF_LIBRARY) $(DEP_LIBS) $(TESTFLAGS)' > $@.$$$$; \
+	cmp -s $@.$$$$ $@ 2>/dev/null && rm -f $@.$$$$ || mv -f $@.$$$$ $@
