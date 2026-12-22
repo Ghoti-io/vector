@@ -56,7 +56,8 @@ one vertical document by 0.004 (rule S11) and makes the letter-spacing, size-rat
 from the commit messages and the measured values; the dump was not bisected over the layout-inline commits (each needs vector rebuilt against it).
 
 Run on 2026-12-22 with `markup` 5fd2b61e: one case was not accepted, resvg's `baseline-shift/2mm`, whose glyphs differ by 1.2e-7 px because the length is read with every digit
-(rule N1). This library needs markup c366abcc or later from here on: it asks for the exact numbers of a value, which an earlier markup does not have.
+(rule N1). This library needs markup c366abcc or later from here on: it asks for the exact numbers of a value, which an earlier markup does not have. Since the
+text of a computed color is asked for with every digit too, it is markup ff25fb25 or later.
 
 Run on 2026-12-22 with `layout-inline` f5cd8ff, which gives out places across the line as exact sums on a grid of 2^-28 of a step: all accepted, none stale. A height in
 tenths comes out some 1e-11 off (95.168 as 95.16800000000512, 101.376 as 101.3760000000184), which the tolerance of 1e-9 for every case (`*`, rule S11) covers. The vertical document whose

@@ -667,12 +667,12 @@ TEST(SvgStyleColor, AMixAndARelativeColorAreComputedAndCurrentColorInThemIsTheEl
   Styled s(Svg("color=\"green\"", "<rect id=\"a\" fill=\"color-mix(in srgb, currentColor, blue)\"/>"
                    "<rect id=\"b\" fill=\"rgb(from currentColor r g 200)\"/><rect id=\"c\" fill=\"color-mix(in oklab, red, blue)\"/>"));
   GVEC_Svg_Color a = FillOf(s, "a");
-  EXPECT_NEAR(a.color.rgba[0], 0.0, 1e-6);  // the engine writes a computed color to six places
-  EXPECT_NEAR(a.color.rgba[1], 128.0 / 255.0 / 2, 1e-6);  // half of green, in sRGB's own encoding
-  EXPECT_NEAR(a.color.rgba[2], 0.5, 1e-6);
+  EXPECT_NEAR(a.color.rgba[0], 0.0, 1e-15);
+  EXPECT_NEAR(a.color.rgba[1], 128.0 / 255.0 / 2, 1e-15);  // half of green, in sRGB's own encoding
+  EXPECT_NEAR(a.color.rgba[2], 0.5, 1e-15);
   GVEC_Svg_Color b = FillOf(s, "b");
-  EXPECT_NEAR(b.color.rgba[1], 128.0 / 255.0, 1e-6);
-  EXPECT_NEAR(b.color.rgba[2], 200.0 / 255.0, 1e-6);
+  EXPECT_NEAR(b.color.rgba[1], 128.0 / 255.0, 1e-15);
+  EXPECT_NEAR(b.color.rgba[2], 200.0 / 255.0, 1e-15);
   FillOf(s, "c");
 }
 
@@ -941,6 +941,17 @@ TEST(SvgStyleColor, AMixInSrgbIsComputedToAnSrgbColorTheWaistCarries) {
   EXPECT_EQ(c.color.rgba[1], 0.0);
   EXPECT_NEAR(c.color.rgba[2], 0.5, 1e-12);
   EXPECT_EQ(s.Count(GVEC_DIAG_UNSUPPORTED_COLOR_SPACE), 0u);
+}
+
+/* A color with currentColor in it is computed here, and the engine gives it as text: with the six digits a page is shown unless it is asked for all. */
+TEST(SvgStyleColor, AComputedColorHasEveryDigitOfItsChannelsAndItsAlpha) {
+  Styled s(Svg("", "<rect id=\"m\" color=\"rgb(255 0 0 / 0.1)\" fill=\"color-mix(in srgb, currentColor 30%, rgb(0 0 255 / 0.7))\"/>"
+                   "<rect id=\"small\" color=\"rgb(255 0 0 / 1e-9)\" fill=\"color-mix(in srgb, currentColor, rgb(255 0 0 / 1e-9))\"/>"));
+  GVEC_Svg_Color m = FillOf(s, "m");
+  EXPECT_NEAR(m.color.rgba[0], 0.03 / 0.52, 1e-15);
+  EXPECT_NEAR(m.color.rgba[2], 0.49 / 0.52, 1e-15);
+  EXPECT_NEAR(m.color.rgba[3], 0.52, 1e-15);
+  EXPECT_NEAR(FillOf(s, "small").color.rgba[3], 1e-9, 1e-20) << "an alpha that is small is not none";
 }
 
 TEST(SvgStyleDump, ACanonicalTextAndAHash) {

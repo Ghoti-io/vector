@@ -657,7 +657,9 @@ static GVEC_Result computed_color(GVEC_Svg_Style_Context * context, const GVEC_S
   }
   char text[GMARK_CSS_COLOR_COMPUTED_TEXT_MAX + 1];
   size_t length = 0;
-  if (gmark_css_color_compute_text(replaced, used_scheme_is_dark(context, instance), NULL, text, &length) != GMARK_CSS_OK || length == 0) {
+  GMARK_CSS_Serialize_Options options = gmark_css_serialize_options_default();
+  options.numbers = GMARK_CSS_NUMBERS_EXACT; /* the color is read from the text: no digit is dropped */
+  if (gmark_css_color_compute_text(replaced, used_scheme_is_dark(context, instance), &options, text, &length) != GMARK_CSS_OK || length == 0) {
     return refuse(context, where, 0, "a color cannot be computed from itself (a system color, a custom space, a unit that needs an element)");
   }
   GMARK_CSS_Color synthetic;
