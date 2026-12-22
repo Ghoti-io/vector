@@ -761,10 +761,22 @@ TEST(LowerMaskLayers, WhatThisDoesNotReadIsRefusedNotHalfDrawn) {
   Masked many;
   Lower("mask: linear-gradient(black, white) 0 0 / 1px 1px repeat", many, "", "");
   EXPECT_EQ(many.l.Refusal(GVEC_LOWER_LIMIT), nullptr) << "800 tiles are drawn";
-  Masked huge;
+  // 4,096 tiles are the most, 64 by 64; one more, 241 by 17, is refused. The one past comes before the million: a lowering without the
+  // limit draws it in a moment and fails here, where a million would only be slow.
   GVEC_Lower_Options options;
   std::memset(&options, 0, sizeof options);
-  LowerSvg(Svg("width=\"1000\" height=\"1000\"", "<rect width=\"1000\" height=\"1000\" style=\"mask: linear-gradient(black, white) 0 0 / 1px 1px repeat\"/>"), huge.l, 0, 0, &options);
+  const auto tiles = [&](int across, int down, Lowered & l) {
+    const std::string size = "width=\"" + std::to_string(across) + "\" height=\"" + std::to_string(down) + "\"";
+    LowerSvg(Svg(size, "<rect " + size + " style=\"mask: linear-gradient(black, white) 0 0 / 1px 1px repeat\"/>"), l, 0, 0, &options);
+  };
+  Masked most, past;
+  tiles(64, 64, most.l);
+  EXPECT_EQ(most.l.Refusal(GVEC_LOWER_LIMIT), nullptr) << "as many tiles as the lowering draws";
+  tiles(241, 17, past.l);
+  ASSERT_NE(past.l.Refusal(GVEC_LOWER_LIMIT), nullptr) << "one tile more than the lowering draws";
+  EXPECT_NE(std::string(past.l.Refusal(GVEC_LOWER_LIMIT)->message).find("repeated"), std::string::npos) << "the refusal is the one of the tiles, not some other limit";
+  Masked huge;
+  tiles(1000, 1000, huge.l);
   ASSERT_NE(huge.l.Refusal(GVEC_LOWER_LIMIT), nullptr) << "a million tiles are not";
   EXPECT_NE(std::string(huge.l.Refusal(GVEC_LOWER_LIMIT)->message).find("repeated"), std::string::npos) << "the refusal is the one of the tiles, not some other limit";
   // seventeen layers are one more than are kept; sixteen are kept

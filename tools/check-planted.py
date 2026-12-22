@@ -959,7 +959,7 @@ PLANTS = [
     ('ML26', 'src/codec/svg/lower/lower_mask_layers.c', '        final_mode = l->mode ? GSHSCENE_MASK_ALPHA : GSHSCENE_MASK_LUMINANCE;', '        final_mode = GSHSCENE_MASK_ALPHA;', 'the mode of a single layer is not its own'),
     ('ML27', 'src/codec/svg/lower/lower_mask.c', '    *kind = 2;\n    return GVEC_OK;\n  }\n  for (size_t i = 0; i < v.reference_count; i++) {', '    *kind = 0;\n    return GVEC_OK;\n  }\n  for (size_t i = 0; i < v.reference_count; i++) {', 'a list of masks is not a layered mask'),
     ('ML28', 'src/codec/svg/lower/lower_mask.c', '    if (border.computed && strcmp(border.computed, "none") != 0) {', '    if (false && border.computed && strcmp(border.computed, "none") != 0) {', 'a mask-border is not noticed'),
-    ('ML29', 'src/codec/svg/lower/lower_mask_layers.c', '  if (ax.count > TILES_MAX || ay.count > TILES_MAX || ax.count * ay.count > TILES_MAX) {', '  if (false) {', 'a million tiles are drawn'),
+    ('ML29', 'src/codec/svg/lower/lower_mask_layers.c', '  if (ax.count > TILES_MAX || ay.count > TILES_MAX || ax.count * ay.count > TILES_MAX) {', '  if (false) {', 'more tiles are drawn than the limit'),
     ('ML30', 'src/codec/svg/lower/lower_mask_layers.c', '  const size_t n = split(trim(images), false, image_list, LAYERS_MAX + 1);\n  if (n == 0 || n > LAYERS_MAX) {', '  const size_t n = split(trim(images), false, image_list, LAYERS_MAX + 1);\n  if (n == 0 || n > LAYERS_MAX + 100) {', 'more layers than the lowering keeps'),
 ]
 
