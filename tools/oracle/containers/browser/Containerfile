@@ -5,11 +5,11 @@
 # Two engines that share no code. Each is the stock browser; where they disagree with each other the served specification decides.
 #
 # Built here from the recipe of the CSS oracle of the `markup` library, which drives the same two browsers. What is pinned, and what is only
-# recorded:
+# recorded (the four archives are those of the browser image of the `layout` library, so that one pair of versions answers for both):
 #
 #   pinned     the base image, by digest;
-#   pinned     Chrome for Testing 156.0.8078.47 and the chromedriver of the same build, by the SHA-256 of their zips;
-#   pinned     stock Firefox 158.0.1 from Mozilla's release archive, by the SHA-256 of the archive;
+#   pinned     Chrome for Testing 159.0.8154.112 and the chromedriver of the same build, by the SHA-256 of their zips;
+#   pinned     stock Firefox 162.0.2 from Mozilla's release archive, by the SHA-256 of the archive;
 #   pinned     geckodriver 0.37.1, by the SHA-256 of the release asset;
 #   pinned     the WebSocket client (`ws` 8.22.0), by the integrity hash in package-lock.json (installed with `npm ci`);
 #   pinned     the driver, by the SHA-256 of style_driver.mjs, package.json and package-lock.json together, written to DRIVER_SHA;
@@ -20,11 +20,11 @@
 
 FROM docker.io/library/debian@sha256:7792b1f7702a86946cd518db72b6a407302c3e9bc1635634368b878189e8221c
 
-ARG CHROME_VERSION=156.0.8078.47
-ARG CHROME_SHA256=e6c94490f0b6b337225aeb2d2a5034858516b7017356980ba94f5176d8774a50
-ARG CHROMEDRIVER_SHA256=2a5024610c53f340a1aaa5d9a3e2a4fa448be7d71cca5238bd8c3c7f16181df4
-ARG FIREFOX_VERSION=158.0.1
-ARG FIREFOX_SHA256=dce45470139242cf294eb6ada3d192a9bb334696842b02b71ade448a139eb41a
+ARG CHROME_VERSION=159.0.8154.112
+ARG CHROME_SHA256=6b10f4a9d82f26bff4c2ad4884f3ff955245de7cd8c9ec0745eee485fdd2f4eb
+ARG CHROMEDRIVER_SHA256=98c73c3882ea75f7783d6e746ce5e9d03e81132a28c40394e68a52859acd9fa2
+ARG FIREFOX_VERSION=162.0.2
+ARG FIREFOX_SHA256=3d49013a713e8b3d17782bfc691fc1990f8a29b95c6548b6916b9c7a15106a31
 ARG GECKODRIVER_VERSION=0.37.1
 ARG GECKODRIVER_SHA256=e815130ea95983e162ae91843b48d3a3ce991735635fce83a647afde21e09f7e
 
