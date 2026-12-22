@@ -107,6 +107,13 @@ TEST(LowerBasicShape, ACircleTakesALengthOrAPercentageOfTheNormalizedDiagonalAnd
   ExpectBounds(keyword, 170 - 10, 160 - 10, 170 + 10, 160 + 10);
 }
 
+/* The shape is read from the text of the computed value, which has every digit of its numbers and not those a style shows. */
+TEST(LowerBasicShape, ANumberKeepsEveryDigitItHas) {
+  Lowered l;
+  Lower("circle(30.12345678px at 10px 20px) fill-box", l);
+  ExpectBounds(l, 30 - 30.12345678, 40 - 30.12345678, 30 + 30.12345678, 40 + 30.12345678);
+}
+
 TEST(LowerBasicShape, AnEllipseTakesTwoRadiiOrTheSidesOfItsBox) {
   Lowered l;
   Lower("ellipse(40px 20px) fill-box", l);

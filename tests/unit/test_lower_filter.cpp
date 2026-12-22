@@ -456,6 +456,18 @@ TEST(LowerFilter, AnInvalidReferenceInAListIgnoresTheWholeListAndTheElementIsDra
   EXPECT_FALSE(FilterOf(l, &f)) << "the good filter of the list is ignored with the bad one";
 }
 
+TEST(LowerFilter, TheNumbersOfAFilterFunctionAreReadWithEveryDigitAndAnExponent) {
+  Lowered l;
+  LowerSvg(Svg("width=\"40\" height=\"40\"", "<rect width=\"10\" height=\"10\" style=\"filter: drop-shadow(0.3px 15e-1px 1e-9px rgb(255 0 0)) opacity(7e-1)\"/>"), l);
+  GSHSCENE_Filter f;
+  ASSERT_TRUE(FilterOf(l, &f));
+  ASSERT_EQ(f.primitive_count, (size_t) 2);
+  EXPECT_EQ(f.primitives[0].dx, 0.3) << "the double nearest to 0.3, and not three times 0.1";
+  EXPECT_EQ(f.primitives[0].dy, 1.5);
+  EXPECT_EQ(f.primitives[0].sx, 1e-9);
+  EXPECT_EQ(f.primitives[1].transfer[3].slope, 0.7);
+}
+
 TEST(LowerFilter, AnFeMergeWithNoNodesIsTransparentBlackWhichThePrimitiveAfterItTakes) {
   // Filter Effects 1: the merge of nothing is transparent black; the blur after it blurs that, so Chromium, Firefox and resvg draw nothing.
   Lowered l;

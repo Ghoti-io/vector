@@ -1672,42 +1672,6 @@ static GVEC_Result make_filter(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst
 
 /* --- CSS filter functions ---------------------------------------------------------------------------------------------- */
 
-/** A CSS number at @p *pos of @p s: sign, digits, a point and digits (no exponent); false when there is none. */
-static bool css_number(const char * s, size_t n, size_t * pos, double * out) {
-  size_t i = *pos;
-  bool neg = false;
-  if (i < n && (s[i] == '+' || s[i] == '-')) {
-    neg = s[i] == '-';
-    i++;
-  }
-  double v = 0, scale = 1;
-  bool digits = false, point = false;
-  for (; i < n; i++) {
-    if (s[i] >= '0' && s[i] <= '9') {
-      digits = true;
-      if (point) {
-        scale /= 10;
-        v += (s[i] - '0') * scale;
-      }
-      else {
-        v = v * 10 + (s[i] - '0');
-      }
-    }
-    else if (s[i] == '.' && !point) {
-      point = true;
-    }
-    else {
-      break;
-    }
-  }
-  if (!digits) {
-    return false;
-  }
-  *out = neg ? -v : v;
-  *pos = i;
-  return true;
-}
-
 /** A CSS number or percentage (`0.5`, `50%`) as a fraction; false for anything else. */
 static bool css_amount(const char * s, size_t n, double fallback, double * out) {
   while (n > 0 && is_wsp(s[0])) {
@@ -1723,7 +1687,7 @@ static bool css_amount(const char * s, size_t n, double fallback, double * out) 
   }
   size_t pos = 0;
   double v;
-  if (!css_number(s, n, &pos, &v)) {
+  if (!gvec_svg_scan_number(s, n, &pos, &v, NULL)) {
     return false;
   }
   if (pos < n && s[pos] == '%') {
@@ -1742,7 +1706,7 @@ static bool css_length(const char * s, size_t n, size_t * pos, double * out) {
   while (*pos < n && is_wsp(s[*pos])) {
     (*pos)++;
   }
-  if (!css_number(s, n, pos, out)) {
+  if (!gvec_svg_scan_number(s, n, pos, out, NULL)) {
     return false;
   }
   if (*pos + 2 <= n && s[*pos] == 'p' && s[*pos + 1] == 'x') {
@@ -1790,7 +1754,7 @@ static bool css_color(const char * s, size_t n, double rgba[4]) {
         }
         break;
       }
-      if (!css_number(s, n, &i, &c[k])) {
+      if (!gvec_svg_scan_number(s, n, &i, &c[k], NULL)) {
         return false;
       }
       if (i < n && s[i] == '%') {

@@ -232,7 +232,9 @@ static GVEC_Result reference_item(GVEC_Svg_Style_Context * context, const GVEC_S
   memset(out, 0, sizeof *out);
   char * text = NULL;
   size_t length = 0;
-  GMARK_CSS_Status status = gmark_css_serialize_value_buffer(v, NULL, &text, &length);
+  GMARK_CSS_Serialize_Options options = gmark_css_serialize_options_default();
+  options.numbers = GMARK_CSS_NUMBERS_EXACT; /* a filter function and a basic shape are read again from this text */
+  GMARK_CSS_Status status = gmark_css_serialize_value_buffer(v, &options, &text, &length);
   if (status != GMARK_CSS_OK) {
     return status == GMARK_CSS_E_OOM ? GVEC_ERR_OOM : GVEC_ERR_INTERNAL;
   }

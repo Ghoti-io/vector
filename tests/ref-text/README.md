@@ -55,6 +55,9 @@ lines of a shape's flow (rule G25, one case); layout-inline 2aec4f0 makes the gr
 one vertical document by 0.004 (rule S11) and makes the letter-spacing, size-ratio and line-width entries that rounded to the old grid stale. The causes are attributed
 from the commit messages and the measured values; the dump was not bisected over the layout-inline commits (each needs vector rebuilt against it).
 
+Run on 2026-12-22 with `markup` 5fd2b61e: one case was not accepted, resvg's `baseline-shift/2mm`, whose glyphs differ by 1.2e-7 px because the length is read with every digit
+(rule N1). This library needs markup c366abcc or later from here on: it asks for the exact numbers of a value, which an earlier markup does not have.
+
 ## What the dump holds, and what it does not
 
 Each file is the dump of one document: the load and lowering results, every diagnostic (a refusal is one), the faces (a face at a

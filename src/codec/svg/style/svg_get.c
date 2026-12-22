@@ -165,7 +165,9 @@ GVEC_Result gvec_svg_used_length(GVEC_Svg_Style_Context * context, const GVEC_Sv
 static GVEC_Result serialize_value(GVEC_Svg_Style_Context * context, const GMARK_CSS_Value * v, const char ** out) {
   char * text = NULL;
   size_t length = 0;
-  GMARK_CSS_Status status = gmark_css_serialize_value_buffer(v, NULL, &text, &length);
+  GMARK_CSS_Serialize_Options options = gmark_css_serialize_options_default();
+  options.numbers = GMARK_CSS_NUMBERS_EXACT; /* the text is read again, and not shown */
+  GMARK_CSS_Status status = gmark_css_serialize_value_buffer(v, &options, &text, &length);
   if (status != GMARK_CSS_OK) {
     return status == GMARK_CSS_E_OOM ? GVEC_ERR_OOM : GVEC_ERR_INTERNAL;
   }
