@@ -3,34 +3,55 @@
 # Plant one defect at a time in a rule of the load (L1 to L11 of
 # documentation/design.md) and require the tests to catch it.
 #
-# For each plant, the one source file it touches is copied, the defect is
-# written into the copy (the text it replaces must occur exactly once, so an
-# edit that silently matches nothing cannot pass), the copy is compiled with
-# the library's own flags, and the library's archive is rebuilt with it in
-# place of the original. Every unit test, and the fuzz replay over the
-# committed corpus, is then linked against that archive and run. The plant is
-# caught when any of them fails or dies by a signal. Before any plant, the
-# unmodified control is built the same way and must pass, so that a harness
-# that fails everything cannot pass this check.
+# The library is compiled once and its test programs and the fuzz replays over
+# the committed corpus are linked once, against a shared library of it. For each
+# plant, the file it touches is copied, the defect is written into the copy (the
+# text it replaces must occur exactly once, so an edit that silently matches
+# nothing cannot pass), the copy is compiled with the library's own flags, and
+# the shared library is linked again with it in place of the original. Then the
+# programs run, those that caught a defect in that file before first, and the
+# quickest first among the others, until one fails or dies by a signal: that is
+# a plant caught. A plant that does not build is NOT BUILT and one whose programs
+# had to be cut off is at the TIME LIMIT; neither is caught, and each fails this
+# check as a plant that is missed does.
+#
+# Before any plant the unplanted library must pass everything, so that a harness
+# that fails everything cannot pass this check, and a file that does not compile
+# and a library that never ends must get the verdicts above.
+#
+# Every verdict is printed at once. The last line counts them, out of the plants
+# listed; the counts of all shards add up to the list.
 #
 # Environment, supplied by `make check-planted`:
 #   PLANT_CC, PLANT_CFLAGS      compiler and the library's compile flags with includes
 #   PLANT_CCFLAGS               flags for the fuzz replay (CFLAGS and includes)
 #   PLANT_CXX                   C++ compiler and flags
-#   PLANT_OBJ_DIR               the library's object directory
+#   PLANT_SOURCES               the library's sources
 #   PLANT_TEST_OBJS             the unit tests' objects
 #   PLANT_LDFLAGS               link flags (dependencies, gtest)
 #   PLANT_LD_PATH               LD_LIBRARY_PATH for running
 #   PLANT_WORK                  a scratch directory
-#   PLANT_ONLY                  (optional) a rule prefix: only those plants
-#   PLANT_FILES                 (optional) comma-separated source paths: only the plants that edit one of them
-#   PLANT_BUILD_ONLY            (optional) apply and compile each plant, run nothing: to write plants quickly
+#
+# and by who runs it (all optional):
+#   JOBS                        how many plants at once (default: the processors)
+#   SHARD=I/N                   every N-th plant from the I-th, for N runs side by side
+#   PLANT_SECONDS               the time limit of one plant (default 300 and three times
+#                               what the programs take unplanted)
+#   PLANT_MEMORY                the address space of one program, in MB (default 2048)
+#   PLANT_ONLY                  a rule prefix: only those plants
+#   PLANT_FILES                 comma-separated source paths: only the plants that edit one of them
+#   PLANT_BUILD_ONLY            apply and compile each plant, run nothing: to write plants quickly
+#   PLANT_ANCHORS_ONLY          only check that each plant's text is in the source exactly once
 
+import concurrent.futures
 import os
+import re
 import shutil
 import signal
 import subprocess
 import sys
+import threading
+import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -1278,37 +1299,224 @@ TEXT_DIFF_PLANTS = [
 ]
 
 
-def text_diff_run(work, edits, classify=None):
-    """Make the dump tool of the library with `edits` planted, and run the text-diff gate with it. Returns (exit status, the gate's output)."""
-    archive, early = plant_archive(work, edits)
-    if early:
-        return None, early[1]
-    tool = os.path.join(work, "text_dump")
-    r = run("%s %s -o %s tools/text-diff/dump.c -Wl,--whole-archive %s -Wl,--no-whole-archive %s"
-            % (env("PLANT_CC"), env("PLANT_CCFLAGS"), tool, archive, env("PLANT_LDFLAGS")), cwd=ROOT)
-    if r.returncode != 0:
-        return None, "the dump tool does not link:\n" + r.stdout
-    cmd = "LD_LIBRARY_PATH='%s' python3 tools/text-diff/gate.py check --dump %s --out %s" % (env("PLANT_LD_PATH"), tool, os.path.join(work, "out"))
-    if classify:
-        cmd += " --classify %s" % classify
-    r = run(cmd, cwd=ROOT, timeout=900)
-    return r.returncode, r.stdout
+class Harness:
+    """What every plant of a run shares: the library's objects and the programs, each built once.
+
+    The programs are linked against a shared library made of the library's own sources, compiled without -fvisibility=hidden so that the
+    tests reach the internal functions they reach in the archive. A plant then costs one compile and one link of that library: the
+    programs find the planted one by LD_LIBRARY_PATH, and one that does not find it does not start, which is no verdict."""
+
+    def __init__(self, work, jobs, memory):
+        self.work, self.jobs, self.memory = work, jobs, memory
+        self.cc = env("PLANT_CC")
+        self.cflags = " ".join(f for f in env("PLANT_CFLAGS").split() if f != "-fvisibility=hidden")
+        self.ld_path = env("PLANT_LD_PATH")
+        self.objects = {}  # source path: object
+        self.programs = []  # (name, command)
+        self.seconds = {}  # name: what the control took
+        self.caught_by = {}  # source path: {name: plants of that file the program has caught so far}
+        self.lock = threading.Lock()
+
+    def compile(self, path, source_file, obj):
+        os.makedirs(os.path.dirname(obj), exist_ok=True)
+        # From the original directory's view of relative includes.
+        return run("%s %s -I%s -c %s -o %s" % (self.cc, self.cflags, os.path.join(ROOT, os.path.dirname(path)), source_file, obj), cwd=ROOT)
+
+    def link(self, directory, objects):
+        defs = "-Wl,-z,defs" if sys.platform.startswith("linux") else ""
+        return run("%s -shared -o %s/libplanted.so %s %s %s" % (env("PLANT_CXX"), directory, " ".join(objects), defs, env("PLANT_LDFLAGS")), cwd=ROOT)
+
+    def build(self, with_tests, with_dump):
+        """Build the objects, the unplanted library and the programs. Exits with the log when something does not build."""
+        base = os.path.join(self.work, "base")
+        os.makedirs(base, exist_ok=True)
+        with concurrent.futures.ThreadPoolExecutor(self.jobs) as pool:
+            def all_of(tasks):
+                for name, r in pool.map(lambda t: (t[0], t[1]()), tasks):
+                    if r.returncode != 0:
+                        sys.exit("check-planted: %s does not build, so no plant can be judged:\n%s" % (name, r.stdout))
+
+            for path in env("PLANT_SOURCES").split():
+                self.objects[path] = os.path.join(base, "obj", path[:-2] + ".o")
+            all_of([(p, lambda p=p, o=o: self.compile(p, p, o)) for p, o in self.objects.items()])
+            all_of([("the library", lambda: self.link(base, self.objects.values()))])
+            links = []
+            library = "-L%s -lplanted %s" % (base, env("PLANT_LDFLAGS"))
+            if with_tests:
+                for t in env("PLANT_TEST_OBJS").split():
+                    name = os.path.basename(t)[:-2]
+                    exe = os.path.join(base, name)
+                    links.append((name, "%s -o %s %s %s" % (env("PLANT_CXX"), exe, t, library)))
+                    self.programs.append((name, "%s --gtest_brief=1 --gtest_fail_fast" % exe))
+                for target in ("load", "style"):
+                    name = "replay_" + target
+                    exe = os.path.join(base, name)
+                    links.append((name, "%s %s -Itests/fuzz -o %s tests/fuzz/fuzz_%s.c tests/fuzz/replay_main.c %s"
+                                  % (self.cc, env("PLANT_CCFLAGS"), exe, target, library)))
+                    directory = os.path.join("tests/fuzz/corpus", target)
+                    corpus = sorted(os.path.join(directory, f) for f in os.listdir(os.path.join(ROOT, directory)))
+                    self.programs.append((name, "%s %s" % (exe, " ".join(corpus))))
+            if with_dump:
+                self.dump = os.path.join(base, "text_dump")
+                links.append(("the dump tool", "%s %s -o %s tools/text-diff/dump.c %s" % (self.cc, env("PLANT_CCFLAGS"), self.dump, library)))
+            all_of([(n, lambda c=c: run(c, cwd=ROOT)) for n, c in links])
+        return base
+
+    def execute(self, directory, command, timeout):
+        # The address space is bounded, so that a plant that takes memory without end is refused some, and does not have the system kill
+        # a program of another plant in its place.
+        return run("ulimit -v %d; LD_LIBRARY_PATH='%s:%s' exec %s" % (self.memory * 1024, directory, self.ld_path, command), cwd=ROOT, timeout=timeout)
+
+    def control(self, base):
+        """Run every program on the unplanted library, and keep the time each takes. Returns the failures."""
+        def one(program):
+            begun = time.monotonic()
+            r = self.execute(base, program[1], 900)
+            self.seconds[program[0]] = time.monotonic() - begun
+            return "" if r.returncode == 0 else "%s: exit %d\n%s\n" % (program[0], r.returncode, r.stdout[-3000:])
+
+        with concurrent.futures.ThreadPoolExecutor(self.jobs) as pool:
+            return "".join(pool.map(one, self.programs))
+
+    def plant(self, directory, sources):
+        """Build the library with `sources` ({path: text}) in place of the originals. Returns None, or why it does not build."""
+        objects = dict(self.objects)
+        for path, text in sources.items():
+            planted = os.path.join(directory, path)
+            os.makedirs(os.path.dirname(planted), exist_ok=True)
+            with open(planted, "w") as h:
+                h.write(text)
+            objects[path] = planted[:-2] + ".o"
+            r = self.compile(path, planted, objects[path])
+            if r.returncode != 0:
+                return "compile failed:\n" + r.stdout
+        if os.environ.get("PLANT_BUILD_ONLY"):
+            return None
+        r = self.link(directory, objects.values())
+        return None if r.returncode == 0 else "link failed:\n" + r.stdout
+
+    def order(self, paths):
+        """The programs, the likeliest to see a defect in `paths` first: those that caught one there already, then the quickest."""
+        with self.lock:
+            hits = {name: sum(self.caught_by.get(p, {}).get(name, 0) for p in paths) for name, _ in self.programs}
+        return sorted(self.programs, key=lambda p: (-hits[p[0]], self.seconds.get(p[0], 0)))
+
+    def judge(self, name, sources, limit):
+        """Plant `sources` and run the programs until one fails. Returns (verdict, detail).
+
+        A program that is cut off at a time limit has not failed: the others are still asked, and when none of them fails the verdict is
+        LIMIT, which is not CAUGHT."""
+        directory = os.path.join(self.work, name)
+        try:
+            why = self.plant(directory, sources)
+            if why:
+                return UNBUILT, why
+            if os.environ.get("PLANT_BUILD_ONLY"):
+                return CAUGHT, "nothing: it was only compiled"
+            end = time.monotonic() + limit
+            cut = []
+            for program, command in self.order(sources):
+                left = end - time.monotonic()
+                if left <= 0:
+                    return LIMIT, "%g s for the plant; cut off: %s" % (limit, ", ".join(cut) or "none")
+                r = self.execute(directory, command, min(left, 10 + 10 * self.seconds.get(program, 0)))
+                if r.returncode == TIMED_OUT:
+                    cut.append(program)
+                elif r.returncode in (126, 127):
+                    return UNBUILT, "%s does not start:\n%s" % (program, r.stdout[-2000:])
+                elif r.returncode == -signal.SIGKILL:
+                    cut.append(program + " (killed)")  # not by this script, and no program kills itself: the system was out of memory
+                elif r.returncode != 0:
+                    with self.lock:
+                        for p in sources:
+                            hits = self.caught_by.setdefault(p, {})
+                            hits[program] = hits.get(program, 0) + 1
+                    return CAUGHT, "%s (%s)" % (program, failure(r))
+            return (LIMIT, "cut off: " + ", ".join(cut)) if cut else (MISSED, "every program passes")
+        finally:
+            shutil.rmtree(directory, ignore_errors=True)
+
+    def judge_text(self, name, sources, limit, classify=None, expect_pass=False):
+        """Plant `sources` and run the text-diff gate. Caught means that the gate said what it should: a failure that names a difference, or,
+        with `expect_pass`, a pass."""
+        directory = os.path.join(self.work, name)
+        try:
+            os.makedirs(directory, exist_ok=True)
+            why = self.plant(directory, sources)
+            if why:
+                return UNBUILT, why
+            if os.environ.get("PLANT_BUILD_ONLY"):
+                return CAUGHT, "nothing: it was only compiled"
+            command = "python3 tools/text-diff/gate.py check --dump %s --out %s" % (self.dump, os.path.join(directory, "out"))
+            if classify:
+                command += " --classify %s" % classify
+            r = self.execute(directory, command, limit)
+            if r.returncode == TIMED_OUT:
+                return LIMIT, "%g s for the text-diff gate" % limit
+            names_a_difference = any(word in r.stdout for word in ("UNCLASSIFIED", "STALE", "FAIL"))
+            if (r.returncode == 0) != expect_pass or (r.returncode != 0 and not names_a_difference):
+                return MISSED, "the text-diff gate exits %d, expected %s\n%s" % (r.returncode, "a pass" if expect_pass else "a failure that names a difference", r.stdout[-1500:])
+            return CAUGHT, "the text-diff gate"
+        finally:
+            shutil.rmtree(directory, ignore_errors=True)
 
 
-def text_diff_stage(work, only, quiet):
-    """The text-diff gate shown failing: the control passes; each planted defect fails it with a difference it names; a classified defect passes;
-    a classification entry that accepts nothing fails. Returns the number of expectations that did not hold."""
-    bad = 0
-    scenarios = [("control", [], None, True, "the unplanted library passes the gate, so a failure below is the plant's")]
-    for rule, path, old, new, what in TEXT_DIFF_PLANTS:
-        scenarios.append((rule, [(path, old, new)], None, False, what))
-    stale = os.path.join(work, "stale.tsv")
-    accepted = os.path.join(work, "accepted.tsv")
-    os.makedirs(work, exist_ok=True)
+CAUGHT, MISSED, LIMIT, UNBUILT = "caught", "MISSED", "TIME LIMIT", "NOT BUILT"
+TIMED_OUT = "timed out"
+
+
+def failure(r):
+    """What a program that failed died of, or the first test that failed in it."""
+    if r.returncode < 0:
+        running = re.findall(r"^\[ RUN      \] (\S+)", r.stdout, re.M)
+        return " ".join(["signal %d" % -r.returncode] + running[-1:])
+    failed = re.search(r"^\[  FAILED  \] ([^\s,]+)", r.stdout, re.M)
+    return failed.group(1) if failed else "exit %d" % r.returncode
+
+
+def say(text):
+    """One write, at once: a run that is stopped has said what it knew, and two verdicts never share a line."""
+    sys.stdout.write(text + "\n")
+    sys.stdout.flush()
+
+
+def planted_sources(edits):
+    """The texts of the files `edits` (a list of (file, old, new)) change, with the edits made. The anchors were checked before."""
+    sources = {}
+    for path, old, new in edits:
+        text = sources.get(path) or read(path)
+        if text.count(old) != 1:
+            sys.exit("check-planted: the text to plant in %s occurs %d times, not once:\n%s" % (path, text.count(old), old))
+        sources[path] = text.replace(old, new)
+    return sources
+
+
+def read(path):
+    with open(os.path.join(ROOT, path)) as h:
+        return h.read()
+
+
+def harness_checks(h):
+    """The harness itself: a plant that does not compile, and one that never ends, must not count as caught. Returns what is wrong."""
+    path = "src/core/core.c"
+    wrong = []
+    for name, text, want in (
+            ("a file that does not compile", "\n#error planted\n", UNBUILT),
+            ("a library that never ends its start", "\n__attribute__((constructor)) static void planted_spin(void) {\n  static volatile int planted_go = 1;\n  while (planted_go) {\n  }\n}\n", LIMIT)):
+        verdict, detail = h.judge("harness", {path: read(path) + text}, 2)
+        if verdict != want:
+            wrong.append("%s is reported as %s, not %s: %s" % (name, verdict, want, detail))
+    return wrong
+
+
+def text_controls(h, limit):
+    """The text-diff gate on what is not a plant: the unplanted library passes; an entry of the classification that accepts nothing fails; a
+    planted shift that an entry accepts passes. Returns what is wrong."""
     # The real classification, with one more entry: the library's own differences from the reference are accepted by it, so what the gate says of the
     # planted entry is all that changes.
-    with open(os.path.join(ROOT, "tests/ref-text/classify.tsv")) as f:
-        real = f.read()
+    real = read("tests/ref-text/classify.tsv")
+    stale = os.path.join(h.work, "stale.tsv")
+    accepted = os.path.join(h.work, "accepted.tsv")
     with open(stale, "w") as f:
         f.write(real + "cases/g01-caps-small-banned\tdiag:0\tTF\tany\tnothing differs there on the unplanted library\t2026-12-01\n")
     # The entries of the real classification that name the scene's glyphs (`pg`) are left out of this one: the planted shift is beyond their tolerance, so
@@ -1316,26 +1524,18 @@ def text_diff_stage(work, only, quiet):
     kept = "".join(l + "\n" for l in real.splitlines() if not (len(l.split("\t")) > 1 and l.split("\t")[1].split(".")[0] in ("pg", "T0/pg")))
     with open(accepted, "w") as f:
         f.write(kept + "*\tpg\tTF\tany\tthe planted scene shift, accepted\t2026-12-01\n")
-    scenarios.append(("TF5", [], stale, False, "a classification entry that accepts no difference is stale and fails the gate"))
-    scenarios.append(("TF6", [(TX, "        list[k - g].x = glyphs[k].x;", "        list[k - g].x = glyphs[k].x + 0.125;")], accepted, True,
-                      "a planted shift that a classification entry accepts passes (the classification works end to end)"))
-    for n, (rule, edits, classify, expect_pass, what) in enumerate(scenarios):
-        if only and rule != "control" and not rule.startswith(only):
-            continue
-        status, out = text_diff_run(os.path.join(work, "td-%02d" % n), edits, classify)
-        shutil.rmtree(os.path.join(work, "td-%02d" % n), ignore_errors=True)
-        if status is None:
-            print("check-planted: the text-diff plant %s (%s) does not build:\n%s" % (rule, what, out), file=sys.stderr)
-            return bad + 1
-        passed = status == 0
-        names_a_difference = ("UNCLASSIFIED" in out) or ("STALE" in out) or ("FAIL" in out)
-        if passed != expect_pass or (not passed and not names_a_difference):
-            bad += 1
-            print("check-planted: MISSED %s: %s (the gate %s, expected %s)\n%s" % (rule, what, "passed" if passed else "failed", "to pass" if expect_pass else "to fail", out[-1500:]), file=sys.stderr)
-        elif not quiet:
-            print("  ok   %-7s %s: %s" % ("text-diff", rule, "passes" if expect_pass else "caught"))
-    return bad
-
+    shift = [(TX, "        list[k - g].x = glyphs[k].x;", "        list[k - g].x = glyphs[k].x + 0.125;")]
+    wrong = []
+    for name, edits, classify, expect_pass, what in (
+            ("control", [], None, True, "the unplanted library passes the text-diff gate"),
+            ("TF5", [], stale, False, "a classification entry that accepts no difference is stale and fails the gate"),
+            ("TF6", shift, accepted, True, "a planted shift that a classification entry accepts passes")):
+        verdict, detail = h.judge_text("text-" + name, planted_sources(edits), limit, classify, expect_pass)
+        if verdict == CAUGHT:
+            say("  ok   %s: %s" % (name, what))
+        else:
+            wrong.append("%s (%s): %s: %s" % (name, what, verdict, detail))
+    return wrong
 
 
 def env(name):
@@ -1345,110 +1545,31 @@ def env(name):
     return value
 
 
+def number(name, default):
+    value = os.environ.get(name) or default
+    try:
+        value = int(value)
+    except ValueError:
+        value = 0
+    if value < 1:
+        sys.exit("check-planted: %s is a whole number from 1, not %s" % (name, os.environ.get(name)))
+    return value
+
+
 def run(cmd, timeout=None, **kw):
     # Its own process group, so that a run that is cut off at the timeout takes everything it started with it: killing only the
     # shell leaves the runaway test spinning on a core for as long as the machine is up.
-    proc = subprocess.Popen(cmd, shell=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True, **kw)
+    proc = subprocess.Popen(cmd, shell=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", start_new_session=True, **kw)
     try:
         out, _ = proc.communicate(timeout=timeout)
         return subprocess.CompletedProcess(cmd, proc.returncode, out, None)
     except subprocess.TimeoutExpired:
-        # A planted defect that makes a test or a replay run away has been caught: it is a failure, not a crash of this script.
         try:
             os.killpg(proc.pid, signal.SIGKILL)
         except ProcessLookupError:
             pass
         out, _ = proc.communicate()
-        return subprocess.CompletedProcess(cmd, 124, (out or "") + "\ntimed out", None)
-
-
-def plant_archive(work, edits):
-    """Compile the sources `edits` (a list of (file, old, new)) change and make the library's archive with them in place of the originals.
-
-    Returns (archive, None), or (None, (status, log)) when there is none: "broken" for a build that does not compile, and "fail" with the log
-    "compiled" for a dry run (PLANT_BUILD_ONLY)."""
-    os.makedirs(work, exist_ok=True)
-    cc, cflags = env("PLANT_CC"), env("PLANT_CFLAGS")
-    obj_dir = env("PLANT_OBJ_DIR")
-    replaced = {}
-    for path, old, new in edits:
-        source = replaced.get(path)
-        if source is None:
-            with open(os.path.join(ROOT, path)) as h:
-                source = h.read()
-        count = source.count(old)
-        if count != 1:
-            sys.exit("check-planted: the text to plant in %s occurs %d times, not once:\n%s" % (path, count, old))
-        replaced[path] = source.replace(old, new)
-    objects = []
-    for root, _, files in os.walk(obj_dir):
-        if "/tests" in root[len(obj_dir):]:
-            continue
-        for f in files:
-            if f.endswith(".o"):
-                objects.append(os.path.join(root, f))
-    swapped = {}
-    for path, source in replaced.items():
-        rel = os.path.relpath(path, "src")
-        planted_src = os.path.join(work, rel)
-        os.makedirs(os.path.dirname(planted_src), exist_ok=True)
-        with open(planted_src, "w") as h:
-            h.write(source)
-        obj = os.path.join(work, rel[:-2] + ".o")
-        # Compile from the original directory's view of relative includes.
-        inc = "-I" + os.path.join(ROOT, os.path.dirname(path))
-        r = run("%s %s %s -c %s -o %s" % (cc, cflags, inc, planted_src, obj), cwd=ROOT)
-        if r.returncode != 0:
-            return None, ("broken", "compile failed:\n" + r.stdout)
-        swapped[os.path.normpath(os.path.join(obj_dir, rel[:-2] + ".o"))] = obj
-    if os.environ.get("PLANT_BUILD_ONLY"):
-        return None, ("fail", "compiled")  # a dry run: do the plants apply and build, without the (long) tests
-    objects = [swapped.get(os.path.normpath(o), o) for o in objects]
-    archive = os.path.join(work, "libplanted.a")
-    if os.path.exists(archive):
-        os.remove(archive)
-    r = run("ar rcs %s %s" % (archive, " ".join(objects)))
-    if r.returncode != 0:
-        return None, ("broken", "ar failed:\n" + r.stdout)
-    return archive, None
-
-
-def build_and_test(work, edits):
-    """Build the library with `edits` (list of (file, old, new)) and run everything.
-
-    Returns ("pass" | "fail" | "broken", log). A build that does not compile or
-    link is "broken": it says nothing about the tests, so it is never counted
-    as a plant caught."""
-    archive, early = plant_archive(work, edits)
-    if early:
-        return early
-    ld_path = env("PLANT_LD_PATH")
-    cxx, ldflags = env("PLANT_CXX"), env("PLANT_LDFLAGS")
-    log = []
-    failed = False
-    for t in env("PLANT_TEST_OBJS").split():
-        exe = os.path.join(work, os.path.basename(t)[:-2])
-        r = run("%s -o %s %s -Wl,--whole-archive %s -Wl,--no-whole-archive %s" % (cxx, exe, t, archive, ldflags),
-                cwd=ROOT)
-        if r.returncode != 0:
-            return "broken", "link failed:\n" + r.stdout
-        r = run("LD_LIBRARY_PATH='%s' %s --gtest_brief=1" % (ld_path, exe), cwd=ROOT, timeout=600)
-        log.append("%s: exit %d\n%s" % (os.path.basename(exe), r.returncode, r.stdout[-3000:]))
-        if r.returncode != 0:
-            failed = True
-    for target in ("load", "style"):
-        replay = os.path.join(work, "replay_" + target)
-        r = run("%s %s -Itests/fuzz -o %s tests/fuzz/fuzz_%s.c tests/fuzz/replay_main.c %s %s"
-                % (env("PLANT_CC"), env("PLANT_CCFLAGS"), replay, target, archive, ldflags), cwd=ROOT)
-        if r.returncode != 0:
-            return "broken", "replay link failed:\n" + r.stdout
-        directory = os.path.join("tests/fuzz/corpus", target)
-        corpus = sorted(os.path.join(directory, f) for f in os.listdir(os.path.join(ROOT, directory)))
-        r = run("LD_LIBRARY_PATH='%s' %s %s" % (ld_path, replay, " ".join(corpus)), cwd=ROOT, timeout=600)
-        log.append("replay %s: exit %d\n%s" % (target, r.returncode, r.stdout[-2000:]))
-        if r.returncode != 0:
-            failed = True
-    return ("fail" if failed else "pass"), "\n".join(log)
+        return subprocess.CompletedProcess(cmd, TIMED_OUT, out or "", None)
 
 
 def stale_anchors(cases):
@@ -1458,8 +1579,7 @@ def stale_anchors(cases):
     for rule, edits, _ in cases:
         for path, old, _new in edits:
             if path not in cache:
-                with open(os.path.join(ROOT, path)) as h:
-                    cache[path] = h.read()
+                cache[path] = read(path)
             count = cache[path].count(old)
             if count != 1:
                 stale.append("%s: %s occurs %d times" % (rule, path, count))
@@ -1467,10 +1587,8 @@ def stale_anchors(cases):
 
 
 def main():
-    work = env("PLANT_WORK")
-    shutil.rmtree(work, ignore_errors=True)
-    everything = [(rule, [(path, old, new)], what) for rule, path, old, new, what in PLANTS] + PAIRED
-    everything += [(rule, [(path, old, new)], what) for rule, path, old, new, what in TEXT_DIFF_PLANTS]
+    text_plants = [(rule, [(path, old, new)], what) for rule, path, old, new, what in TEXT_DIFF_PLANTS]
+    everything = [(rule, [(path, old, new)], what) for rule, path, old, new, what in PLANTS] + PAIRED + text_plants
     stale = stale_anchors(everything)
     if stale:
         print("check-planted: %d plants name text that is not in the source exactly once:\n  %s" % (len(stale), "\n  ".join(stale)), file=sys.stderr)
@@ -1478,64 +1596,72 @@ def main():
     if os.environ.get("PLANT_ANCHORS_ONLY"):
         print("check-planted: all %d plants name text that is in the source exactly once" % len(everything))
         return 0
-    if not os.environ.get("PLANT_BUILD_ONLY") and not (os.environ.get("PLANT_ONLY") or "").startswith("TF"):
-        status, log = build_and_test(os.path.join(work, "control"), [])
-        if status != "pass":
-            print("check-planted: the control (no plant) fails, so no plant can be judged:\n" + log, file=sys.stderr)
-            return 1
-        print("  ok   control: the unplanted library passes every test and the replay")
-    missed = 0
-    cases = [(rule, [(path, old, new)], what) for rule, path, old, new, what in PLANTS] + PAIRED
+    cases = list(everything)
     only = os.environ.get("PLANT_ONLY")  # a rule prefix, to rerun the plants of one rule while writing them
     if only:
         cases = [c for c in cases if c[0].startswith(only)]
-    # Resume a run that stopped (a stale anchor, a lost session): the rule to start from, in the order the plants are written.
-    start = os.environ.get("PLANT_FROM")
-    if start:
-        names = [c[0] for c in cases]
-        if start not in names:
-            sys.exit("check-planted: PLANT_FROM names no rule: %s" % start)
-        cases = cases[names.index(start):]
-    # One slice of the list, so that the plants can be run by several jobs at once: "k/n" runs the plants whose position is k modulo n.
-    shard = os.environ.get("PLANT_SHARD")
-    if shard:
-        k, n = (int(x) for x in shard.split("/"))
-        cases = [c for i, c in enumerate(cases) if i % n == k]
     # A change to some files is held to the plants in those files: a comma-separated list of source paths, as the plants name them.
     files = os.environ.get("PLANT_FILES")
     if files:
         wanted = set(files.split(","))
         cases = [c for c in cases if any(edit[0] in wanted for edit in c[1])]
-    for n, (rule, edits, what) in enumerate(cases):
-        status, log = build_and_test(os.path.join(work, "plant-%02d" % n), edits)
-        # Each plant leaves its archive and a linked copy of every test, hundreds of megabytes: a full sweep would fill the disk it runs on.
-        shutil.rmtree(os.path.join(work, "plant-%02d" % n), ignore_errors=True)
-        if status == "broken":
-            print("check-planted: the plant %s (%s) does not build:\n%s" % (rule, what, log), file=sys.stderr)
-            return 1
-        if status == "pass":
-            missed += 1
-            print("check-planted: MISSED %s: %s" % (rule, what), file=sys.stderr)
-        else:
-            print("  ok   %-4s %s: caught" % (rule, what))
-    if missed:
-        print("check-planted: %d of %d plants were not caught" % (missed, len(cases)), file=sys.stderr)
+    listed = len(cases)
+    # One slice of the list, so that several runs side by side go through it once.
+    shard = os.environ.get("SHARD") or "1/1"
+    match = re.fullmatch(r"(\d+)/(\d+)", shard)
+    if not match or not 1 <= int(match.group(1)) <= int(match.group(2)):
+        sys.exit("check-planted: SHARD is I/N with I from 1 to N, not %s" % shard)
+    at, of = int(match.group(1)), int(match.group(2))
+    cases = cases[at - 1::of]
+    if not cases:
+        print("check-planted: no plant is selected", file=sys.stderr)
         return 1
-    if cases:
-        print("check-planted: all %d plants caught, control passes" % len(cases))
-    # The text-diff gate has plants of its own, which run the gate, not the unit tests: in the first shard only, not on a resume or a dry
-    # run, and with a prefix or a file list only when they are the ones asked for.
-    td_only = bool(only) and only.startswith("TF")
-    td_wanted = not start and not os.environ.get("PLANT_BUILD_ONLY") and (not shard or int(shard.split("/")[0]) == 0)
-    td_wanted = td_wanted and (not only or td_only)
-    td_wanted = td_wanted and (not files or any(plant[1] in set(files.split(",")) for plant in TEXT_DIFF_PLANTS))
-    if td_wanted:
-        bad = text_diff_stage(os.path.join(work, "text-diff"), only if only and only.startswith("TF") else None, False)
-        if bad:
-            print("check-planted: %d expectations of the text-diff gate did not hold" % bad, file=sys.stderr)
+    limit = number("PLANT_SECONDS", 300)
+    said_limit = bool(os.environ.get("PLANT_SECONDS"))
+    build_only = bool(os.environ.get("PLANT_BUILD_ONLY"))
+    is_text = [any(c is t for t in text_plants) for c in cases]
+    with_text = any(is_text)
+
+    work = env("PLANT_WORK")
+    if of > 1:
+        work += "-%d-of-%d" % (at, of)
+    shutil.rmtree(work, ignore_errors=True)
+    h = Harness(work, number("JOBS", len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else os.cpu_count() or 1), number("PLANT_MEMORY", 2048))
+    base = h.build(not all(is_text) and not build_only, with_text and not build_only)
+    if not build_only:
+        failures = h.control(base)
+        if failures:
+            print("check-planted: the control (no plant) fails, so no plant can be judged:\n" + failures, file=sys.stderr)
             return 1
-        print("check-planted: the text-diff gate fails on its planted defects and passes its controls")
-    return 0
+        # A plant no quick program catches runs them all, one after another, so the default grows with what they take here.
+        if not said_limit:
+            limit += int(3 * sum(h.seconds.values()))
+        say("  ok   control: the unplanted library passes every test and the replay (%.0f s in all); a plant has %d s" % (sum(h.seconds.values()), limit))
+        wrong = harness_checks(h) if h.programs else []
+        wrong += text_controls(h, limit) if with_text else []
+        if wrong:
+            print("check-planted: the controls do not hold, so no plant can be judged:\n  " + "\n  ".join(wrong), file=sys.stderr)
+            return 1
+
+    def one(n):
+        rule, edits, what = cases[n]
+        begun = time.monotonic()
+        judge = h.judge_text if is_text[n] else h.judge
+        verdict, detail = judge("plant-%03d" % n, planted_sources(edits), limit)
+        seconds = time.monotonic() - begun
+        if verdict == CAUGHT:
+            say("  ok   %-4s %s: caught by %s (%.1f s)" % (rule, what, detail, seconds))
+        else:
+            say("check-planted: %s %s: %s (%.1f s)\n%s" % (verdict, rule, what, seconds, detail))
+        return verdict
+
+    with concurrent.futures.ThreadPoolExecutor(h.jobs) as pool:
+        verdicts = list(pool.map(one, range(len(cases))))
+    shutil.rmtree(work, ignore_errors=True)
+    counts = [verdicts.count(v) for v in (CAUGHT, MISSED, LIMIT, UNBUILT)]
+    say("check-planted: shard %d/%d: %d of %d plants %s: %d %s, %d missed, %d at the time limit, %d not built"
+        % (at, of, sum(counts), listed, "compiled" if build_only else "run", counts[0], "built" if build_only else "caught", counts[1], counts[2], counts[3]))
+    return 0 if counts[0] == len(cases) else 1
 
 
 if __name__ == "__main__":

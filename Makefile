@@ -638,7 +638,7 @@ TEST_OBJECTS := $(foreach pair,$(TEST_PAIRS),$(OBJ_DIR)/tests/$(basename $(notdi
 
 check-planted: $(LIBOBJECTS) $(TEST_OBJECTS) ## Fail unless each planted defect in a load rule fails a test or the replay, and the control passes
 	@PLANT_CC='$(CC)' PLANT_CFLAGS='$(LIB_CFLAGS) $(INCLUDE)' PLANT_CCFLAGS='$(CFLAGS) $(INCLUDE)' \
-	 PLANT_CXX='$(CXX) $(CXXFLAGS)' PLANT_OBJ_DIR='$(OBJ_DIR)' PLANT_TEST_OBJS='$(TEST_OBJECTS)' \
+	 PLANT_CXX='$(CXX) $(CXXFLAGS)' PLANT_SOURCES='$(SOURCES)' PLANT_TEST_OBJS='$(TEST_OBJECTS)' \
 	 PLANT_LDFLAGS='$(LDFLAGS) $(DEP_LIBS) $(GTEST_FLAGS)' PLANT_LD_PATH='$(TEST_LD_PATH)' \
 	 PLANT_WORK='$(BUILD_DIR)/planted' python3 tools/check-planted.py
 

@@ -78,6 +78,14 @@ const GVEC_Svg_Attribute * Attr(const GVEC_Svg_Element * e, const char * name) {
 
 }  // namespace
 
+// Before the tests of documents of many thousands of siblings: without the place in the key those are re-keyed one attempt at a time, and take
+// minutes to say what this says at once.
+TEST(Keys, SiblingsOfOneKindAreToldApartByTheirPlaceAndNotReKeyed) {
+  Doc plain(Svg("", "<rect/><rect/><rect/><g><rect/><rect/></g>"));
+  ASSERT_EQ(plain.loaded.result, GVEC_OK);
+  EXPECT_EQ(plain.Dump().find("key-collision"), std::string::npos);
+}
+
 TEST(Document, EverySvgElementHasItsKindAndTheRestAreUnknownOrForeign) {
   Doc d(Svg("", "<g><rect/><circle/><ellipse/><line/><path/><polygon/><polyline/><use/><symbol/><defs/><switch/><text>t</text>"
                 "<linearGradient/><radialGradient/><stop/><clipPath/><mask/><pattern/><marker/><image/><a/><title/><desc/>"
@@ -572,9 +580,6 @@ TEST(Keys, TwoElementsWithTheKeyInputsAreMadeDistinctDeterministically) {
   EXPECT_EQ(gvec_svg_element_key(second), gvec_svg_element_key(Doc::Child(b.Root(), 1)));
   EXPECT_NE(a.Dump().find("key-collision"), std::string::npos);
   EXPECT_EQ(a.Dump().find("key-collision"), a.Dump().rfind("key-collision"));
-  Doc plain(Svg("", "<rect/><rect/><rect/><g><rect/><rect/></g>"));
-  ASSERT_EQ(plain.loaded.result, GVEC_OK);
-  EXPECT_EQ(plain.Dump().find("key-collision"), std::string::npos) << "siblings of one kind are told apart by their place, not re-keyed";
 }
 
 TEST(Dump, ItIsCanonicalAndIdenticalForTheSameDocumentAndSaysWhatIsInIt) {

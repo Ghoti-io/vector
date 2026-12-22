@@ -116,6 +116,9 @@ language system of the shaper and as the content language that its rules for CJK
 * `check-front-end`: no include of `shape-scene/scene.h` (publishing a scene is the application's),
   and no reference to a function that reads the environment, the locale or the clock.
 * `check-gates`: plants a violation for each gate above and requires it to fail.
+* `check-planted`: every defect of its list, planted one at a time, is caught by a test, a fuzz replay or `check-text-diff`. A plant
+  that does not build or has to be cut off at its time limit is not caught. It is the longest gate; `JOBS=N` says how many
+  plants run at once, and `SHARD=I/N` runs every N-th plant from the I-th, for several runs side by side.
 * `check-test-data`: the fixtures, the fuzz seeds, the reference vectors and the reason tables are exactly what the
   generators in `tools/` write.
 * `check-lower-gate`: every fixture of `tests/data/svg-lower` lowered into a list and into a published edit gives two

@@ -1391,7 +1391,7 @@ library to pass, a planted shift that a classification entry accepts to pass, an
 | `check-gates` | runs each gate above on a control, a planted violation and an empty population |
 | `check-test-data` | a fixture, a fuzz seed, a vector, a reason table or a namespace list that is not what its generator writes |
 | `fuzz-replay` | a seed that crashes or breaks an invariant (the load, style and lowering fuzzers), and a corpus that leaves an outcome unreached |
-| `check-planted` | a planted defect in an L-rule, a T-rule, a C-rule or a P-rule that no test catches |
+| `check-planted` | a planted defect in an L-rule, a T-rule, a C-rule or a P-rule that no test catches, one that does not build, or one whose programs have to be cut off at the time limit |
 | `check-lower-gate` | a fixture whose recorded list and published edit's list differ or render differently, or that differs from its golden file |
 | `check-text-diff` | a difference between the text layout's output and the frozen reference in `tests/ref-text` that no line of its classification accepts, a classification line that accepts none, a reference file that is not what its index recorded, a case without a reference (or the reverse), a manifest that does not account for a case, or a comparison that does not fail on planted differences; the corpus's cases are skipped, counted, without the corpus, and fail under `GHOTI_ORACLE_REQUIRED=1` |
 | `check-tables` | committed element and attribute tables that are not what the generator writes from the pinned pages; a generator that does not fail on its plants |
