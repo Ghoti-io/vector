@@ -123,7 +123,7 @@ SMIL and CSS animations are applied only when a lowering asks for the document a
   repeated to an even one and one that is negative or sums to zero is solid; a width, a dash or an offset outside the
   waist's range refuses the element with `limit`, and a `stroke-miterlimit` above its bound is clamped to it. A `polyline` is
   stroked open, a `polygon` closed, a `line` is a stroke only, and a subpath of no length is drawn by its cap (SVG 2, 13.5.4).
-  `vector-effect: non-scaling-stroke` is a stroke width in device units; another `vector-effect` is refused.
+  `vector-effect: non-scaling-stroke` is a stroke made in the space of the outermost `svg`; another `vector-effect` is refused.
   `stroke-linejoin: miter-clip` and `arcs` are the waist's joins.
 * **Markers.** `marker-start`, `marker-mid` and `marker-end` (and `marker`) on a `path`, `line`, `polyline` or `polygon` draw
   the marker's content once for each vertex, a picture shared by every vertex of a shape. The vertices and their directions are

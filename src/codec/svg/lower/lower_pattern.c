@@ -316,8 +316,7 @@ GVEC_Result gvec_lw_pattern_paint_in(gvec_lw_ctx * ctx, const GVEC_Svg_Instance 
   uint64_t saved_chain = ctx->chain;
   size_t saved_open = ctx->open;
   size_t saved_levels = ctx->levels;
-  bool saved_set = ctx->context_set;
-  const GVEC_Svg_Instance * saved_context_inst = ctx->context_inst;
+  bool saved_set = ctx->context.set;
   GSHGEOM_Map saved_item_local = ctx->item_local;
   bool saved_item_crisp = ctx->item_crisp;
   ctx->levels += 2;
@@ -325,16 +324,21 @@ GVEC_Result gvec_lw_pattern_paint_in(gvec_lw_ctx * ctx, const GVEC_Svg_Instance 
   ctx->open = 0;
   ctx->use_depth++;
   ctx->chain = hash2(saved_chain, server->key);
-  ctx->context_set = false;
-  ctx->context_inst = NULL;
+  ctx->context.set = false;
   ctx->pattern_stack[ctx->pattern_depth++] = server;
   bool saved_paint_box_set = ctx->paint_box_set;
   ctx->paint_box_set = false; /* The tile's own paints are of the tile's own shapes. */
+  /* The tile's space is the pattern's, under the shape's. */
+  const GSHGEOM_Map saved_host = ctx->to_host;
+  GSHGEOM_Map tile_map;
+  if (gvec_lw_compose(&ctx->item_local, &transform, &tile_map) && gvec_lw_compose(&saved_host, &tile_map, &tile_map)) {
+    ctx->to_host = tile_map;
+  }
   r = gvec_lw_children(ctx, source_inst, &placed, holder);
+  ctx->to_host = saved_host;
   ctx->paint_box_set = saved_paint_box_set;
   ctx->pattern_depth--;
-  ctx->context_set = saved_set;
-  ctx->context_inst = saved_context_inst;
+  ctx->context.set = saved_set;
   ctx->item_local = saved_item_local;
   ctx->item_crisp = saved_item_crisp;
   ctx->chain = saved_chain;

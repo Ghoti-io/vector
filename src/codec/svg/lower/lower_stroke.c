@@ -31,10 +31,21 @@
 #include <string.h>
 
 #include <ghoti.io/shape-geometry/along.h>
+#include <ghoti.io/math/basic.h>
+#include <ghoti.io/shape-scene/glyph.h>
 #include <ghoti.io/shape-scene/resource.h>
 #include <ghoti.io/shape-scene/stroke.h>
 
+#include "../style/svg_used.h"
 #include "lower_internal.h"
+
+GVEC_Result gvec_lw_author_length(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, double * length, bool * given) {
+  bool none = true;
+  *length = 0;
+  GVEC_Result r = gvec_svg_used_length(ctx->style, inst, GVEC_SVG_PROP_PATH_LENGTH, length, &none);
+  *given = r == GVEC_OK && !none && *length >= 0;
+  return r == GVEC_ERR_UNSUPPORTED ? GVEC_OK : r;
+}
 
 GVEC_Result gvec_lw_paint_fallback(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, const GVEC_Svg_Paint * paint, double opacity,
     const char * message, GSHSCENE_Paint * out, gvec_lw_paint_decision * decision) {
@@ -85,7 +96,7 @@ GVEC_Result gvec_lw_paint_of(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, 
   }
   case GVEC_SVG_PAINT_CONTEXT_FILL:
   case GVEC_SVG_PAINT_CONTEXT_STROKE:
-    if (!ctx->context_set) {
+    if (!ctx->context.set) {
       /* Outside a marker, a `use` or a pattern's tile there is no context element: the paint is none (SVG 2, 13.5). */
       *decision = GVEC_LW_PAINT_NONE;
       return gvec_diag_add(ctx->diagnostics, GVEC_DIAG_NOTICE, GVEC_DIAG_STYLE_INVALID, 0, element->node.line, element->node.column,
@@ -94,7 +105,8 @@ GVEC_Result gvec_lw_paint_of(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, 
     /* The paint of the element the marker (or `use`) is drawn for. It was resolved when that was entered, but an element that
      * is not itself inside a context has a context paint of its own that names nothing, and following it would not end. The
      * opacity is the content's own. */
-    const GVEC_Svg_Paint * named = paint->kind == GVEC_SVG_PAINT_CONTEXT_FILL ? &ctx->context_fill : &ctx->context_stroke;
+    const gvec_lw_context_piece * piece = paint->kind == GVEC_SVG_PAINT_CONTEXT_FILL ? &ctx->context.fill : &ctx->context.stroke;
+    const GVEC_Svg_Paint * named = &piece->paint;
     if (named->kind == GVEC_SVG_PAINT_CONTEXT_FILL || named->kind == GVEC_SVG_PAINT_CONTEXT_STROKE) {
       return gvec_lw_refuse(ctx, element, GVEC_LOWER_CONTEXT_PAINT, "the context element's own paint is a context paint that names nothing");
     }
@@ -102,16 +114,28 @@ GVEC_Result gvec_lw_paint_of(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, 
       /* A gradient is placed in the box of the context element, which is not the element that is being drawn, and in its user space:
        * the element's own map within the picture is undone, and the picture's map to the context element's space is. */
       GSHGEOM_Map own_back, into;
-      if (!ctx->context_inst) {
+      if (!piece->inst) {
         return gvec_lw_refuse(ctx, element, GVEC_LOWER_CONTEXT_PAINT, "a context paint that names a gradient or a pattern is not lowered here yet");
       }
-      if (!gvec_lw_invert(&ctx->item_local, &own_back) || !gvec_lw_compose(&own_back, &ctx->context_back, &into)) {
+      if (!gvec_lw_invert(&ctx->item_local, &own_back) || !gvec_lw_compose(&own_back, &piece->back, &into)) {
         return gvec_lw_refuse(ctx, element, GVEC_LOWER_LIMIT, "the gradient's map is past the range the waist can carry");
       }
       if (gvec_svg_element_kind(named->server) == GVEC_SVG_KIND_PATTERN) {
-        return gvec_lw_pattern_paint_in(ctx, ctx->context_inst, named, opacity, &into, ctx->context_box_set ? &ctx->context_box : NULL, out, decision);
+        return gvec_lw_pattern_paint_in(ctx, piece->inst, named, opacity, &into, piece->box_set ? &piece->box : NULL, out, decision);
       }
-      return gvec_lw_gradient_paint_in(ctx, ctx->context_inst, named, opacity, &into, ctx->context_box_set ? &ctx->context_box : NULL, out, decision);
+      return gvec_lw_gradient_paint_in(ctx, piece->inst, named, opacity, &into, piece->box_set ? &piece->box : NULL, out, decision);
+    }
+    if (named->kind == GVEC_SVG_PAINT_COLOR && named->color.is_current) {
+      /* The paint is taken as the keyword it is, so the color is that of the element that is painted (web-platform-tests, paint-context-003). */
+      GVEC_Svg_Style_Value own;
+      bool usable;
+      GVEC_Result r = gvec_lw_read_property(ctx, inst, GVEC_SVG_PROP_COLOR, GVEC_LOWER_UNSUPPORTED_COLOR_SPACE, &own, &usable);
+      if (r != GVEC_OK || !usable) {
+        return r;
+      }
+      GVEC_Svg_Paint mine = *named;
+      mine.color = own.color;
+      return gvec_lw_paint_of(ctx, inst, &mine, opacity, out, decision);
     }
     return gvec_lw_paint_of(ctx, inst, named, opacity, out, decision);
   default:
@@ -158,7 +182,63 @@ GVEC_Result gvec_lw_stroke_plain(gvec_lw_ctx * ctx, const GVEC_Svg_Element * ele
   return gvec_lw_hold(ctx, *out);
 }
 
-GVEC_Result gvec_lw_stroke_of(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, gvec_lw_stroke * out) {
+/* The factor of a map that keeps every shape (a scale that is the same both ways, turned, moved or mirrored); 0 for any other map. */
+static double similar(const GSHGEOM_Map * map) {
+  const double a = map->m[0][0], b = map->m[0][1], c = map->m[1][0], d = map->m[1][1];
+  const double s = gmath_sqrt(a * a + c * c);
+  const double off = 1e-12 * s;
+  const bool same = (gmath_fabs(a - d) <= off && gmath_fabs(b + c) <= off) || (gmath_fabs(a + d) <= off && gmath_fabs(b - c) <= off);
+  return same && s > 0 && s - s == 0 ? s : 0;
+}
+
+/* The length of the path `resource` is, in the space `map` leads to (NULL: its own); -1 when it cannot be measured. */
+static double path_length(const GSHSCENE_Resource * resource, const GSHGEOM_Map * map) {
+  const GSHGEOM_Path * path = resource ? gshscene_resource_path(resource) : NULL;
+  GSHGEOM_Path * moved = NULL;
+  if (path && map && gvec_lw_map_path(path, map, &moved) != GSHGEOM_OK) {
+    return -1;
+  }
+  GSHGEOM_Measured * measured = NULL;
+  double length = -1;
+  if (path && gshgeom_measured_create(NULL, NULL, moved ? moved : path, 0, &measured) == GSHGEOM_OK) {
+    length = gshgeom_measured_length(measured);
+    gshgeom_measured_destroy(measured);
+  }
+  gshgeom_path_destroy(moved);
+  return length;
+}
+
+GVEC_Result gvec_lw_stroke_path(gvec_lw_ctx * ctx, const GVEC_Svg_Element * element, const gvec_lw_stroke * stroke, const GSHSCENE_Resource * path,
+    const GSHSCENE_Resource ** out) {
+  *out = path;
+  if (!stroke->host) {
+    return GVEC_OK;
+  }
+  const GSHGEOM_Path * from = gshscene_resource_path(path);
+  GSHGEOM_Path * outlines = NULL;
+  GSHGEOM_Path * moved = NULL;
+  GSHSCENE_Result s = GSHSCENE_OK;
+  if (!from) {
+    s = gshscene_glyph_run_centerline(path, NULL, NULL, &outlines, NULL);
+    from = outlines;
+  }
+  GSHGEOM_Result g = s == GSHSCENE_OK ? gvec_lw_map_path(from, &stroke->to_host, &moved) : GSHGEOM_OK;
+  gshgeom_path_destroy(outlines);
+  if (s == GSHSCENE_OK && g == GSHGEOM_OK) {
+    s = gshscene_store_intern_path(ctx->store, moved, out);
+  }
+  gshgeom_path_destroy(moved);
+  if (s == GSHSCENE_ERR_OOM || g == GSHGEOM_ERR_OOM) {
+    return GVEC_ERR_OOM;
+  }
+  if (s != GSHSCENE_OK || g != GSHGEOM_OK) {
+    *out = NULL;
+    return gvec_lw_refuse(ctx, element, GVEC_LOWER_LIMIT, "a stroke that does not scale is of a path past the range the waist can carry");
+  }
+  return gvec_lw_hold(ctx, *out);
+}
+
+GVEC_Result gvec_lw_stroke_of(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, const GSHGEOM_Map * map, gvec_lw_stroke * out) {
   const GVEC_Svg_Element * e = gvec_svg_instance_element(inst);
   GVEC_Svg_Style_Value v, w;
   bool usable;
@@ -189,7 +269,52 @@ GVEC_Result gvec_lw_stroke_of(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst,
     out->decision = GVEC_LW_PAINT_NONE;
     return GVEC_OK;
   }
+  r = gvec_lw_read_property(ctx, inst, GVEC_SVG_PROP_VECTOR_EFFECT, GVEC_LOWER_STYLE, &w, &usable);
+  if (r != GVEC_OK || !usable) {
+    return r;
+  }
+  const effect fx = effect_of(&w);
+  if (fx == EFFECT_OTHER) {
+    return gvec_lw_refuse(ctx, e, GVEC_LOWER_VECTOR_EFFECT, "this vector-effect is not part of the static rendering model");
+  }
+  out->map = *map;
+  double unscale = 1; /* a length of the host space in the space of the item */
+  if (fx == EFFECT_NON_SCALING_STROKE) {
+    /* The stroke is made in the host coordinate space, the space of the outermost `svg`'s own box (SVG 2, 8.12), so a transform or a zoom of the
+     * document's embedding scales it as it scales the rest. Where the way there keeps shapes, a width that undoes the scale is that stroke;
+     * where it does not, the path itself is taken there. */
+    GSHGEOM_Map full;
+    if (!gvec_lw_compose(&ctx->to_host, map, &full)) {
+      return gvec_lw_refuse(ctx, e, GVEC_LOWER_LIMIT, "a stroke that does not scale is placed past the range the waist can carry");
+    }
+    const double scale = similar(&full);
+    if (scale > 0) {
+      unscale = 1 / scale;
+    }
+    else {
+      if (!gvec_lw_invert(&ctx->to_host, &out->map)) {
+        out->decision = GVEC_LW_PAINT_NONE; /* what the picture is drawn under has no area */
+        return GVEC_OK;
+      }
+      out->host = true;
+      out->to_host = full;
+    }
+  }
+  width *= unscale;
+  const bool pre_set = ctx->paint_pre_set;
+  const GSHGEOM_Map pre = ctx->paint_pre;
+  if (out->host) {
+    if (!pre_set) {
+      ctx->paint_pre = out->to_host;
+    }
+    else if (!gvec_lw_compose(&out->to_host, &pre, &ctx->paint_pre)) {
+      return gvec_lw_refuse(ctx, e, GVEC_LOWER_LIMIT, "the paint of a stroke that does not scale is past the range the waist can carry");
+    }
+    ctx->paint_pre_set = true;
+  }
   r = gvec_lw_paint_of(ctx, inst, &paint, opacity, &out->paint, &out->decision);
+  ctx->paint_pre_set = pre_set;
+  ctx->paint_pre = pre;
   if (r != GVEC_OK || out->decision != GVEC_LW_PAINT_DRAW) {
     return r;
   }
@@ -239,44 +364,68 @@ GVEC_Result gvec_lw_stroke_of(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst,
       return r;
     }
     style.dash_offset = o.kind == GVEC_SVG_STYLE_LENGTH ? o.number : 0;
-    /* `pathLength` (SVG 2, 9.9) says the path is that long: the dashes and their offset are lengths along it, so each is scaled by the path's own
-     * length over that one (a stroke of `pathLength="1"` with a dash of 0.5 is half dashes). */
-    const GVEC_Svg_Attribute * declared = gvec_svg_element_find_attribute(e, "pathLength");
+    /* `path-length`, or its attribute `pathLength` (SVG 2, 9.6), says the path is that long: the dashes and their offset are lengths along it, so each is scaled by the path's own
+     * length over that one (a stroke of `pathLength="1"` with a dash of 0.5 is half dashes). One of zero scales by infinity: what is not
+     * zero is then longer than the path. */
     double wanted;
-    if (declared && gvec_svg_attribute_number(declared, &wanted) && wanted > 0) {
+    bool declared;
+    r = gvec_lw_author_length(ctx, inst, &wanted, &declared);
+    if (r != GVEC_OK) {
+      return r;
+    }
+    double scale = unscale;
+    bool endless = false;
+    double length = -1;
+    if (declared) {
       gvec_lw_geometry geometry;
       const GSHSCENE_Resource * centerline = NULL;
       r = gvec_lw_centerline_of(ctx, inst, &geometry, &centerline, &usable);
       if (r != GVEC_OK) {
         return r;
       }
-      const GSHGEOM_Path * measured_path = centerline ? gshscene_resource_path(centerline) : NULL;
-      GSHGEOM_Measured * measured = NULL;
-      if (usable && measured_path && gshgeom_measured_create(NULL, NULL, measured_path, 0, &measured) == GSHGEOM_OK) {
-        double scale = gshgeom_measured_length(measured) / wanted;
-        gshgeom_measured_destroy(measured);
-        double * scaled = gvec_arena_array(&ctx->arena, style.dash_count, sizeof *scaled, sizeof(double));
-        if (!scaled) {
-          return GVEC_ERR_OOM;
-        }
-        for (size_t i = 0; i < style.dash_count; i++) {
-          scaled[i] = style.dashes[i] * scale;
-        }
-        style.dashes = scaled;
-        style.dash_offset *= scale;
+      length = usable ? path_length(centerline, out->host ? &out->to_host : NULL) : -1;
+      if (length >= 0) {
+        endless = wanted == 0;
+        scale = endless ? 0 : length / wanted;
       }
     }
-  }
-  r = gvec_lw_read_property(ctx, inst, GVEC_SVG_PROP_VECTOR_EFFECT, GVEC_LOWER_STYLE, &w, &usable);
-  if (r != GVEC_OK || !usable) {
-    return r;
-  }
-  effect fx = effect_of(&w);
-  if (fx == EFFECT_OTHER) {
-    return gvec_lw_refuse(ctx, e, GVEC_LOWER_VECTOR_EFFECT, "this vector-effect is not part of the static rendering model");
-  }
-  if (fx == EFFECT_NON_SCALING_STROKE) {
-    style.width_space = GSHSCENE_STROKE_WIDTH_DEVICE;
+    if (endless) {
+      bool any = false;
+      for (size_t i = 0; i < style.dash_count; i++) {
+        any = any || style.dashes[i] > 0;
+      }
+      if (any && !(style.dashes[0] > 0) && style.dash_offset != 0) {
+        out->decision = GVEC_LW_PAINT_NONE; /* somewhere in the gap that never ends */
+        return GVEC_OK;
+      }
+      if (any && !(style.dashes[0] > 0)) {
+        /* A dash of no length, which its cap may draw, and then the gap. */
+        double * once = gvec_arena_array(&ctx->arena, 2, sizeof *once, sizeof(double));
+        if (!once) {
+          return GVEC_ERR_OOM;
+        }
+        once[0] = 0;
+        once[1] = 2 * length + 1;
+        style.dashes = once;
+        style.dash_count = 2;
+      }
+      else {
+        style.dashes = NULL;
+        style.dash_count = 0;
+        style.dash_offset = 0;
+      }
+    }
+    else if (scale != 1) {
+      double * scaled = gvec_arena_array(&ctx->arena, style.dash_count, sizeof *scaled, sizeof(double));
+      if (!scaled) {
+        return GVEC_ERR_OOM;
+      }
+      for (size_t i = 0; i < style.dash_count; i++) {
+        scaled[i] = style.dashes[i] * scale;
+      }
+      style.dashes = scaled;
+      style.dash_offset *= scale;
+    }
   }
   /* SVG 2 draws a subpath of no length with a round or square cap as the cap (13.5.4); the waist's default is that. */
   style.degenerate = GSHSCENE_STROKE_DEGENERATE_DRAW;

@@ -407,8 +407,12 @@ stroke and no area; a subpath of no length is kept for a stroke, whose cap draws
 **K3 Paint.** A stroke's paint is read as a fill's, with `stroke-opacity` as the alpha. `context-fill` and `context-stroke`
 are the paints of the element a marker is drawn for (K8) or of the `use` whose referent they are in (P8); anywhere else they are refused with `context-paint`.
 
-**K4 `vector-effect`.** `non-scaling-stroke` is the waist's device width space. Any other value is refused with
-`vector-effect`: the others change what the picture is, not how a stroke is drawn.
+**K4 `vector-effect`.** `non-scaling-stroke` makes the stroke in the host coordinate space (SVG 2, 8.12), which is the box of the outermost
+`svg`: a zoom or a transform of what embeds the document scales it as it scales the rest. Where the way from the element to that space keeps shapes, the
+width, the dashes and the offset are divided by its scale; where it does not, the path itself is taken there and stroked. Any other value is
+refused with `vector-effect`: the others change what the picture is, not how a stroke is drawn. `pathLength` scales the dashes and the offset by the
+length of the path as measured over the one the author gives, in the space the stroke is made in; one of zero makes every length that is not zero longer
+than the path.
 
 **K5 `paint-order`.** `normal`, or the keywords `fill`, `stroke` and `markers` in the order listed with the ones left out
 following in that order, decide the order of the fill, the stroke and the marker instances within the element, in the list and
@@ -422,7 +426,8 @@ open, a polygon closed); the vertices markers go on are read from it.
 last, and a mid marker at every other vertex, including the starts and the ends of the other subpaths; the vertex of a close is
 a vertex. The vertices, and the direction at each (the incoming and the outgoing, the bisector, and the rule for a segment of no
 length and for the corner at the start of a closed subpath), are the geometry library's: this library computes no tangent. A
-reference to nothing draws no marker, and a reference to an element that is no marker draws none and is said.
+reference to nothing draws no marker, and a reference to an element that is no marker draws none and is said. A close right after a close is a vertex of its
+own. Where a path turns straight back on itself there are two bisectors, and the one a quarter turn before the way in is taken. Both are what the browsers do.
 
 By default a closed path's first and last vertex take the direction the geometry library gives, the bisector of the segment before and
 the one after. SVG 2 (13.7.4) does not say whether the closing segment is the one before the start, and says nothing of a reversal or a
@@ -449,6 +454,7 @@ at most half the nodes a version of the scene may hold); the element that would 
 nested past the scene's depth is refused where it is. A marker whose content refers back to it, or a marker that names another that names it, is cut by a walk of the document's markers in document order, depth
 first, each once: a reference in the content of a marker to a marker still on the walk is cut (Chromium's rule, which `painting/marker/recursive-5` follows), and
 the document's reference graph says so when it loads: nothing recurses, because only the references that close a cycle of the walk are cut.
+A context paint that is `currentcolor` is that keyword, and so the `color` of the element inside the marker or the `use` that is painted.
 
 **K10 Which shapes have markers.** Every shape does, a `rect`, a `circle` and an `ellipse` included (SVG 2, 13.7: markers are painted along "any shape element"); the vertices are those of the shape's path, so the start and end markers of a closed shape are at its first vertex. A marker on a path with an
 elliptical arc is placed like any other: an arc is one segment that ends one vertex, at its authoritative end.
@@ -504,7 +510,7 @@ center and `r` the end, with the focal point defaulting to the center; where the
 rule decides, not a clamp in this library. A gradient with `color-interpolation: linearRGB` names linear-light sRGB as the waist's interpolation space; its stops stay the
 document's sRGB colors and the waist converts each, so the ramp between them is walked in linear light (other renderers ignore the
 property on a gradient and walk sRGB; this follows the property). A gradient named by `context-fill` or `context-stroke` is placed in the box
-of the context element, not the element drawn (H13). Colors are
+of the context element, not the element drawn (H13), and stays there when a marker or a `use` inside hands it on. Colors are
 interpolated straight, as the waist's `premultiplied` field says. A gradient with more stops than `max_gradient_stops` (65,535,
 the most the scene carries) is refused with `limit`; the option can lower it.
 Where the start and the end circle are one and the same, SVG 2 has nothing be painted. The browsers paint, Firefox the last stop's color everywhere, and
@@ -1043,9 +1049,9 @@ stop what a set of documents can make, the load's limits (elements, depth, entit
 to what is drawn. `tests/fuzz/fuzz_resolver.c` drives the three paths with arbitrary answers.
 
 **S11 `d`, `pathLength` and the property forms.** The `d` property (SVG 2 makes it a property whose value is a string of path data) overrides the attribute where a style says
-it; the data is read as the attribute's is, and data with an error keeps what came before it. A `none` a style sheet or a `style` attribute declares is no
-path data, and the element draws nothing (SVG 2, 9.3); `none` only as the initial value leaves the attribute. `pathLength` scales `stroke-dasharray` and `stroke-dashoffset` by the length of the
-path over it. `translate`, `rotate` (about z; an axis other than z is three-dimensional and the transform is not one this reads) and `scale` are composed before `transform`, in that order. A `style`
+it; the string's escapes are read first (`\a ` is how style text writes a line break of the data); the data is read as the attribute's is, and data with an error keeps what came before it. A `none` a style sheet or a `style` attribute declares is no
+path data, and the element draws nothing (SVG 2, 9.3); `none` only as the initial value leaves the attribute. `path-length` (the draft of SVG 2, 9.6.2: `none` or a length; the attribute `pathLength` is
+its presentation attribute) scales `stroke-dasharray`, `stroke-dashoffset` and a `startOffset` that is a length by the length of the path over it. `translate`, `rotate` (about z; an axis other than z is three-dimensional and the transform is not one this reads) and `scale` are composed before `transform`, in that order. A `style`
 element's `media` is answered by the environment of a screen of the viewport's size in the document's color scheme, and a list that cannot be read is `not all`. A `drop-shadow()` color is any
 color the style layer reads, in its own space.
 

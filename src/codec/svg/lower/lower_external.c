@@ -237,11 +237,9 @@ void gvec_lw_external_sync(gvec_lw_ctx * ctx, gvec_lw_ctx * nested) {
   nested->open = ctx->open;
   nested->picture_depth = ctx->picture_depth;
   nested->depth = ctx->depth;
-  nested->context_set = ctx->context_set;
-  nested->context_fill = ctx->context_fill;
-  nested->context_stroke = ctx->context_stroke;
-  nested->context_inst = NULL;
-  nested->context_box_set = false;
+  nested->context = ctx->context;
+  nested->context.fill.inst = nested->context.stroke.inst = NULL;
+  nested->to_host = ctx->to_host;
   nested->image_decoded = ctx->image_decoded;
   nested->marker_instances = ctx->marker_instances;
 }

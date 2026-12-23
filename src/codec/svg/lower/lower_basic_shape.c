@@ -1048,7 +1048,12 @@ static box_status reference_box(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * ins
   }
   if (kind == BOX_STROKE) {
     gvec_lw_stroke stroke;
-    r = gvec_lw_stroke_of(ctx, inst, &stroke);
+    GSHGEOM_Map own;
+    if (gshgeom_map_identity(2, &own) != GSHGEOM_OK) {
+      *result = GVEC_ERR_INTERNAL;
+      return BOX_ERROR;
+    }
+    r = gvec_lw_stroke_of(ctx, inst, &own, &stroke); /* whether there is one: gvec_lw_stroke_bounds() reads it where the shape is */
     if (r != GVEC_OK) {
       *result = r;
       return BOX_ERROR;

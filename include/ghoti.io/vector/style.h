@@ -246,6 +246,7 @@ typedef enum GVEC_Svg_Color_Kind {
 typedef struct GVEC_Svg_Color {
   GVEC_Svg_Color_Kind kind;
   GSHSCENE_Color color; ///< SOLID: the colour. FOREGROUND: `rgba[3]` is the alpha, the rest zero, the space the target's.
+  bool is_current;       ///< The value is the keyword `currentcolor` itself: `color` is that of the element it was read of.
   uint8_t current_color; ///< Nonzero when the value was made from `currentcolor` (Filter Effects 1 taints a primitive colored so).
 } GVEC_Svg_Color;
 

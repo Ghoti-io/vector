@@ -591,7 +591,6 @@ typedef struct slot_scope {
   uint64_t chain;
   size_t open, levels;
   bool context_set;
-  const GVEC_Svg_Instance * context_inst;
   const GVEC_Svg_Instance * owner;
   bool rendered, cycle;
   GSHGEOM_Map item_local;
@@ -602,8 +601,7 @@ static void scope_enter(gvec_lw_ctx * ctx, const GVEC_Svg_Element * el, slot_sco
   s->chain = ctx->chain;
   s->open = ctx->open;
   s->levels = ctx->levels;
-  s->context_set = ctx->context_set;
-  s->context_inst = ctx->context_inst;
+  s->context_set = ctx->context.set;
   s->owner = ctx->filter_owner;
   s->rendered = ctx->filter_rendered;
   s->cycle = ctx->filter_cycle;
@@ -619,8 +617,7 @@ static void scope_enter(gvec_lw_ctx * ctx, const GVEC_Svg_Element * el, slot_sco
   ctx->open = 0;
   ctx->use_depth++;
   ctx->chain = gvec_svg_hash64(buf, sizeof buf);
-  ctx->context_set = false;
-  ctx->context_inst = NULL;
+  ctx->context.set = false;
   ctx->filter_cycle = false;
 }
 
@@ -630,8 +627,7 @@ static bool scope_leave(gvec_lw_ctx * ctx, const slot_scope * s) {
   ctx->filter_cycle = s->cycle;
   ctx->filter_rendered = s->rendered;
   ctx->filter_owner = s->owner;
-  ctx->context_set = s->context_set;
-  ctx->context_inst = s->context_inst;
+  ctx->context.set = s->context_set;
   ctx->item_local = s->item_local;
   ctx->item_crisp = s->item_crisp;
   ctx->chain = s->chain;
@@ -723,7 +719,10 @@ static GVEC_Result element_primitive(fbuild * b, const GVEC_Svg_Element * el, GS
   slot_scope scope;
   scope_enter(ctx, el, &scope);
   GSHGEOM_Map identity;
-  r = gshgeom_map_identity(2, &identity) == GSHGEOM_OK ? gvec_lw_element(ctx, inst, &identity, holder) : GVEC_ERR_INTERNAL;
+  const GSHGEOM_Map saved_host = ctx->to_host;
+  r = gshgeom_map_identity(2, &identity) == GSHGEOM_OK && gvec_lw_compose(&saved_host, &placed, &ctx->to_host) ? gvec_lw_element(ctx, inst, &identity, holder)
+                                                                                                             : GVEC_ERR_INTERNAL;
+  ctx->to_host = saved_host;
   const bool cycled = scope_leave(ctx, &scope);
   if (r != GVEC_OK) {
     return r;

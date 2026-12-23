@@ -32,6 +32,7 @@
 #include <string.h>
 
 #include <ghoti.io/cutil/safemath.h>
+#include <ghoti.io/math/basic.h>
 #include <ghoti.io/shape-geometry/vertices.h>
 #include <ghoti.io/shape-scene/resource.h>
 
@@ -263,8 +264,7 @@ typedef struct walk {
   const GSHGEOM_Map * local;
   marker * markers[3];             ///< The marker of each slot, or NULL.
   double scale[3];                 ///< The scale of each slot's instances (the stroke width, or 1).
-  GVEC_Svg_Paint fill, stroke;     ///< The paints `context-fill` and `context-stroke` name.
-  const GVEC_Svg_Instance * inst;  ///< The shape, whose box a gradient among them is placed in; NULL when they are not its own paints.
+  gvec_lw_context context;         ///< What `context-fill` and `context-stroke` name in the markers.
   GSHGEOM_Map step;                ///< The last placement without the shape's map: the picture of the marker to the shape's user space.
   gvec_lw_node ** nodes;
   size_t count;
@@ -285,6 +285,12 @@ static bool placement(walk * w, const marker * m, int slot, const GSHGEOM_Vertex
   else {
     double sign = m->orient.mode == GVEC_SVG_ORIENT_AUTO_START_REVERSE && slot == SLOT_START ? -1 : 1;
     GSHGEOM_Point dir = v->direction;
+    if ((v->flags & GSHGEOM_VERTEX_HAS_IN) && (v->flags & GSHGEOM_VERTEX_HAS_OUT) && gmath_fabs(v->in.x + v->out.x) < 1e-9 &&
+        gmath_fabs(v->in.y + v->out.y) < 1e-9) {
+      /* The path turns back on itself: there are two bisectors, and both pinned browsers take the one a quarter turn before the way in. */
+      dir.x = v->in.y;
+      dir.y = -v->in.x;
+    }
     if (w->ctx->options && (w->ctx->options->flags & GVEC_LOWER_MARKER_CLOSED_ENDS_OPEN) && (v->flags & GSHGEOM_VERTEX_CLOSED)) {
       if (slot == SLOT_START && (v->flags & GSHGEOM_VERTEX_HAS_OUT)) {
         dir = v->out;
@@ -332,26 +338,27 @@ static GVEC_Result instance_node(walk * w, const marker * m, uint64_t ordinal, c
   }
   GVEC_Result r = GVEC_OK;
   size_t saved_open = ctx->open;
-  bool saved_set = ctx->context_set;
-  GVEC_Svg_Paint saved_fill = ctx->context_fill, saved_stroke = ctx->context_stroke;
+  const gvec_lw_context saved_context = ctx->context;
   ctx->levels += 2;
   ctx->picture_depth++;
   ctx->open = 0;
   ctx->use_depth++;
   ctx->chain = hash3(chain, shape->key, 0);
-  ctx->context_set = true;
-  ctx->context_fill = w->fill;
-  ctx->context_stroke = w->stroke;
-  const GVEC_Svg_Instance * saved_inst = ctx->context_inst;
-  GSHGEOM_Map saved_back = ctx->context_back;
-  bool saved_box_set = ctx->context_box_set;
-  GSHGEOM_Bounds saved_box = ctx->context_box;
-  ctx->context_box_set = false;
-  ctx->context_inst = w->inst;
-  if (w->inst && !gvec_lw_invert(&w->step, &ctx->context_back)) {
-    ctx->context_inst = NULL; /* A marker placed with no inverse draws nothing a gradient could be seen on. */
+  ctx->context = w->context;
+  gvec_lw_context_piece * pieces[2] = {&ctx->context.fill, &ctx->context.stroke};
+  for (int i = 0; i < 2; i++) {
+    if (pieces[i]->carried) {
+      gvec_lw_context_carry(pieces[i], map);
+    }
+    else if (!gvec_lw_invert(&w->step, &pieces[i]->back)) {
+      pieces[i]->inst = NULL; /* A marker placed with no inverse draws nothing a gradient could be seen on. */
+    }
   }
   ctx->marker_instances++;
+  const GSHGEOM_Map saved_host = ctx->to_host;
+  if (!gvec_lw_compose(&saved_host, map, &ctx->to_host)) {
+    ctx->to_host = saved_host; /* a map the instance itself is refused for */
+  }
   gvec_lw_node * clip = NULL;
   if (m->clip) {
     clip = gvec_lw_new_node(ctx, GVEC_LW_CLIP);
@@ -383,13 +390,8 @@ static GVEC_Result instance_node(walk * w, const marker * m, uint64_t ordinal, c
       }
     }
   }
-  ctx->context_set = saved_set;
-  ctx->context_fill = saved_fill;
-  ctx->context_stroke = saved_stroke;
-  ctx->context_inst = saved_inst;
-  ctx->context_back = saved_back;
-  ctx->context_box_set = saved_box_set;
-  ctx->context_box = saved_box;
+  ctx->context = saved_context;
+  ctx->to_host = saved_host;
   ctx->chain = saved_chain;
   ctx->use_depth--;
   ctx->open = saved_open;
@@ -479,25 +481,35 @@ static GVEC_Result marker_of(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, 
 }
 
 /* The paint a context paint names for the markers of `inst`: its own, or (inside a marker) the one it takes from its context. */
-GVEC_Result gvec_lw_context_paint(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, GVEC_Svg_Property property, GVEC_Svg_Paint * out,
+GVEC_Result gvec_lw_context_paint(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, GVEC_Svg_Property property, gvec_lw_context_piece * out,
     bool * usable) {
   GVEC_Svg_Style_Value v;
   GVEC_Result r = gvec_lw_read_property(ctx, inst, property, GVEC_LOWER_UNSUPPORTED_COLOR_SPACE, &v, usable);
   if (r != GVEC_OK || !*usable) {
     return r;
   }
-  *out = v.paint;
+  memset(out, 0, sizeof *out);
+  out->paint = v.paint;
+  out->inst = inst;
   if (v.paint.kind == GVEC_SVG_PAINT_CONTEXT_FILL || v.paint.kind == GVEC_SVG_PAINT_CONTEXT_STROKE) {
-    if (ctx->context_set) {
-      *out = v.paint.kind == GVEC_SVG_PAINT_CONTEXT_FILL ? ctx->context_fill : ctx->context_stroke;
+    if (ctx->context.set) {
+      *out = v.paint.kind == GVEC_SVG_PAINT_CONTEXT_FILL ? ctx->context.fill : ctx->context.stroke;
+      out->carried = true;
     }
     else {
       /* No context element: the paint is none (SVG 2, 13.5), so the context this element gives to what it draws has none for it either. */
-      memset(out, 0, sizeof *out);
-      out->kind = GVEC_SVG_PAINT_NONE;
+      memset(&out->paint, 0, sizeof out->paint);
+      out->paint.kind = GVEC_SVG_PAINT_NONE;
     }
   }
   return GVEC_OK;
+}
+
+void gvec_lw_context_carry(gvec_lw_context_piece * piece, const GSHGEOM_Map * map) {
+  GSHGEOM_Map in;
+  if (piece->inst && (!gvec_lw_invert(map, &in) || !gvec_lw_compose(&in, &piece->back, &piece->back))) {
+    piece->inst = NULL;
+  }
 }
 
 GVEC_Result gvec_lw_markers(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, const GSHGEOM_Map * local, gvec_lw_marker_set * out) {
@@ -540,7 +552,7 @@ GVEC_Result gvec_lw_markers(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, c
   w.ctx = ctx;
   w.shape = e;
   w.local = local;
-  w.inst = inst;
+  w.context.set = true;
   /* The scale of `markerUnits="strokeWidth"` is the used stroke width, whether or not the stroke is painted. */
   GVEC_Svg_Style_Value width;
   r = gvec_lw_read_property(ctx, inst, GVEC_SVG_PROP_STROKE_WIDTH, GVEC_LOWER_STYLE, &width, &usable);
@@ -549,6 +561,21 @@ GVEC_Result gvec_lw_markers(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, c
     return r;
   }
   double stroke_width = width.kind == GVEC_SVG_STYLE_LENGTH ? width.number : 1;
+  GVEC_Svg_Style_Value fx;
+  r = gvec_lw_read_property(ctx, inst, GVEC_SVG_PROP_VECTOR_EFFECT, GVEC_LOWER_STYLE, &fx, &usable);
+  if (r != GVEC_OK || !usable) {
+    out->refused = !usable;
+    return r;
+  }
+  if (gvec_lw_keyword_is(&fx, "non-scaling-stroke")) {
+    /* The stroke is as wide in the host coordinate space, so its width here is that over the scale of the way there; where the way scales one direction
+     * more than another, both pinned browsers take the root of the mean of the squares, and place the marker in the space of the element. */
+    GSHGEOM_Map full;
+    if (gvec_lw_compose(&ctx->to_host, local, &full)) {
+      const double scale = gmath_sqrt((full.m[0][0] * full.m[0][0] + full.m[0][1] * full.m[0][1] + full.m[1][0] * full.m[1][0] + full.m[1][1] * full.m[1][1]) / 2);
+      stroke_width = scale > 0 && scale - scale == 0 ? stroke_width / scale : 0;
+    }
+  }
   marker templates[3];
   for (int slot = 0; slot < 3; slot++) {
     if (!named[slot]) {
@@ -571,17 +598,9 @@ GVEC_Result gvec_lw_markers(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, c
       w.scale[slot] = index == 0 ? 1 : stroke_width;
     }
   }
-  r = gvec_lw_context_paint(ctx, inst, GVEC_SVG_PROP_FILL, &w.fill, &usable);
+  r = gvec_lw_context_paint(ctx, inst, GVEC_SVG_PROP_FILL, &w.context.fill, &usable);
   if (r == GVEC_OK && usable) {
-    r = gvec_lw_context_paint(ctx, inst, GVEC_SVG_PROP_STROKE, &w.stroke, &usable);
-  }
-  /* A paint the shape takes from its own context is placed in that element's box, not the shape's: only the shape's own are placed here. */
-  GVEC_Svg_Style_Value own;
-  for (int i = 0; r == GVEC_OK && usable && w.inst && i < 2; i++) {
-    r = gvec_lw_read_property(ctx, inst, i == 0 ? GVEC_SVG_PROP_FILL : GVEC_SVG_PROP_STROKE, GVEC_LOWER_UNSUPPORTED_COLOR_SPACE, &own, &usable);
-    if (r == GVEC_OK && usable && (own.paint.kind == GVEC_SVG_PAINT_CONTEXT_FILL || own.paint.kind == GVEC_SVG_PAINT_CONTEXT_STROKE)) {
-      w.inst = NULL;
-    }
+    r = gvec_lw_context_paint(ctx, inst, GVEC_SVG_PROP_STROKE, &w.context.stroke, &usable);
   }
   if (r != GVEC_OK || !usable) {
     out->refused = !usable;

@@ -158,6 +158,22 @@ typedef struct gvec_lw_caps {
 /** The options of a lowering checked (lower_entry.c): GVEC_ERR_INVALID for a reserved byte, a flag or a foreground that is not valid. */
 GVEC_INTERNAL_API GVEC_Result gvec_lw_check_options(const GVEC_Lower_Options * options);
 
+/** One of the paints a context gives: the paint, and where it is when it is a gradient or a pattern, which is placed in the box and the user space of the
+ *  element it was given on (SVG 2, 13.5), however many markers and `use`s it was handed through. */
+typedef struct gvec_lw_context_piece {
+  GVEC_Svg_Paint paint;
+  const GVEC_Svg_Instance * inst; ///< The element, or NULL when it is not known.
+  bool box_set;                   ///< `box` is the box (a `use` has no geometry of its own); otherwise it is that of the shape `inst`.
+  bool carried;                   ///< While a context is made: it was taken from the context outside.
+  GSHGEOM_Bounds box;
+  GSHGEOM_Map back;               ///< The element's user space to the picture the walk is in.
+} gvec_lw_context_piece;
+
+typedef struct gvec_lw_context {
+  bool set;                       ///< The walk is inside a marker or a `use`.
+  gvec_lw_context_piece fill, stroke;
+} gvec_lw_context;
+
 /** The state of one lowering. */
 typedef struct gvec_lw_ctx {
   const GVEC_Doc * doc;
@@ -188,21 +204,14 @@ typedef struct gvec_lw_ctx {
   const GVEC_Svg_Element ** use_stack;
   size_t use_stack_count, use_stack_capacity;
   size_t marker_instances;           ///< Marker instances made so far, nested ones included.
-  bool context_set;                  ///< The walk is inside a marker: context-fill and context-stroke name the paints below.
-  GVEC_Svg_Paint context_fill, context_stroke;
-  /* A context paint that is a gradient is placed in the box of the element the paints came from (`context_inst`, NULL when that is not
-   * known) and its space is that element's user space: `context_back` takes a point of the picture the walk is in to that space,
-   * inverted, and `item_local` is the map of the shape being drawn within the picture. */
-  const GVEC_Svg_Instance * context_inst;
+  gvec_lw_context context;           ///< What context-fill and context-stroke name.
   bool box_stroke;                   ///< A group's box takes in the strokes of its shapes (the size of a document that gives none).
   bool paint_pre_set;                ///< While the paint of one piece of text is resolved: `paint_pre` takes the paint's space to the piece's own (the inverse of the piece's turn), so that the paint stays where the text's element puts it.
   GSHGEOM_Map paint_pre;
   bool paint_box_set;                ///< While the paint of text is resolved: `paint_box` is the box a paint server is placed in (the text's, whatever span is painted).
   GSHGEOM_Bounds paint_box;
-  bool context_box_set;              ///< `context_box` is the box (a `use` has no geometry of its own); otherwise it is that of the shape `context_inst`.
-  GSHGEOM_Bounds context_box;
-  GSHGEOM_Map context_back;
-  GSHGEOM_Map item_local;
+  GSHGEOM_Map item_local;            ///< The map of the shape being drawn within the picture.
+  GSHGEOM_Map to_host;               ///< The list being made to the host space, which is that of the outermost `svg`'s own box (SVG 2, 8.12).
   bool item_crisp;                   ///< The shape being drawn has `shape-rendering` crispEdges or optimizeSpeed.
   bool tracing;
   /* An effect lowered for a box of CSS layout that is not an element of the document (lower_effect.c): `subject` stands in for it, and the bounding
@@ -452,10 +461,23 @@ typedef struct gvec_lw_stroke {
   gvec_lw_paint_decision decision;
   const GSHSCENE_Resource * style; ///< DRAW: the stroke style (held by the context).
   GSHSCENE_Paint paint;            ///< DRAW.
+  GSHGEOM_Map map;                 ///< DRAW: the map of the item, which is not the shape's own with `host`.
+  bool host;                       ///< The path stroked is the shape's taken to the host space (gvec_lw_stroke_path()).
+  GSHGEOM_Map to_host;             ///< With `host`: the way there.
 } gvec_lw_stroke;
 
-/** Read the stroke properties of an instance and make the style and the paint; refuses the element whole when it cannot. */
-GVEC_INTERNAL_API GVEC_Result gvec_lw_stroke_of(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, gvec_lw_stroke * out);
+/**
+ * Read the stroke properties of an instance and make the style and the paint; refuses the element whole when it cannot. `map` is the map of what is
+ * stroked in the list (or in the space a box of it is asked in), from which a stroke that does not scale is made.
+ */
+GVEC_INTERNAL_API GVEC_Result gvec_lw_stroke_of(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, const GSHGEOM_Map * map, gvec_lw_stroke * out);
+
+/** What the item of a stroke strokes for `path` (a path or a glyph run): `path`, or its outline in the host space. NULL when it is refused. */
+GVEC_INTERNAL_API GVEC_Result gvec_lw_stroke_path(gvec_lw_ctx * ctx, const GVEC_Svg_Element * element, const gvec_lw_stroke * stroke,
+    const GSHSCENE_Resource * path, const GSHSCENE_Resource ** out);
+
+/** A new path: `in` under `map`, an arc staying an arc. */
+GVEC_INTERNAL_API GSHGEOM_Result gvec_lw_map_path(const GSHGEOM_Path * in, const GSHGEOM_Map * map, GSHGEOM_Path ** out);
 
 /** A solid stroke style of this width with the default miter join and butt cap (held by the context): what synthetic bold strokes a glyph run with. */
 GVEC_INTERNAL_API GVEC_Result gvec_lw_stroke_plain(gvec_lw_ctx * ctx, const GVEC_Svg_Element * element, double width, const GSHSCENE_Resource ** out);
@@ -785,7 +807,9 @@ GVEC_INTERNAL_API GVEC_Result gvec_lw_markers(
 
 /** The paint of `property` (fill or stroke) of `inst` as a context paint names it: its own, or, inside a marker or a use, the one it takes from there. */
 GVEC_INTERNAL_API GVEC_Result gvec_lw_context_paint(
-    gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, GVEC_Svg_Property property, GVEC_Svg_Paint * out, bool * usable);
+    gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, GVEC_Svg_Property property, gvec_lw_context_piece * out, bool * usable);
+/** Move a paint taken from the context outside into the picture that `map` places in the one the walk is in. */
+GVEC_INTERNAL_API void gvec_lw_context_carry(gvec_lw_context_piece * piece, const GSHGEOM_Map * map);
 
 //-----------------------------------------------------------------------------
 // Images (lower_image.c, lower_image_file.c)

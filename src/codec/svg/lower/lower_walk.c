@@ -296,6 +296,9 @@ GVEC_Result gvec_lw_begin_in(gvec_lw_ctx * ctx, const GVEC_Doc * doc, const GVEC
     ctx->res = &ctx->res_own;
   }
   ctx->base = base;
+  if (gshgeom_map_identity(2, &ctx->to_host) != GSHGEOM_OK) {
+    return GVEC_ERR_INTERNAL;
+  }
   if (options) {
     ctx->scene_allocator = options->scene_allocator;
     ctx->scene_limits = options->scene_limits;
@@ -961,7 +964,7 @@ static GVEC_Result lw_shape(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, c
     return r;
   }
   gvec_lw_stroke stroke;
-  r = gvec_lw_stroke_of(ctx, inst, &stroke);
+  r = gvec_lw_stroke_of(ctx, inst, &c.local, &stroke);
   if (r != GVEC_OK || stroke.decision == GVEC_LW_PAINT_REFUSED) {
     return r;
   }
@@ -1008,7 +1011,11 @@ static GVEC_Result lw_shape(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, c
       return gvec_lw_refuse(ctx, e, GVEC_LOWER_LIMIT, "the element's geometry is past the range the waist can carry");
     }
     if (geometry == GVEC_LW_GEOMETRY_PATH) {
-      r = shape_node(ctx, e, &c.local, path, &stroke.paint, GSHGEOM_FILL_NONZERO, stroke.style, &stroke_node);
+      r = gvec_lw_stroke_path(ctx, e, &stroke, path, &path);
+      if (r != GVEC_OK || !path) {
+        return r;
+      }
+      r = shape_node(ctx, e, &stroke.map, path, &stroke.paint, GSHGEOM_FILL_NONZERO, stroke.style, &stroke_node);
       if (r != GVEC_OK) {
         return r;
       }
@@ -1424,7 +1431,7 @@ static GVEC_Result text_pieces(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst
     else {
       r = fill_of(ctx, span, &paint, &rule, &fill_decision);
       if (r == GVEC_OK && fill_decision != GVEC_LW_PAINT_REFUSED) {
-        r = gvec_lw_stroke_of(ctx, span, &stroke);
+        r = gvec_lw_stroke_of(ctx, span, &piece_map, &stroke);
       }
     }
     ctx->paint_box_set = false;
@@ -1451,7 +1458,12 @@ static GVEC_Result text_pieces(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst
       }
     }
     if (stroke.decision == GVEC_LW_PAINT_DRAW) {
-      r = shape_node(ctx, e, &piece_map, text.pieces[i].run, &stroke.paint, GSHGEOM_FILL_NONZERO, stroke.style, &stroke_node);
+      const GSHSCENE_Resource * stroked = NULL;
+      r = gvec_lw_stroke_path(ctx, e, &stroke, text.pieces[i].run, &stroked);
+      if (r != GVEC_OK || !stroked) {
+        return r;
+      }
+      r = shape_node(ctx, e, &stroke.map, stroked, &stroke.paint, GSHGEOM_FILL_NONZERO, stroke.style, &stroke_node);
       if (r != GVEC_OK) {
         return r;
       }
@@ -2171,59 +2183,64 @@ static GVEC_Result lw_use(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, con
   ctx->chain = gvec_svg_hash64(buf, sizeof buf);
   ctx->use_depth++;
   /* `context-fill` and `context-stroke` in the referent are the paints of the `use`. */
-  bool saved_set = ctx->context_set;
-  GVEC_Svg_Paint saved_fill = ctx->context_fill, saved_stroke = ctx->context_stroke;
-  const GVEC_Svg_Instance * saved_context_inst = ctx->context_inst;
-  GSHGEOM_Map saved_context_back = ctx->context_back;
-  bool saved_context_box_set = ctx->context_box_set;
-  GSHGEOM_Bounds saved_context_box = ctx->context_box;
-  ctx->context_inst = NULL;
-  ctx->context_box_set = false;
-  GVEC_Svg_Paint use_fill, use_stroke;
-  r = gvec_lw_context_paint(ctx, inst, GVEC_SVG_PROP_FILL, &use_fill, &usable);
+  const gvec_lw_context saved_context = ctx->context;
+  const GSHGEOM_Map saved_host = ctx->to_host;
+  gvec_lw_context_piece pieces[2];
+  r = gvec_lw_context_paint(ctx, inst, GVEC_SVG_PROP_FILL, &pieces[0], &usable);
   if (r == GVEC_OK && usable) {
-    r = gvec_lw_context_paint(ctx, inst, GVEC_SVG_PROP_STROKE, &use_stroke, &usable);
+    r = gvec_lw_context_paint(ctx, inst, GVEC_SVG_PROP_STROKE, &pieces[1], &usable);
   }
-  if (r == GVEC_OK && usable && external && (use_fill.kind == GVEC_SVG_PAINT_SERVER || use_stroke.kind == GVEC_SVG_PAINT_SERVER)) {
+  if (r == GVEC_OK && usable && external && (pieces[0].paint.kind == GVEC_SVG_PAINT_SERVER || pieces[1].paint.kind == GVEC_SVG_PAINT_SERVER)) {
     /* A paint server is an element of the document that names it: the other document's elements cannot be filled with it. */
     r = gvec_lw_refuse(ctx, e, GVEC_LOWER_CONTEXT_PAINT, "the use of an element of another document has a paint server as its fill or stroke, which that element's context-fill or context-stroke would name");
     usable = false;
   }
   if (r == GVEC_OK && usable) {
-    ctx->context_set = true;
-    ctx->context_fill = use_fill;
-    ctx->context_stroke = use_stroke;
     /* A gradient among them is placed in the box of what the use draws, in the use's space: the picture's space is that moved by `x` and `y`. */
-    GVEC_Svg_Style_Value own;
-    bool direct = true;
+    GSHGEOM_Map unshift, back;
+    GSHGEOM_Bounds box;
+    bool asked = false, known = false;
     for (int i = 0; r == GVEC_OK && i < 2; i++) {
-      r = gvec_lw_read_property(ctx, inst, i == 0 ? GVEC_SVG_PROP_FILL : GVEC_SVG_PROP_STROKE, GVEC_LOWER_UNSUPPORTED_COLOR_SPACE, &own, &usable);
-      if (r == GVEC_OK && usable && (own.paint.kind == GVEC_SVG_PAINT_CONTEXT_FILL || own.paint.kind == GVEC_SVG_PAINT_CONTEXT_STROKE)) {
-        direct = false;
+      gvec_lw_context_piece * piece = &pieces[i];
+      if (piece->carried) {
+        gvec_lw_context_carry(piece, &placement);
+        continue;
+      }
+      piece->inst = NULL;
+      if (piece->paint.kind != GVEC_SVG_PAINT_SERVER) {
+        continue;
+      }
+      if (!asked) {
+        asked = true;
+        r = gvec_lw_element_box(ctx, clone, &box, &known);
+        known = r == GVEC_OK && known && gshgeom_map_translate(2, -x, -y, 0, &unshift) == GSHGEOM_OK && gvec_lw_normal(&unshift, &back);
+        if (known) {
+          /* The box is of the target as the picture has it; in the use's space it is moved by `x` and `y`. */
+          box.min.x += x;
+          box.max.x += x;
+          box.min.y += y;
+          box.max.y += y;
+        }
+      }
+      if (known) {
+        piece->inst = inst;
+        piece->back = back;
+        piece->box = box;
+        piece->box_set = true;
       }
     }
-    GSHGEOM_Map back;
-    bool known = false;
-    if (r == GVEC_OK && direct && (use_fill.kind == GVEC_SVG_PAINT_SERVER || use_stroke.kind == GVEC_SVG_PAINT_SERVER)) {
-      GSHGEOM_Map unshift;
-      r = gvec_lw_element_box(ctx, clone, &ctx->context_box, &known);
-      if (r == GVEC_OK && known && gshgeom_map_translate(2, -x, -y, 0, &unshift) == GSHGEOM_OK && gvec_lw_normal(&unshift, &back)) {
-        /* The box is of the target as the picture has it; in the use's space it is moved by `x` and `y`. */
-        ctx->context_box.min.x += x;
-        ctx->context_box.max.x += x;
-        ctx->context_box.min.y += y;
-        ctx->context_box.max.y += y;
-        ctx->context_inst = inst;
-        ctx->context_back = back;
-        ctx->context_box_set = true;
-      }
-    }
+    ctx->context.set = true;
+    ctx->context.fill = pieces[0];
+    ctx->context.stroke = pieces[1];
     if (r == GVEC_OK) {
       r = push_use(ctx, e);
     }
     if (r == GVEC_OK) {
       GSHGEOM_Map identity;
-      if (external) {
+      if (!gvec_lw_compose(&saved_host, &placement, &ctx->to_host)) {
+        r = gvec_lw_refuse(ctx, e, GVEC_LOWER_LIMIT, "the use is placed past the range the waist can carry");
+      }
+      else if (external) {
         gvec_lw_external_sync(ctx, external);
         r = gshgeom_map_identity(2, &identity) == GSHGEOM_OK ? lw_element(external, clone, &identity, use) : GVEC_ERR_INTERNAL;
         gvec_lw_external_done(ctx, external);
@@ -2234,13 +2251,8 @@ static GVEC_Result lw_use(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, con
       ctx->use_stack_count--;
     }
   }
-  ctx->context_set = saved_set;
-  ctx->context_fill = saved_fill;
-  ctx->context_stroke = saved_stroke;
-  ctx->context_inst = saved_context_inst;
-  ctx->context_back = saved_context_back;
-  ctx->context_box_set = saved_context_box_set;
-  ctx->context_box = saved_context_box;
+  ctx->context = saved_context;
+  ctx->to_host = saved_host;
   ctx->use_depth--;
   ctx->chain = saved_chain;
   ctx->levels -= 2;
@@ -2468,7 +2480,14 @@ static GVEC_Result lw_element_body(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * 
   const bool saved_rendered = ctx->filter_rendered;
   ctx->filter_owner = filtered == GVEC_LW_FILTER_NODE ? inst : NULL;
   ctx->filter_rendered = false;
-  r = lw_content(ctx, inst, filter_inner ? &identity : frame, clips[count - 1]);
+  const GSHGEOM_Map saved_host = ctx->to_host;
+  if (filter_inner && !gvec_lw_compose(&saved_host, &filter.outer->map, &ctx->to_host)) {
+    r = gvec_lw_refuse(ctx, e, GVEC_LOWER_LIMIT, "the filtered element is placed past the range the waist can carry");
+  }
+  else {
+    r = lw_content(ctx, inst, filter_inner ? &identity : frame, clips[count - 1]);
+  }
+  ctx->to_host = saved_host;
   if (filtered == GVEC_LW_FILTER_NODE && ctx->filter_rendered) {
     /* A group of a filter is drawn when the element is rendered, though nothing is inside it (an empty group is dropped otherwise). */
     filter_content->content = true;

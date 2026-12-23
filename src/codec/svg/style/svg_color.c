@@ -974,6 +974,7 @@ GVEC_Result gvec_svg_used_color(GVEC_Svg_Style_Context * context, const GVEC_Svg
     }
     r = color_of(context, instance, current->color, where, false, out);
     out->current_color = 1;
+    out->is_current = true;
     return r;
   }
   if (!value || value->kind != GMARK_CSS_VAL_COLOR || !value->color) {
@@ -981,5 +982,6 @@ GVEC_Result gvec_svg_used_color(GVEC_Svg_Style_Context * context, const GVEC_Svg
   }
   GVEC_Result r = color_of(context, instance, value->color, where, true, out);
   out->current_color = reads_current_color(value->color, 0);
+  out->is_current = value->color->kind == GMARK_CSS_COLOR_KEYWORD && value->color->keyword == GMARK_CSS_COLOR_KW_CURRENTCOLOR;
   return r;
 }

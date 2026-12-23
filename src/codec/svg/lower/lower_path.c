@@ -36,6 +36,7 @@
 #include <ghoti.io/shape-scene/primitive.h>
 #include <ghoti.io/shape-scene/resource.h>
 
+#include "../style/svg_used.h"
 #include "lower_internal.h"
 
 static GVEC_Result translate(GSHGEOM_Result r, gvec_lw_geometry * kind) {
@@ -152,9 +153,13 @@ static GVEC_Result path_segments(gvec_lw_ctx * ctx, const GVEC_Svg_Path_Segment 
       }
       break;
     case GVEC_SVG_SEGMENT_CLOSE:
-      /* A close right after a close closes nothing and adds no vertex, as in the references (resvg, Inkscape). */
+      /* A close right after a close closes nothing, and is a vertex all the same, as in both pinned browsers: a marker stands on it, and a move
+       * to where it is is that vertex. A fill has no use for one. */
       if (i == 0 || segments[i - 1].kind != GVEC_SVG_SEGMENT_CLOSE) {
         g = gshgeom_path_close(path);
+      }
+      else if (for_stroke) {
+        g = gshgeom_path_move_to(path, point(s->x, s->y));
       }
       break;
     default:

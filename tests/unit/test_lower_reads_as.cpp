@@ -132,6 +132,37 @@ TEST(LowerReadsAs, ANegativeRadiusIsNotGiven) {
   ReadsAs("<radialGradient id='b' r='20%' fr='10%'/>" + open + "href='#b' r='-1' fr='-1'" + rest, open + "r='20%' fr='10%'" + rest);
 }
 
+TEST(LowerReadsAs, AColorOfTheContextPaintIsTheKeyword) {
+  const std::string marker = "<marker id='m' overflow='visible' color='lime'><rect width='9' height='9' fill='";
+  const std::string rest = "'/></marker><path d='M9 9H50' marker-start='url(#m)' color='red' fill='";
+  ReadsAs(marker + "context-fill" + rest + "currentcolor'/>", marker + "lime" + rest + "red'/>");
+  ReadsAs(marker + "context-fill" + rest + "blue'/>", marker + "blue" + rest + "blue'/>");
+}
+
+TEST(LowerReadsAs, AMarkerOnEveryClose) {
+  const std::string marker = "<marker id='m' overflow='visible' orient='0'><rect width='9' height='9'/></marker>";
+  Lowered one, three;
+  LowerSvg(Svg(kSize, marker + "<path d='M9 9H50Z' stroke='red' marker-mid='url(#m)'/>"), one);
+  LowerSvg(Svg(kSize, marker + "<path d='M9 9H50ZZZ' stroke='red' marker-mid='url(#m)'/>"), three);
+  EXPECT_EQ(three.Items(), one.Items() + 2);
+}
+
+TEST(LowerReadsAs, AMarkerWhereThePathTurnsBack) {
+  // The quarter turn before the way in, on both ends of a closed line.
+  const std::string marker = "<marker id='m' overflow='visible' orient='";
+  const std::string rest = "'><rect width='9' height='9'/></marker><path d='M50 0v50z' fill='none' marker-start='url(#m)'/>";
+  Lowered turned, plain;
+  LowerSvg(Svg(kSize, marker + "auto" + rest), turned);
+  LowerSvg(Svg(kSize, marker + "180" + rest), plain);
+  ASSERT_EQ(turned.Items(), plain.Items());
+  ASSERT_GT(turned.Items(), (size_t) 0);
+  for (int i = 0; i < 2; i++) {
+    for (int j = 0; j < 2; j++) {
+      EXPECT_NEAR(turned.Item(0).map.m[i][j], plain.Item(0).map.m[i][j], 1e-12);
+    }
+  }
+}
+
 TEST(LowerReadsAs, ASelectorDoesNotSeeOutOfAUse) {
   const std::string use = "<g class='o'><use href='#r'/></g>";
   const std::string plain = "<defs><rect id='r' width='9' height='9' fill='lime'/></defs>" + use;
@@ -172,6 +203,19 @@ TEST(LowerReadsAs, AReferencedElementThatIsNotDisplayed) {
 TEST(LowerReadsAs, ASymbolThatIsNotDisplayed) {
   const std::string rest = "<rect width='9' height='9'/></symbol><use href='#s'/>";
   ReadsAs("<symbol id='s' display='none'>" + rest, "");
+}
+
+// The draft of SVG 2, 9.6.2.
+TEST(LowerReadsAs, ThePropertyPathLengthAndItsAttribute) {
+  const auto rect = [](const char * attributes) {
+    return "<rect width='20' height='20' fill='none' stroke='red' " + std::string(attributes) + "/>";
+  };
+  ReadsAs(rect("style='path-length: 8px' stroke-dasharray='1'"), rect("stroke-dasharray='10'"));
+  ReadsAs(rect("pathLength='8' stroke-dasharray='1'"), rect("stroke-dasharray='10'"));
+  ReadsAs(rect("pathLength='100' style='path-length: 8px' stroke-dasharray='1'"), rect("stroke-dasharray='10'"));
+  ReadsAs(rect("pathLength='8' style='path-length: none' stroke-dasharray='1'"), rect("stroke-dasharray='1'"));
+  ReadsAs(rect("pathLength='-8' stroke-dasharray='1'"), rect("stroke-dasharray='1'"));
+  ReadsAs(rect("style='path-length: 0px' stroke-dasharray='1'"), rect(""));
 }
 
 // SVG 2, 3.8: `auto` is `hidden` on an `svg` that is not the root and on a `symbol`.

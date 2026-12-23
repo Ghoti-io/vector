@@ -177,7 +177,7 @@ TEST(LowerMarker, TheEndsOfAClosedPathAreOrientedLikeThoseOfAnOpenOneOnlyWhenAsk
   EXPECT_EQ(so[2].map.m[1][0], 1.0);
 }
 
-TEST(LowerMarker, ACloseRightAfterACloseAddsNoVertex) {
+TEST(LowerMarker, EachCloseAfterACloseIsAVertex) {
   const char * once =
       "<path d=\"M10 10L30 10L30 30Z\" fill=\"none\" stroke=\"none\" marker-start=\"url(#m)\" marker-mid=\"url(#m)\" marker-end=\"url(#m)\"/>";
   const char * repeated =
@@ -189,10 +189,14 @@ TEST(LowerMarker, ACloseRightAfterACloseAddsNoVertex) {
   std::vector<GSHSCENE_Item> o = Instances(one);
   std::vector<GSHSCENE_Item> m = Instances(many);
   ASSERT_EQ(o.size(), (size_t) 4);
-  ASSERT_EQ(m.size(), o.size()) << "the repeated closes close nothing and place no markers";
-  for (size_t i = 0; i < o.size(); i++) {
+  ASSERT_EQ(m.size(), o.size() + 2) << "a close that closes nothing is a segment of no length, whose end is a vertex (SVG 2, 13.7.4)";
+  for (size_t i = 0; i < 3; i++) {
     EXPECT_EQ(m[i].map.m[0][0], o[i].map.m[0][0]);
     EXPECT_EQ(m[i].map.m[1][0], o[i].map.m[1][0]);
+  }
+  for (size_t i = 3; i < m.size(); i++) {
+    EXPECT_EQ(m[i].map.t[0], 10.0) << i;
+    EXPECT_EQ(m[i].map.t[1], 10.0) << i;
   }
 }
 
@@ -614,6 +618,37 @@ TEST(LowerMarker, AGradientContextPaintIsPlacedInTheBoxOfTheShapeTheMarkerIsOn) 
   ASSERT_TRUE(InstanceGradient(inner, in));
   EXPECT_EQ(in.map.m[0][0], 10.0) << "undoes the shape's own scale of 2";
   EXPECT_EQ(in.map.t[0], 0.0);
+}
+
+TEST(LowerMarker, AGradientHandedOnThroughAMarkerOrAUseStaysInTheBoxItWasGivenIn) {
+  const std::string host = "<path d=\"M10 10L30 10L30 30\" fill=\"url(#g)\" stroke=\"none\" marker-start=\"url(#m)\"/>";
+  const std::string inner = "<path d=\"M0 0H4V4H0Z\" fill=\"context-fill\"/>";
+  const std::string bodies[] = {"<path d=\"M2 3H3\" fill=\"context-fill\" stroke=\"none\" marker-start=\"url(#n)\"/>",
+      "<use href=\"#u\" x=\"2\" y=\"3\" fill=\"context-fill\"/>"};
+  for (const std::string & body : bodies) {
+    Lowered l;
+    LowerSvg(OnlyMarkers(std::string(kRamp) + "<path id=\"u\" d=\"M0 0H4V4H0Z\" fill=\"context-fill\"/>" + Marker("orient=\"0\" overflow=\"visible\"", inner, "n") +
+                             Marker("orient=\"0\" overflow=\"visible\"", body), host), l);
+    EXPECT_EQ(l.Refusals(), (size_t) 0) << body;
+    std::vector<GSHSCENE_Item> in = Instances(l);
+    ASSERT_EQ(in.size(), (size_t) 1) << body;
+    size_t found = 0;
+    for (const GSHSCENE_Item & item : Picture(in[0])) {
+      if (item.kind != in[0].kind) {
+        continue;
+      }
+      std::vector<GSHSCENE_Item> content = Picture(item);
+      GSHSCENE_Gradient g;
+      ASSERT_EQ(content.size(), (size_t) 1) << body;
+      ASSERT_EQ(content[0].paint.kind, GSHSCENE_PAINT_GRADIENT) << body;
+      ASSERT_EQ(gshscene_resource_gradient(content[0].paint.resource, &g), GSHSCENE_OK);
+      EXPECT_EQ(g.map.m[0][0], 20.0) << body;
+      EXPECT_EQ(g.map.t[0], -2.0) << "the box of the outer host starts at the outer marker, 2 before the inner one: " << body;
+      EXPECT_EQ(g.map.t[1], -3.0) << body;
+      found++;
+    }
+    EXPECT_EQ(found, (size_t) 1) << body;
+  }
 }
 
 TEST(LowerMarker, AGradientContextPaintInAUseIsPlacedInTheBoxOfWhatTheUseDraws) {

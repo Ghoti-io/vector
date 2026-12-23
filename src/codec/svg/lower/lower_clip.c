@@ -1164,7 +1164,11 @@ GVEC_Result gvec_lw_stroke_bounds(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * i
   enum { SCALE = 16 };
   *ok = true;
   gvec_lw_stroke stroke;
-  GVEC_Result r = gvec_lw_stroke_of(ctx, inst, &stroke);
+  GSHGEOM_Map placed = *map;
+  if (ctx->box_base_known && !gvec_lw_compose(&ctx->box_base, map, &placed)) {
+    placed = *map;
+  }
+  GVEC_Result r = gvec_lw_stroke_of(ctx, inst, &placed, &stroke);
   if (r != GVEC_OK) {
     return r;
   }

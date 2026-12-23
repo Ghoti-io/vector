@@ -116,7 +116,7 @@ bool gvec_svg_length_of_value(const GMARK_CSS_Value * v, double basis, double * 
     *out = gvec_svg_clamp_number(*out);
     return true;
   case GMARK_CSS_VAL_KEYWORD:
-    if (is_keyword(v, "auto")) {
+    if (is_keyword(v, "auto") || is_keyword(v, "none")) {
       *out = 0;
       *out_auto = true;
       return true;

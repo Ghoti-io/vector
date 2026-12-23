@@ -137,12 +137,15 @@ TEST(LowerStroke, AGradientThatCannotBeReadRefusesTheWholeElementAndAContextStro
   EXPECT_EQ(c.Items(), (size_t) 1);  // the fill, which is its own
 }
 
-TEST(LowerStroke, NonScalingStrokeIsADeviceWidthAndTheOtherEffectsAreRefused) {
+TEST(LowerStroke, NonScalingStrokeIsAsWideInTheHostSpaceAndTheOtherEffectsAreRefused) {
   Lowered l;
   GSHSCENE_Stroke_Style s;
   ASSERT_TRUE(OneStroke("style=\"vector-effect: non-scaling-stroke\" stroke-width=\"3\" transform=\"scale(10)\"", l, s));
-  EXPECT_EQ(s.width_space, (uint32_t) GSHSCENE_STROKE_WIDTH_DEVICE);
-  EXPECT_EQ(s.width, 3.0);
+  EXPECT_EQ(s.width_space, (uint32_t) GSHSCENE_STROKE_WIDTH_LOCAL);
+  EXPECT_NEAR(s.width, 0.3, 1e-12) << "drawn ten times as large, it is 3";
+  Lowered uneven;
+  ASSERT_TRUE(OneStroke("style=\"vector-effect: non-scaling-stroke\" stroke-width=\"3\" transform=\"scale(10 1)\"", uneven, s));
+  EXPECT_EQ(s.width, 3.0) << "the path itself is taken to the host space";
   Lowered other;
   LowerSvg(Svg("width=\"40\" height=\"40\"", "<path d=\"M2 2L20 2\" stroke=\"red\" style=\"vector-effect: non-rotation\"/>"), other);
   EXPECT_NE(other.Refusal(GVEC_LOWER_VECTOR_EFFECT), nullptr);
@@ -247,7 +250,11 @@ TEST(LowerStroke, PathLengthScalesTheDashesAndTheirOffsetByTheLengthOfThePathOve
   Lowered same;
   ASSERT_TRUE(OneStroke("stroke-dasharray=\"1 0.5\" pathLength=\"36\"", same, s));
   EXPECT_NEAR(s.dashes[0], 1.0, 1e-6);
-  Lowered bad;  // a pathLength that is not positive is an error: no scaling
-  ASSERT_TRUE(OneStroke("stroke-dasharray=\"1 0.5\" pathLength=\"0\"", bad, s));
+  Lowered bad;  // a negative pathLength is an error: no scaling
+  ASSERT_TRUE(OneStroke("stroke-dasharray=\"1 0.5\" pathLength=\"-1\"", bad, s));
+  ASSERT_EQ(s.dash_count, (size_t) 2);
   EXPECT_NEAR(s.dashes[0], 1.0, 1e-6);
+  Lowered zero;  // one of zero scales by infinity: the first dash is longer than the path
+  ASSERT_TRUE(OneStroke("stroke-dasharray=\"1 0.5\" pathLength=\"0\"", zero, s));
+  EXPECT_EQ(s.dash_count, (size_t) 0);
 }

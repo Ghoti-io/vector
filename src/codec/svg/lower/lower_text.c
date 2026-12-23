@@ -2314,7 +2314,7 @@ done:
   return result;
 }
 
-static GSHGEOM_Result map_path(const GSHGEOM_Path * in, const GSHGEOM_Map * map, GSHGEOM_Path ** out) {
+GSHGEOM_Result gvec_lw_map_path(const GSHGEOM_Path * in, const GSHGEOM_Map * map, GSHGEOM_Path ** out) {
   GSHGEOM_Path * path = NULL;
   GSHGEOM_Result g = gshgeom_path_create(NULL, NULL, 2, &path);
   *out = NULL;
@@ -2893,7 +2893,7 @@ static GVEC_Result text_layout(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst
     GSHGEOM_Path * under_map = NULL;
     GSHGEOM_Result mr = GSHGEOM_OK;
     if (t.tpaths[k].mapped) {
-      mr = map_path(measured_path, &t.tpaths[k].map, &under_map);
+      mr = gvec_lw_map_path(measured_path, &t.tpaths[k].map, &under_map);
       if (mr == GSHGEOM_OK) {
         measured_path = under_map;
       }
@@ -2906,6 +2906,27 @@ static GVEC_Result text_layout(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst
       return mr == GSHGEOM_ERR_OOM ? GVEC_ERR_OOM : gvec_lw_refuse(ctx, e, GVEC_LOWER_TEXT, "the path of a textPath could not be measured");
     }
     t.tpaths[k].measured = held[k];
+    /* The author's length of the path scales a distance along it (SVG 2, 9.6.1); one of zero, by infinity: off the path, but for a zero. */
+    double wanted = 0;
+    bool declared = false;
+    if (!t.tpaths[k].percent) {
+      const GVEC_Svg_Instance * path_inst = NULL;
+      r = gvec_lw_instance_of(ctx, t.tpaths[k].path, &path_inst);
+      if (r == GVEC_OK && path_inst) {
+        r = gvec_lw_author_length(ctx, path_inst, &wanted, &declared);
+      }
+      if (r != GVEC_OK) {
+        return r;
+      }
+    }
+    if (declared) {
+      if (wanted > 0) {
+        t.tpaths[k].offset *= gshgeom_measured_length(held[k]) / wanted;
+      }
+      else if (t.tpaths[k].offset != 0) {
+        t.tpaths[k].offset = t.tpaths[k].offset > 0 ? 1e15 : -1e15;
+      }
+    }
   }
   /* Four glyphs for each character of the text, and room for the emphasis marks: up to a cluster of eight glyphs for each. The array is
    * allocated at the capacity the layout and the marks are bounded by, so the two cannot disagree. */

@@ -349,8 +349,7 @@ GVEC_Result gvec_lw_mask_of_element(gvec_lw_ctx * ctx, const GVEC_Svg_Instance *
   uint64_t saved_chain = ctx->chain;
   size_t saved_open = ctx->open;
   size_t saved_levels = ctx->levels;
-  bool saved_set = ctx->context_set;
-  const GVEC_Svg_Instance * saved_context_inst = ctx->context_inst;
+  bool saved_set = ctx->context.set;
   GSHGEOM_Map saved_item_local = ctx->item_local;
   bool saved_item_crisp = ctx->item_crisp;
   ctx->levels += 3;
@@ -358,13 +357,11 @@ GVEC_Result gvec_lw_mask_of_element(gvec_lw_ctx * ctx, const GVEC_Svg_Instance *
   ctx->open = 1;
   ctx->use_depth++;
   ctx->chain = hash2(saved_chain, mask->key);
-  ctx->context_set = false;
-  ctx->context_inst = NULL;
+  ctx->context.set = false;
   ctx->mask_stack[ctx->mask_depth++] = mask;
   r = gvec_lw_children(ctx, mask_inst, &content, clip);
   ctx->mask_depth--;
-  ctx->context_set = saved_set;
-  ctx->context_inst = saved_context_inst;
+  ctx->context.set = saved_set;
   ctx->item_local = saved_item_local;
   ctx->item_crisp = saved_item_crisp;
   ctx->chain = saved_chain;
