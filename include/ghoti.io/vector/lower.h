@@ -111,7 +111,7 @@ typedef enum GVEC_Lower_Reason {
   GVEC_LOWER_TRANSFORM_BOX,            ///< A `transform` whose percentages are of a bounding box.
   GVEC_LOWER_EMBEDDED_CONTENT,         ///< `audio`, `video`, `canvas` or `iframe`.
   GVEC_LOWER_VECTOR_EFFECT,            ///< A `vector-effect` the static rendering model does not have.
-  GVEC_LOWER_STYLESHEET,               ///< A `style` element with rules in it: the library applies no style sheet yet.
+  GVEC_LOWER_STYLESHEET,               ///< A `style` element whose sheet cannot be applied, such as one with an `@import` that no resolver supplies.
   GVEC_LOWER_REASON_COUNT              ///< One past the last reason; not a reason.
 } GVEC_Lower_Reason;
 

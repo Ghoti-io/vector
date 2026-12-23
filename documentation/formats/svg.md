@@ -44,9 +44,13 @@ implementations disagree, with the reason. It grows with each part of SVG that i
 
 ## Not read
 
-Script, SMIL and CSS animation, `foreignObject`, and anything outside the file (external
-references, fonts, images, style sheets) are not read. Each will be refused with its element and
-line when the document is built.
+Scripts are never run. `audio`, `video`, `canvas` and `iframe` are refused with their element and line.
+
+Nothing outside the file is fetched. Fonts, an image root and a resolver for other files are the caller's to give, in
+`GVEC_Lower_Options`, and so is a callback that draws the content of a `foreignObject`. What needs one that was not given is
+refused; `refusals.md` lists every case.
+
+SMIL and CSS animations are applied only when a lowering asks for the document at a time.
 
 ## The typed document
 
@@ -74,8 +78,8 @@ line when the document is built.
 ## Style
 
 * **The cascade is CSS's.** A presentation attribute is a declaration of specificity zero ahead of every rule, `style` is
-  the element's own declaration block, and a declaration that is not valid is dropped and reported. A `<style>` element is
-  not read yet.
+  the element's own declaration block, and a declaration that is not valid is dropped and reported. The rules of `<style>`
+  elements, of the sheets they import through the caller's resolver, and of sheets the caller adds take part in it.
 * **Inheritance follows what is drawn.** An element drawn by a `use` inherits from the `use`, not from where it is written
   (SVG 2, 5.6), so a style is read for an *instance* of an element.
 * **Lengths** are user units: `1in` is 96, `1cm` is 96 / 2.54, and a percentage is of the width, the height or the
@@ -88,9 +92,7 @@ line when the document is built.
   are of the nearest viewport; with another box they wait for the bounding box.
 * **A reference that closes a cycle** through a property is cut and reported; a reference to nothing is the fallback that
   follows it, else `none`, and is reported.
-* **Not read:** `d` as a CSS property (the typed attribute is used), the `<style>` element and selectors, 3D transforms,
-  `lab()`/`lch()`/`oklab()`/`oklch()`/`color-mix()`, system colors other than `Canvas` and `CanvasText`, `ex`/`ch` from a
-  real font, and `filter` and `mask` beyond reading their references.
+* **Not read:** 3D transforms, which refuse their element, and `ex` and `ch` from a real font: each is half an em.
 
 `properties.md` states where the registry's definition of each property comes from.
 
@@ -143,11 +145,8 @@ line when the document is built.
 * **Arcs and the named shapes**: an elliptical arc is the geometry library's exact arc, built in endpoint form from the segment as
   written (SVG 2, 9.5.1 owns the radius correction). `rect`, `circle` and `ellipse` are its named primitives: SVG 2's rules for
   `auto`, negative and over-large `rx` and `ry`, and for a size of zero, are applied here and the resolved numbers are handed on.
-* **Refusals** are listed, with what lifts each, in `refusals.md`. `clip-path` naming a `clipPath` or a basic shape,
-  `mask`, `filter` and `mix-blend-mode` refuse the element that carries them, whole; `clip-path: url(#nothing)` is ignored, as
-  SVG 2 says (a reference that names nothing leaves the property unspecified), and a `mask` or `filter` that names nothing is
-  refused, because the specifications and the browsers disagree on what to draw.
+* **Refusals** are listed, with what lifts each, in `refusals.md`. An element that carries a
+  `clip-path`, `mask` or `filter` that cannot be drawn is refused whole. One that names nothing in the document is ignored,
+  and the element is drawn without it.
 * **The scene's limits** (levels of nodes, open groups, nested pictures, items, expansion and nodes) hold the drawing to
   what the scene will publish, in both forms; an element that does not fit is refused with `limit`.
-* **Not read here:** the `refX` and `refY` of a `symbol`, `transform-box` other than `view-box` on an element with a
-  percentage (refused), and the `d` property in CSS (the typed attribute is the path).
