@@ -151,6 +151,19 @@ GVEC_Result gvec_probe(GVEC_Stream * stream, const GVEC_Limits * limits, GVEC_Pr
   return GVEC_OK;
 }
 
+/* Whether every link parameter has a name and a value. */
+static bool parameters_ok(const GVEC_Load_Options * options) {
+  if (options->parameter_count && !options->parameters) {
+    return false;
+  }
+  for (size_t i = 0; i < options->parameter_count; i++) {
+    if (!options->parameters[i].name || !options->parameters[i].value) {
+      return false;
+    }
+  }
+  return true;
+}
+
 GVEC_Result gvec_doc_load(
     GVEC_Stream * stream, const GVEC_Load_Options * options, GVEC_Diagnostics * diagnostics, GVEC_Doc ** out_doc) {
   GVEC_Limits resolved;
@@ -180,6 +193,9 @@ GVEC_Result gvec_doc_load(
     if (!(options->viewport_width >= 0 && options->viewport_width <= 1e9) ||
         !(options->viewport_height >= 0 && options->viewport_height <= 1e9) ||
         (unsigned) options->color_scheme >= GVEC_COLOR_SCHEME_COUNT) {
+      return GVEC_ERR_INVALID;
+    }
+    if (!parameters_ok(options)) {
       return GVEC_ERR_INVALID;
     }
   }
@@ -265,6 +281,9 @@ GVEC_Result gvec_doc_load_tree(const GMARK_Tree_Node * svg, const GVEC_Load_Opti
     }
     if (!(options->viewport_width >= 0 && options->viewport_width <= 1e9) || !(options->viewport_height >= 0 && options->viewport_height <= 1e9) ||
         (unsigned) options->color_scheme >= GVEC_COLOR_SCHEME_COUNT) {
+      return GVEC_ERR_INVALID;
+    }
+    if (!parameters_ok(options)) {
       return GVEC_ERR_INVALID;
     }
   }
@@ -399,4 +418,12 @@ GVEC_Result gvec_doc_size(const GVEC_Doc * doc, double * width, double * height)
     return GVEC_ERR_UNSUPPORTED;
   }
   return doc->codec->size(doc, width, height);
+}
+
+GVEC_Result gvec_doc_natural_size(const GVEC_Doc * doc, GVEC_Natural_Size * out) {
+  if (!doc || !out) {
+    return GVEC_ERR_INVALID;
+  }
+  memset(out, 0, sizeof *out);
+  return doc->codec == &gvec_svg_codec ? gvec_svg_doc_natural_size(doc, out) : GVEC_ERR_UNSUPPORTED;
 }

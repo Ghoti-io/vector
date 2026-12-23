@@ -92,6 +92,12 @@ typedef struct gvec_svg_engine {
   double viewport_width, viewport_height;
   GVEC_Color_Scheme color_scheme;
   size_t max_custom_expansion;
+  /* An engine that is not in the cache: who answers its environment (gvec_svg_engine_make_private()). */
+  void * font_user;
+  bool (*metric)(void * user, const GMARK_CSS_Font_Query * query, GMARK_CSS_Font_Metric metric, double * px);
+  bool (*line_height)(void * user, const GMARK_CSS_Font_Query * query, double * px);
+  const GVEC_Link_Parameter * parameters; ///< The document's, whose memory they are in.
+  size_t parameter_count;
   const GVEC_Allocator * allocator;
   bool shared;                     ///< In the cache (and owned by it while it is there).
   size_t references;               ///< Contexts using it, plus one while it is in the cache. Guarded by the cache's lock when `shared`.
@@ -106,9 +112,14 @@ typedef struct gvec_svg_font_hooks {
   struct gvec_svg_engine * reuse; ///< A private engine already made for these fonts (a nested lowering shares its parent's), or NULL.
 } gvec_svg_font_hooks;
 
-/** An engine that is the caller's alone, its font units answered by @p hooks: not in the cache, which holds engines that know no fonts. */
+/** The link parameters of a document (GVEC_Load_Options::parameters); NULL for none. */
+GVEC_INTERNAL_API const GVEC_Link_Parameter * gvec_svg_parameters(const GVEC_Svg_Document * document, size_t * count);
+
+/** An engine that is the caller's alone, its font units answered by @p hooks (NULL: none) and its environment variables by the link parameters of
+ *  @p document, which outlives it: not in the cache, which holds engines that know no fonts and no document. */
 GVEC_INTERNAL_API GVEC_Result gvec_svg_engine_make_private(const GVEC_Allocator * allocator, double viewport_width, double viewport_height,
-    GVEC_Color_Scheme scheme, size_t max_custom_expansion, const gvec_svg_font_hooks * hooks, gvec_svg_engine ** out);
+    GVEC_Color_Scheme scheme, size_t max_custom_expansion, const gvec_svg_font_hooks * hooks, const GVEC_Svg_Document * document,
+    gvec_svg_engine ** out);
 
 /** gvec_svg_style_context_new() with @p hooks (NULL: none, the context shares the cached engine). */
 GVEC_INTERNAL_API GVEC_Result gvec_svg_style_context_new_with_fonts(const GVEC_Svg_Document * document, GVEC_Diagnostics * diagnostics,
@@ -120,6 +131,13 @@ GVEC_INTERNAL_API void gvec_svg_style_set_time(GVEC_Svg_Style_Context * context,
 
 /** The options' animation for a style computation of the context, or NULL when the context is static (svg_anim_style.c). */
 GVEC_INTERNAL_API const GMARK_CSS_Style_Animation * gvec_svg_style_animation(GVEC_Svg_Style_Context * context);
+
+/**
+ * The size of an element whose `width` and `height` are attributes and not properties (a nested `svg`, a `symbol`, a `use`: SVG 2, 6.6), as the
+ * declaration that puts the attribute above whatever a style says: `name:value!important`, `auto` for an attribute that is absent or not a length.
+ * *out is NULL while an animation of the attribute applies, which then gives the value.
+ */
+GVEC_INTERNAL_API GVEC_Result gvec_svg_size_declaration(GVEC_Svg_Style_Context * context, const GVEC_Svg_Element * e, const char * name, const char ** out);
 
 /** Free what the animation of a context holds. */
 GVEC_INTERNAL_API void gvec_svg_style_animation_free(GVEC_Svg_Style_Context * context);
@@ -261,13 +279,14 @@ GVEC_INTERNAL_API GVEC_Result gvec_svg_style_sheets(GVEC_Svg_Style_Context * con
 GVEC_INTERNAL_API const GVEC_Svg_Element * gvec_svg_style_sheet_refused(const GVEC_Svg_Style_Context * context, const char ** why);
 
 /** The most declarations of the user agent style sheet that match one element. */
-#define GVEC_SVG_UA_MAX 6
+#define GVEC_SVG_UA_MAX 10
 
 /**
  * The declarations of the user agent style sheet of SVG 2 that match the instance's element (svg_ua.c), in the sheet's order, each a
  * declaration list of one declaration; static strings. Returns how many.
  */
-GVEC_INTERNAL_API size_t gvec_svg_ua_declarations(const GVEC_Svg_Instance * instance, const char * out[GVEC_SVG_UA_MAX]);
+GVEC_INTERNAL_API size_t gvec_svg_ua_declarations(const GVEC_Svg_Document * document, const GVEC_Svg_Instance * instance,
+    const char * out[GVEC_SVG_UA_MAX]);
 
 /**
  * An instance of `target`, an element that `use_instance` (of `use_context`) instantiates, made and styled by `context`. They are the same

@@ -278,6 +278,15 @@ static gvec_svg_parse_status parse_data(const char * s, size_t n, const gvec_svg
     gvec_svg_parse_error * err) {
   const char * body = s + 5;
   size_t length = n - 5, comma = 0;
+  const char * hash = memchr(body, '#', length);
+  const char * fragment = NULL;
+  if (hash) {
+    fragment = gvec_arena_strndup(ctx->arena, hash + 1, length - (size_t) (hash + 1 - body));
+    if (!fragment) {
+      return GVEC_SVG_PARSE_OOM;
+    }
+    length = (size_t) (hash - body);
+  }
   while (comma < length && body[comma] != ',') {
     comma++;
   }
@@ -344,6 +353,7 @@ static gvec_svg_parse_status parse_data(const char * s, size_t n, const gvec_svg
   out->base64 = (uint8_t) base64;
   out->payload = payload;
   out->payload_length = length - comma - 1;
+  out->fragment = fragment;
   return GVEC_SVG_PARSE_OK;
 }
 

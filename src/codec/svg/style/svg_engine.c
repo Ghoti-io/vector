@@ -54,8 +54,40 @@ static void init_cache(void) {
   g_ready = GCU_MUTEX_CREATE(g_mutex) == 0;
 }
 
+/* What an environment asks, answered by the engine it is of: the caller's fonts and the document's link parameters. */
+
+static bool font_metric(void * user, const GMARK_CSS_Font_Query * query, GMARK_CSS_Font_Metric metric, double * px) {
+  const gvec_svg_engine * engine = user;
+  return engine->metric(engine->font_user, query, metric, px);
+}
+
+static bool normal_line_height(void * user, const GMARK_CSS_Font_Query * query, double * px) {
+  const gvec_svg_engine * engine = user;
+  return engine->line_height(engine->font_user, query, px);
+}
+
+static bool env_variable(void * user, const GMARK_CSS_String * name, const uint32_t * indices, size_t index_count, GMARK_CSS_String * out) {
+  const gvec_svg_engine * engine = user;
+  (void) indices;
+  for (size_t i = index_count ? 0 : engine->parameter_count; i-- > 0;) {
+    const GVEC_Link_Parameter * p = &engine->parameters[i];
+    if (strlen(p->name) == name->length && memcmp(p->name, name->data, name->length) == 0) {
+      out->data = p->value;
+      out->length = strlen(p->value);
+      return true;
+    }
+  }
+  return false;
+}
+
+const GVEC_Link_Parameter * gvec_svg_parameters(const GVEC_Svg_Document * document, size_t * count) {
+  const GVEC_Svg_Document * base = document->base ? document->base : document;
+  *count = base->parameter_count;
+  return base->parameter_count ? base->parameters : NULL;
+}
+
 static GVEC_Result build(const GVEC_Allocator * allocator, double w, double h, GVEC_Color_Scheme scheme, size_t expansion,
-    const gvec_svg_font_hooks * hooks, gvec_svg_engine ** out) {
+    const gvec_svg_font_hooks * hooks, const GVEC_Svg_Document * document, gvec_svg_engine ** out) {
   gvec_svg_engine * engine = gvec_alloc(allocator, sizeof *engine);
   if (!engine) {
     return GVEC_ERR_OOM;
@@ -75,10 +107,17 @@ static GVEC_Result build(const GVEC_Allocator * allocator, double w, double h, G
   /* The callbacks ignore their `user`: an engine is shared, and knows nothing of any document. */
   gvec_svg_element_interface(&engine->table, NULL);
   gvec_svg_environment(&engine->env, w, h, scheme, NULL);
+  engine->env.user = engine;
   if (hooks) {
-    engine->env.user = hooks->user;
-    engine->env.font_metric = hooks->metric;
-    engine->env.normal_line_height = hooks->line_height;
+    engine->font_user = hooks->user;
+    engine->metric = hooks->metric;
+    engine->line_height = hooks->line_height;
+    engine->env.font_metric = hooks->metric ? font_metric : NULL;
+    engine->env.normal_line_height = hooks->line_height ? normal_line_height : NULL;
+  }
+  engine->parameters = document ? gvec_svg_parameters(document, &engine->parameter_count) : NULL;
+  if (engine->parameters) {
+    engine->env.env_variable = env_variable;
   }
   GMARK_CSS_Compute_Options options = gmark_css_compute_options_default();
   options.allocator = allocator;
@@ -118,11 +157,11 @@ static bool is_default(const GVEC_Allocator * allocator) {
 GVEC_Result gvec_svg_engine_acquire(const GVEC_Allocator * allocator, double w, double h, GVEC_Color_Scheme scheme, size_t expansion,
     gvec_svg_engine ** out) {
   if (!is_default(allocator)) {
-    return build(allocator, w, h, scheme, expansion, NULL, out);
+    return build(allocator, w, h, scheme, expansion, NULL, NULL, out);
   }
   gcu_once(&g_once, init_cache);
   if (!g_ready) {
-    return build(NULL, w, h, scheme, expansion, NULL, out);
+    return build(NULL, w, h, scheme, expansion, NULL, NULL, out);
   }
   GCU_MUTEX_LOCK(g_mutex);
   gvec_svg_engine * found = find(w, h, scheme, expansion);
@@ -135,7 +174,7 @@ GVEC_Result gvec_svg_engine_acquire(const GVEC_Allocator * allocator, double w, 
   GCU_MUTEX_UNLOCK(g_mutex);
   /* Built outside the lock: another thread may build the same one, and one of them is then dropped below. */
   gvec_svg_engine * made = NULL;
-  GVEC_Result r = build(NULL, w, h, scheme, expansion, NULL, &made);
+  GVEC_Result r = build(NULL, w, h, scheme, expansion, NULL, NULL, &made);
   if (r != GVEC_OK) {
     return r;
   }
@@ -178,14 +217,17 @@ GVEC_Result gvec_svg_engine_acquire(const GVEC_Allocator * allocator, double w, 
 }
 
 GVEC_Result gvec_svg_engine_make_private(const GVEC_Allocator * allocator, double w, double h, GVEC_Color_Scheme scheme, size_t expansion,
-    const gvec_svg_font_hooks * hooks, gvec_svg_engine ** out) {
-  if (hooks && hooks->reuse && !hooks->reuse->shared) {
+    const gvec_svg_font_hooks * hooks, const GVEC_Svg_Document * document, gvec_svg_engine ** out) {
+  size_t count = 0;
+  /* An image is embedded with link parameters of its own, or with none. */
+  const bool same = !document->image || hooks == NULL || hooks->reuse == NULL || hooks->reuse->parameters == gvec_svg_parameters(document, &count);
+  if (hooks && hooks->reuse && !hooks->reuse->shared && same) {
     /* The same lowering's, on one thread: its nested documents ask the same fonts, and their instances are read through the parent's engine. */
     hooks->reuse->references++;
     *out = hooks->reuse;
     return GVEC_OK;
   }
-  return build(is_default(allocator) ? NULL : allocator, w, h, scheme, expansion, hooks, out);
+  return build(is_default(allocator) ? NULL : allocator, w, h, scheme, expansion, hooks, document, out);
 }
 
 void gvec_svg_engine_release(gvec_svg_engine * engine) {

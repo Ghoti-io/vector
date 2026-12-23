@@ -53,6 +53,15 @@ inline void LoadSvg(const std::string & svg, Loaded & out, double viewport_width
   gvec_stream_destroy(stream);
 }
 
+/** Load SVG text with the options. */
+inline void LoadSvgWith(const std::string & svg, Loaded & out, const GVEC_Load_Options & options) {
+  std::vector<unsigned char> bytes = Bytes(svg);
+  GVEC_Stream * stream = nullptr;
+  ASSERT_EQ(gvec_stream_create_memory(bytes.data(), bytes.size(), &stream), GVEC_OK);
+  out.result = gvec_doc_load(stream, &options, &out.diagnostics, &out.doc);
+  gvec_stream_destroy(stream);
+}
+
 /** The text of a document: the root element with the namespace, and `body` inside it. */
 inline std::string Svg(const std::string & attributes, const std::string & body) {
   return "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" " + attributes + ">" + body + "</svg>";

@@ -671,3 +671,102 @@ TEST(Load, AUrlFragmentSelectsAView) {
   EXPECT_EQ(FragmentHash(whole, "nothing"), FragmentHash(whole, nullptr));
   EXPECT_NE(FragmentHash(whole, "v"), FragmentHash(whole, nullptr));
 }
+
+namespace {
+struct Fragment {
+  const char * root; // the attributes of the root
+  const char * fragment;
+  double width, height, ratio; // the natural size; -1 for none
+  const char * box;            // the viewBox in effect: the document's hash is that of one that has it, "" for the root as it was
+};
+
+GVEC_Natural_Size NaturalOf(const std::string & svg, const char * fragment) {
+  GVEC_Load_Options options;
+  std::memset(&options, 0, sizeof options);
+  options.fragment = fragment;
+  GVEC_Stream * stream = nullptr;
+  EXPECT_EQ(gvec_stream_create_memory(svg.data(), svg.size(), &stream), GVEC_OK);
+  GVEC_Doc * doc = nullptr;
+  EXPECT_EQ(gvec_doc_load(stream, &options, nullptr, &doc), GVEC_OK) << svg;
+  GVEC_Natural_Size size;
+  std::memset(&size, 0, sizeof size);
+  EXPECT_EQ(gvec_doc_natural_size(doc, &size), GVEC_OK);
+  gvec_doc_free(doc);
+  gvec_stream_destroy(stream);
+  return size;
+}
+
+std::string RootWith(const std::string & attributes) {
+  return "<svg xmlns=\"http://www.w3.org/2000/svg\"" + (attributes.empty() ? "" : " " + attributes) +
+      "><view id=\"v\" viewBox=\"0 0 30 10\"/><view id=\"a b\" viewBox=\"0 0 7 1\"/></svg>";
+}
+} // namespace
+
+// SVG 2, 16.3 "SVG fragment identifiers", and Media Fragments URI 1.0, 4.2.2.
+TEST(Load, AFragmentIsReadAsTheGrammarSays) {
+  const char * const sized = "width=\"40\" height=\"20\"";
+  const char * const boxed = "viewBox=\"0 0 8 2\"";
+  const Fragment rows[] = {
+      {boxed, "", -1, -1, 4, ""},
+      {boxed, "v", -1, -1, 3, "0 0 30 10"},
+      {boxed, "a%20b", -1, -1, 7, "0 0 7 1"},
+      {boxed, "v:~:text=x", -1, -1, 3, "0 0 30 10"},
+      {boxed, "svgView(viewBox(0,0,50,10))", -1, -1, 5, "0 0 50 10"},
+      {boxed, "svgView(viewBox(0%2C0%2C50%2C10))", -1, -1, 5, "0 0 50 10"},
+      {boxed, "svgView(viewBox(0,0,50,10)", -1, -1, 4, ""},
+      {boxed, "svgView(nonsense(1))", -1, -1, 4, ""},
+      {boxed, "xywh=1,0,5,1", -1, -1, 5, "1 0 5 1"},
+      {boxed, "xywh=pixel:1,0,5,1", -1, -1, 5, "1 0 5 1"},
+      {sized, "xywh=10,5,20,5", 40, 20, 2, "10 5 20 5"},
+      {sized, "xywh=30,5,20,5", 40, 20, 2, "30 5 10 5"},
+      {sized, "xywh=percent:25,50,50,25", 40, 20, 2, "10 10 20 5"},
+      {sized, "xywh=1,1,2,2&xywh=10,5,20,5", 40, 20, 2, "10 5 20 5"},
+      {sized, "xywh=10,5,20,5&xywh=1,1,0,2", 40, 20, 2, "10 5 20 5"},
+      {sized, "xywh=41,0,5,5", 40, 20, 2, ""},
+      {sized, "xywh=em:1,1,2,2", 40, 20, 2, ""},
+      {"width=\"40\"", "", 40, -1, -1, ""},
+      {"width=\"40\" viewBox=\"0 0 8 2\"", "", 40, -1, 4, ""},
+      {"width=\"0\" height=\"50\" viewBox=\"0 0 1 1\"", "", 0, 50, 1, ""},
+      {"width=\"50%\" height=\"50\"", "", -1, 50, -1, ""},
+  };
+  for (const Fragment & r : rows) {
+    const std::string svg = RootWith(r.root);
+    const std::string name = std::string(r.root) + " #" + r.fragment;
+    const GVEC_Natural_Size size = NaturalOf(svg, *r.fragment ? r.fragment : nullptr);
+    EXPECT_EQ(size.has_width, r.width >= 0) << name;
+    EXPECT_EQ(size.has_height, r.height >= 0) << name;
+    EXPECT_EQ(size.has_ratio, r.ratio >= 0) << name;
+    EXPECT_DOUBLE_EQ(size.has_width ? size.width : -1, r.width) << name;
+    EXPECT_DOUBLE_EQ(size.has_height ? size.height : -1, r.height) << name;
+    EXPECT_DOUBLE_EQ(size.has_ratio ? size.ratio : -1, r.ratio) << name;
+    EXPECT_EQ(FragmentHash(svg, r.fragment) == FragmentHash(svg, nullptr), !*r.box) << name;
+  }
+  GVEC_Natural_Size size;
+  EXPECT_EQ(gvec_doc_natural_size(nullptr, &size), GVEC_ERR_INVALID);
+}
+
+// CSS Linked Parameters 1.
+TEST(Load, LinkParametersAreCopiedAndChecked) {
+  const std::string svg = "<svg xmlns=\"http://www.w3.org/2000/svg\"/>";
+  const auto load = [&svg](const GVEC_Link_Parameter * parameters, size_t count) {
+    GVEC_Load_Options options;
+    std::memset(&options, 0, sizeof options);
+    options.parameters = parameters;
+    options.parameter_count = count;
+    GVEC_Stream * stream = nullptr;
+    EXPECT_EQ(gvec_stream_create_memory(svg.data(), svg.size(), &stream), GVEC_OK);
+    GVEC_Doc * doc = nullptr;
+    const GVEC_Result r = gvec_doc_load(stream, &options, nullptr, &doc);
+    gvec_doc_free(doc);
+    gvec_stream_destroy(stream);
+    return r;
+  };
+  const GVEC_Link_Parameter good[] = {{"--a", "1"}, {"color", ""}};
+  const GVEC_Link_Parameter no_name[] = {{nullptr, "1"}};
+  const GVEC_Link_Parameter no_value[] = {{"--a", nullptr}};
+  EXPECT_EQ(load(good, 2), GVEC_OK);
+  EXPECT_EQ(load(nullptr, 0), GVEC_OK);
+  EXPECT_EQ(load(nullptr, 1), GVEC_ERR_INVALID);
+  EXPECT_EQ(load(no_name, 1), GVEC_ERR_INVALID);
+  EXPECT_EQ(load(no_value, 1), GVEC_ERR_INVALID);
+}

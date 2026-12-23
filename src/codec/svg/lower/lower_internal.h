@@ -801,7 +801,14 @@ typedef struct gvec_lw_image {
   GVEC_Doc * svg;                    ///< The SVG document (held by the context), or NULL for a raster.
   const char * uri;                  ///< An SVG document that came from the resolver: its resolved url (the resolver state's), which its own references are resolved against; else NULL.
   uint64_t source_hash;              ///< An SVG document: the hash of its bytes, which the context that lowers it keeps (an image of the same bytes inside it is a recursion).
-  double width, height;              ///< The intrinsic size: a raster's pixels, a document's used size (or, with a viewBox and no size, the viewBox's).
+  double width, height;              ///< The intrinsic size: a raster's pixels, a document's used size (or, with a viewBox and no size, the viewBox's); after gvec_lw_image_fit(), a document's size where it is drawn.
+  double aspect_width, aspect_height; ///< An SVG document: its viewBox's size, else its natural size when it has both; 0 for none, when it takes any shape.
+  const unsigned char * bytes;       ///< An SVG document: its bytes (the context's or the resolver state's), which are loaded again at the size it is drawn at.
+  size_t size;
+  const char * fragment;             ///< An SVG document: the fragment of its URL, or NULL.
+  const GVEC_Link_Parameter * parameters; ///< An SVG document: the link parameters its element and its URL pass it (the context's).
+  size_t parameter_count;
+  bool fitted;                       ///< gvec_lw_image_fit() has been called.
 } gvec_lw_image;
 
 /**
@@ -858,6 +865,26 @@ GVEC_INTERNAL_API GVEC_Result gvec_lw_image_load(gvec_lw_ctx * ctx, const GVEC_S
  * the problems are reported for. The decoded image is the context's to hold; a repeated use is decoded again.
  */
 GVEC_INTERNAL_API GVEC_Result gvec_lw_image_load_url(gvec_lw_ctx * ctx, const GVEC_Svg_Element * e, const char * url, gvec_lw_image_state * state, gvec_lw_image * out);
+
+/**
+ * Lay out an SVG document that an element shows in `width` by `height` under `par`: its size becomes the one its viewBox (or its natural size, when it has
+ * none) has there, and a document with neither takes the whole. Its own root's `preserveAspectRatio` is not read (SVG 2, "The image element"). A
+ * raster is as it was.
+ */
+GVEC_INTERNAL_API void gvec_lw_image_fit(gvec_lw_image * image, const GVEC_Svg_Preserve_Aspect_Ratio * par, double width, double height);
+
+/** The author's length of a path, its `path-length` (SVG 2 draft, 9.6.2); `*given` false for `none`. */
+GVEC_INTERNAL_API GVEC_Result gvec_lw_author_length(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, double * length, bool * given);
+
+/**
+ * The link parameters an element passes what it names (CSS Linked Parameters 1), the context's: its `link-parameters`, then those of the directive in
+ * `fragment`, which may be NULL. `*refused` says that one of them cannot be worked out: the element is refused (reported) rather than drawn without it.
+ */
+GVEC_INTERNAL_API GVEC_Result gvec_lw_link_parameters(gvec_lw_ctx * ctx, const GVEC_Svg_Element * e, const char * fragment,
+    const GVEC_Link_Parameter ** out, size_t * count, bool * refused);
+
+/** The document of an SVG image, laid out in the image's size and held by the context; NULL when there is none (reported). */
+GVEC_INTERNAL_API GVEC_Result gvec_lw_image_document(gvec_lw_ctx * ctx, const GVEC_Svg_Element * e, const gvec_lw_image * image, GVEC_Doc ** out);
 
 /** Free what the context kept of the images (not the resources: the context holds those). */
 GVEC_INTERNAL_API void gvec_lw_image_cache_free(gvec_lw_ctx * ctx);

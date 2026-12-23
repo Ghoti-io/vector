@@ -29,6 +29,7 @@
 #include <string.h>
 
 #include "../svg_internal.h"
+#include "../style/svg_used.h"
 #include "lower_internal.h"
 
 GVEC_Result gvec_lw_check_options(const GVEC_Lower_Options * options) {
@@ -121,6 +122,57 @@ GVEC_Result gvec_svg_doc_size(const GVEC_Doc * doc, double * width, double * hei
   GVEC_Result r = gvec_lw_begin(&ctx, doc, NULL, store, NULL);
   if (r == GVEC_OK) {
     r = gvec_lw_root_size(&ctx, width, height);
+    gvec_lw_end(&ctx);
+  }
+  gshscene_store_destroy(store);
+  return r;
+}
+
+/* A width or a height that is a length, and not `auto` nor of a percentage. */
+static GVEC_Result natural_side(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * root, GVEC_Svg_Property property, bool * has, double * out) {
+  bool is_auto = true, percent = false;
+  double v = 0;
+  GVEC_Result r = gvec_svg_has_percentage(ctx->style, root, property, &percent);
+  if (r == GVEC_OK && !percent) {
+    r = gvec_svg_used_length(ctx->style, root, property, &v, &is_auto);
+  }
+  *has = r == GVEC_OK && !is_auto && v >= 0 && v <= 1e9;
+  *out = *has ? v : 0;
+  return r == GVEC_ERR_UNSUPPORTED ? GVEC_OK : r;
+}
+
+GVEC_Result gvec_svg_doc_natural_size(const GVEC_Doc * doc, GVEC_Natural_Size * out) {
+  GSHSCENE_Store * store = NULL;
+  GSHSCENE_Result sr = gshscene_store_create(NULL, NULL, &store);
+  if (sr != GSHSCENE_OK) {
+    return sr == GSHSCENE_ERR_OOM ? GVEC_ERR_OOM : GVEC_ERR_INTERNAL;
+  }
+  gvec_lw_ctx ctx;
+  memset(out, 0, sizeof *out);
+  GVEC_Result r = gvec_lw_begin(&ctx, doc, NULL, store, NULL);
+  if (r == GVEC_OK) {
+    const GVEC_Svg_Instance * root = NULL;
+    r = gvec_lw_sheets(&ctx);
+    if (r == GVEC_OK && !(root = gvec_svg_instance_root(ctx.style))) {
+      r = GVEC_ERR_OOM;
+    }
+    if (r == GVEC_OK) {
+      r = natural_side(&ctx, root, GVEC_SVG_PROP_WIDTH, &out->has_width, &out->width);
+    }
+    if (r == GVEC_OK) {
+      r = natural_side(&ctx, root, GVEC_SVG_PROP_HEIGHT, &out->has_height, &out->height);
+    }
+    if (r == GVEC_OK) {
+      GVEC_Svg_View_Box box;
+      if (out->width > 0 && out->height > 0) {
+        out->has_ratio = true;
+        out->ratio = out->width / out->height;
+      }
+      else if (gvec_svg_view_box_of(gvec_svg_instance_element(root), &box) && box.width > 0 && box.height > 0) {
+        out->has_ratio = true;
+        out->ratio = box.width / box.height;
+      }
+    }
     gvec_lw_end(&ctx);
   }
   gshscene_store_destroy(store);

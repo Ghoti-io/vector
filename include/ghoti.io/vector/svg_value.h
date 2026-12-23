@@ -160,8 +160,9 @@ typedef struct GVEC_Svg_Data_Uri {
   const char * media_type;   ///< As written, lower-cased; empty when omitted (the default is text/plain;charset=US-ASCII).
   const char * parameters;   ///< The parameters between the media type and the comma, without `base64`, as written.
   uint8_t base64;            ///< 1 when `;base64` ended the header.
-  const char * payload;      ///< The data after the comma, as written (percent-encoded or base64).
+  const char * payload;      ///< The data after the comma, as written (percent-encoded or base64), up to the URL's fragment.
   size_t payload_length;
+  const char * fragment;     ///< The URL's fragment, as written, without its `#` (the first `#` of a URL begins it); NULL for none.
 } GVEC_Svg_Data_Uri;
 
 /** A reference attribute. */

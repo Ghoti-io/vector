@@ -131,6 +131,58 @@ static bool valid_for(const GMARK_CSS_Registry * registry, const char * name, si
   return valid;
 }
 
+/* Whether a computation of the element's style applies an animation of this attribute now. */
+static bool attribute_animated(GVEC_Svg_Style_Context * context, const GVEC_Svg_Element * e, const char * name) {
+  size_t n = 0;
+  const gvec_anim_effect * list = context->animated ? gvec_anim_effects_of(context->document, e, &n) : NULL;
+  for (size_t i = 0; i < n; i++) {
+    if (strcmp(list[i].attribute, name) == 0) {
+      return true;
+    }
+  }
+  return false;
+}
+
+GVEC_Result gvec_svg_size_declaration(GVEC_Svg_Style_Context * context, const GVEC_Svg_Element * e, const char * name, const char ** out) {
+  *out = NULL;
+  if (attribute_animated(context, e, name)) {
+    return GVEC_OK;
+  }
+  const size_t name_length = strlen(name);
+  const GVEC_Svg_Attribute * a = gvec_svg_element_find_attribute(e, name);
+  size_t length = 0;
+  const char * text = a ? gvec_svg_attribute_raw(a, &length) : NULL;
+  if (text) {
+    text = with_px(&context->arena, text, length, &length);
+    if (!text) {
+      return GVEC_ERR_OOM;
+    }
+    GMARK_CSS_Property_Value parsed;
+    GMARK_CSS_Status st = gmark_css_parse_property_text(context->engine->reg.registry, name, name_length, text, length, NULL, &parsed);
+    const bool valid = st == GMARK_CSS_OK && parsed.outcome == GMARK_CSS_PROP_RESULT_VALID;
+    gmark_css_property_value_free(&parsed);
+    if (st == GMARK_CSS_E_OOM) {
+      return GVEC_ERR_OOM;
+    }
+    text = valid ? text : NULL;
+  }
+  if (!text) {
+    text = "auto";
+    length = 4;
+  }
+  static const char important[] = "!important";
+  char * made = gvec_arena_alloc(&context->arena, name_length + 1 + length + sizeof important, 1);
+  if (!made) {
+    return GVEC_ERR_OOM;
+  }
+  memcpy(made, name, name_length);
+  made[name_length] = ':';
+  memcpy(made + name_length + 1, text, length);
+  memcpy(made + name_length + 1 + length, important, sizeof important);
+  *out = made;
+  return GVEC_OK;
+}
+
 /* One SMIL effect as markup's sampler takes it; false when a value is not one of the property (the effect then applies nothing). */
 static bool convert(GVEC_Svg_Style_Context * context, const GVEC_Svg_Element * e, const gvec_anim_effect * ef, size_t rank,
     GMARK_CSS_Script_Effect * out, bool * oom) {

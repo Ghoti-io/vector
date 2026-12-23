@@ -31,6 +31,8 @@
 
 #include "../../core/core_internal.h"
 #include "svg_doc.h"
+#include "svg_fragment.h"
+#include "svg_grammar.h"
 #include "svg_internal.h"
 
 /* A status of the XML parser that is one of our limits, as that field. */
@@ -162,55 +164,53 @@ static void drop_tree(GMARK_Tree_Document * tree) {
   }
 }
 
-/* The two attributes of the root a view gives. */
-static const char * const kViewAttributes[] = {"viewBox", "preserveAspectRatio"};
+/* Room for the four numbers of a viewBox. */
+#define VIEW_BOX_TEXT (4 * GVEC_SVG_NUMBER_TEXT + 4)
 
-/* The value of `name(...)` among the `;` separated parts of an `svgView(...)` fragment; false when it is not there. */
-static bool view_part(const char * spec, const char * name, const char ** value, size_t * length) {
-  size_t n = strlen(name);
-  for (const char * at = spec; at; at = strchr(at, ';'), at = at ? at + 1 : NULL) {
-    if (strncmp(at, name, n) == 0 && at[n] == '(') {
-      const char * end = strchr(at + n + 1, ')');
-      if (!end) {
-        return false;
-      }
-      *value = at + n + 1;
-      *length = (size_t) (end - *value);
-      return true;
-    }
+/* Give the root `box` for its viewBox; `text` holds the value. */
+static void give_view_box(gvec_svg_fragment * fragment, const GVEC_Svg_View_Box * box, char text[VIEW_BOX_TEXT]) {
+  const double v[4] = {box->x, box->y, box->width, box->height};
+  size_t n = 0;
+  for (size_t i = 0; i < 4; i++) {
+    n += gvec_svg_format_number(text + n, v[i], 17);
+    text[n++] = i < 3 ? ' ' : 0;
   }
-  return false;
+  gvec_svg_override * o = &fragment->view[fragment->view_count++];
+  memset(o, 0, sizeof *o);
+  o->name = "viewBox";
+  o->value = text;
+  o->length = n - 1;
 }
 
-/* The root attributes the URL fragment names (SVG 2, "Linking"): the `viewBox` and `preserveAspectRatio` of the `view`
- * element with that id, or those written in an `svgView(...)`. Returns how many; the values are the tree's or the
- * fragment's. Any other fragment gives none (`:target` is the build's). */
-static size_t select_view(const GMARK_Tree_Node * root, const char * fragment, gvec_svg_override view[2]) {
-  size_t count = 0;
-  const GMARK_Tree_Node * found = NULL;
-  bool written = strncmp(fragment, "svgView(", 8) == 0;
-  for (const GMARK_Tree_Node * node = root; node && !written && !found; node = gmark_tree_node_next_in_order(root, node, false)) {
-    GMARK_Tree_Attribute id;
-    if (gmark_tree_node_kind(node) == GMARK_TREE_KIND_ELEMENT && gmark_tree_element_is(node, GMARK_TREE_NS_SVG, "view")
-        && gmark_tree_element_get_attribute(node, NULL, "id", &id) && id.value_length == strlen(fragment)
-        && memcmp(id.value, fragment, id.value_length) == 0) {
-      found = node;
+/* What the load's fragment asks of the root. */
+static GVEC_Result read_view(GVEC_Doc * doc, GMARK_Tree_Node * root, const GMARK_Tree_Location * where, const GVEC_Limits * limits,
+    const GVEC_Load_Options * options, gvec_svg_fragment * out, char text[VIEW_BOX_TEXT]) {
+  GVEC_Result r = GVEC_OK;
+  memset(out, 0, sizeof *out);
+  if (options && options->fragment) {
+    r = gvec_svg_fragment_read(root, options->fragment, doc->allocator, out);
+  }
+  if (r == GVEC_OK && out->has_space) {
+    /* The part of the document it selects is of the size it has without one, which its style gives: it is loaded for that first. */
+    GVEC_Load_Options plain = *options;
+    GVEC_Natural_Size size;
+    GVEC_Svg_View_Box box;
+    plain.fragment = NULL;
+    plain.image = plain.fills_viewport = false;
+    r = gvec_svg_finish(doc, NULL, root, where, limits, &plain, NULL);
+    if (r == GVEC_OK) {
+      r = gvec_svg_doc_natural_size(doc, &size);
+      gvec_svg_free(doc);
+    }
+    if (r == GVEC_OK && gvec_svg_fragment_space(out, &size, &box)) {
+      give_view_box(out, &box, text);
     }
   }
-  for (size_t i = 0; i < 2; i++) {
-    GMARK_Tree_Attribute a;
-    memset(&view[count], 0, sizeof view[count]);
-    view[count].name = kViewAttributes[i];
-    if (written && view_part(fragment + 8, kViewAttributes[i], &view[count].value, &view[count].length)) {
-      count++;
-    }
-    else if (found && gmark_tree_element_get_attribute(found, NULL, kViewAttributes[i], &a)) {
-      view[count].value = a.value;
-      view[count].length = a.value_length;
-      count++;
-    }
+  if (r != GVEC_OK) {
+    gvec_free(doc->allocator, out->text);
+    out->text = NULL;
   }
-  return count;
+  return r;
 }
 
 /* The load after the parse: count and cap the elements, build the typed document from `root`, keep what is to be kept. `tree` is the parsed
@@ -265,8 +265,16 @@ static GVEC_Result gvec_svg_finish(GVEC_Doc * doc, GMARK_Tree_Document * tree, G
     }
   }
 
+  gvec_svg_fragment fragment;
+  char view_box[VIEW_BOX_TEXT];
+  GVEC_Result viewed = read_view(doc, root, where, limits, load_options, &fragment, view_box);
+  if (viewed != GVEC_OK) {
+    drop_tree(tree);
+    return viewed;
+  }
   svg = gvec_alloc(doc->allocator, sizeof(*svg));
   if (!svg) {
+    gvec_free(doc->allocator, fragment.text);
     drop_tree(tree);
     return GVEC_ERR_OOM;
   }
@@ -288,10 +296,9 @@ static GVEC_Result gvec_svg_finish(GVEC_Doc * doc, GMARK_Tree_Document * tree, G
   build.viewport_height = load_options ? load_options->viewport_height : 0;
   build.color_scheme = load_options ? load_options->color_scheme : GVEC_COLOR_SCHEME_LIGHT;
   build.rebuild = NULL;
-  build.target = load_options ? load_options->fragment : NULL;
-  gvec_svg_override view[2];
-  build.view = view;
-  build.view_count = build.target ? select_view(root, build.target, view) : 0;
+  build.target = fragment.target;
+  build.view = fragment.view;
+  build.view_count = fragment.view_count;
   GVEC_Result built = gvec_svg_build(root, elements, &build, doc->allocator, diagnostics, &svg->document);
   if (built == GVEC_OK && build.target) {
     size_t n = strlen(build.target);
@@ -303,12 +310,36 @@ static GVEC_Result gvec_svg_finish(GVEC_Doc * doc, GMARK_Tree_Document * tree, G
     gvec_svg_override * kept = gvec_arena_array(&svg->document->arena, build.view_count, sizeof *kept, 8);
     built = kept ? GVEC_OK : GVEC_ERR_OOM;
     for (size_t i = 0; built == GVEC_OK && i < build.view_count; i++) {
-      kept[i] = view[i];
-      kept[i].value = gvec_arena_strndup(&svg->document->arena, view[i].value, view[i].length);
+      kept[i] = fragment.view[i];
+      kept[i].value = gvec_arena_strndup(&svg->document->arena, fragment.view[i].value, fragment.view[i].length);
       built = kept[i].value ? GVEC_OK : GVEC_ERR_OOM;
     }
     svg->document->view = kept;
     svg->document->view_count = build.view_count;
+  }
+  if (built == GVEC_OK && load_options && load_options->parameter_count) {
+    GVEC_Link_Parameter * kept = gvec_arena_array(&svg->document->arena, load_options->parameter_count, sizeof *kept, 8);
+    built = kept ? GVEC_OK : GVEC_ERR_OOM;
+    for (size_t i = 0; built == GVEC_OK && i < load_options->parameter_count; i++) {
+      const GVEC_Link_Parameter * given = &load_options->parameters[i];
+      kept[i].name = gvec_arena_strndup(&svg->document->arena, given->name, strlen(given->name));
+      kept[i].value = gvec_arena_strndup(&svg->document->arena, given->value, strlen(given->value));
+      built = kept[i].name && kept[i].value ? GVEC_OK : GVEC_ERR_OOM;
+    }
+    svg->document->parameters = kept;
+    svg->document->parameter_count = built == GVEC_OK ? load_options->parameter_count : 0;
+  }
+  build.target = svg->document ? svg->document->target : NULL;
+  build.view = svg->document ? svg->document->view : NULL;
+  gvec_free(doc->allocator, fragment.text);
+  if (built == GVEC_OK) {
+    svg->document->image = load_options && load_options->image;
+    svg->document->fills_viewport = load_options && load_options->fills_viewport;
+    svg->document->has_view_matrix = fragment.has_matrix;
+    memcpy(svg->document->view_matrix, fragment.matrix, sizeof fragment.matrix);
+    svg->document->has_time = fragment.has_time;
+    svg->document->time_begin = fragment.begin;
+    svg->document->time_end = fragment.end;
   }
   if (built == GVEC_OK && (svg->document->has_animation || svg->document->has_foreign_object || (!tree && load_options && load_options->host_style))) {
     /* A lowering at a time builds the document again from the markup with the animated values in it (design A4); a foreignObject's content is

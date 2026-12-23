@@ -81,6 +81,28 @@ GVEC_INTERNAL_API GVEC_Result gvec_svg_used_color(GVEC_Svg_Style_Context * conte
     const GMARK_CSS_Value * value, const GVEC_Svg_Element * where, GVEC_Svg_Color * out);
 
 /**
+ * What a CSS string stands for, its escapes read (CSS Syntax 3, "Consume an escaped code point"): style text writes a line break as `\a `.
+ *
+ * @param text What is between the quotes, `n` bytes.
+ * @param out Receives `text` itself when it has no escape, else a copy in `arena`; not terminated.
+ * @return False when out of memory.
+ */
+GVEC_INTERNAL_API bool gvec_svg_css_string(gvec_arena * arena, const char * text, size_t n, const char ** out, size_t * out_n);
+
+/**
+ * Whether a paint server, a `clipPath`, a `mask`, a `marker` or a `filter` stands where the content model lets one be, all the way up (design.md H1). One that
+ * does not is in no rendering tree, and a reference finds nothing. True for any other element.
+ */
+GVEC_INTERNAL_API bool gvec_svg_in_place(const GVEC_Svg_Element * e);
+
+/**
+ * Whether a reference finds `e`, an element of the context's own document: it stands in place, and no `display: none` turns it off (design.md H1). A
+ * `clipPath`, a `mask` or a `filter` is off when it or anything above it is `none`; a gradient or a pattern is too, except by a `g`; a marker as those,
+ * its own `display` meaning nothing. True for any other element.
+ */
+GVEC_INTERNAL_API GVEC_Result gvec_svg_available(GVEC_Svg_Style_Context * context, const GVEC_Svg_Element * e, bool * out);
+
+/**
  * The element a `url()` names: a fragment, `#id`, with its percent-escapes decoded. Anything else names nothing here.
  *
  * @param out_id Receives the decoded id, in the context's memory, when the url is a fragment (even if no element has that id).
@@ -102,6 +124,17 @@ GVEC_INTERNAL_API bool gvec_svg_reference_cut(const GVEC_Svg_Style_Context * con
 /** A paint (`fill`, `stroke`). */
 GVEC_INTERNAL_API GVEC_Result gvec_svg_used_paint(GVEC_Svg_Style_Context * context, const GVEC_Svg_Instance * instance,
     const GMARK_CSS_Value * value, GVEC_Svg_Paint * out);
+
+/** Whether the computed length of a property is a percentage, or an expression that has one. */
+GVEC_INTERNAL_API GVEC_Result gvec_svg_has_percentage(GVEC_Svg_Style_Context * context, const GVEC_Svg_Instance * instance, GVEC_Svg_Property property,
+    bool * out);
+
+/**
+ * The link parameters an element passes what it names (CSS Linked Parameters 1), in `arena`: its `link-parameters`, then those of the directive in
+ * `fragment`, which may be NULL. GVEC_ERR_UNSUPPORTED when one of them cannot be computed.
+ */
+GVEC_INTERNAL_API GVEC_Result gvec_svg_passed_parameters(GVEC_Svg_Style_Context * context, const GVEC_Svg_Instance * instance, const char * fragment,
+    gvec_arena * arena, const GVEC_Link_Parameter ** out, size_t * count);
 
 /** `stroke-dasharray`: entries in user units; negative values and arrays summing to zero are `none` (SVG 2, 13.5.2). */
 GVEC_INTERNAL_API GVEC_Result gvec_svg_used_dasharray(GVEC_Svg_Style_Context * context, const GVEC_Svg_Instance * instance,

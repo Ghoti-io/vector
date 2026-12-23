@@ -174,6 +174,16 @@ struct GVEC_Svg_Document {
   const char * target;              ///< The load's `:target` id (copied into the arena), for a build again; NULL for none.
   const struct gvec_svg_override * view; ///< The root attributes the load's fragment gives (copied into the arena), for a build again.
   size_t view_count;
+  const struct GVEC_Link_Parameter * parameters; ///< GVEC_Load_Options::parameters, copied into the arena (an animated document's are its base's).
+  size_t parameter_count;
+  bool image;                     ///< GVEC_Load_Options::image: the root is as large as the viewport.
+  bool fills_viewport;            ///< GVEC_Load_Options::fills_viewport.
+  bool image_stretched;           ///< With `image`: the root's viewBox fills the viewport, its `preserveAspectRatio` ignored (an `image` element's).
+  bool has_view_matrix;           ///< The fragment's `svgView(transform(...))`: applied to the root's content, inside the viewBox's map.
+  double view_matrix[6];
+  bool has_time;                  ///< The fragment's `t=`: every lowering is at `time_begin` seconds and its own time after it, `time_end` at most.
+  double time_begin;
+  double time_end;
   size_t language_count;
   const char * const * extensions; ///< The load's extensions (copied into the arena), for a build again; NULL for none.
   size_t extension_count;

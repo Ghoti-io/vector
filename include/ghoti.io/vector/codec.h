@@ -133,6 +133,12 @@ typedef enum GVEC_Color_Scheme {
  */
 typedef const char * (*GVEC_Host_Style_Fn)(void * user, const GMARK_Tree_Node * element, size_t * length);
 
+/** A link parameter of a load. */
+typedef struct GVEC_Link_Parameter {
+  const char * name;  ///< A dashed identifier (`--x`), compared with case; `color`; or `accent-color`.
+  const char * value; ///< Its value as CSS text, which may be empty: a caller that knows its type gives the value it computed to.
+} GVEC_Link_Parameter;
+
 /** What a load may use. Zero-fill it, or set only what you need. */
 typedef struct GVEC_Load_Options {
   const GVEC_Limits * limits; ///< NULL for the defaults.
@@ -167,12 +173,32 @@ typedef struct GVEC_Load_Options {
   GVEC_Host_Style_Fn host_style;
   void * host_user; ///< Passed to `host_style`.
   /**
-   * The fragment of the URL the document was fetched by, without its `#`; NULL for none (SVG 2,
-   * "Linking", fragment identifiers). The id of a `view` element takes that view's `viewBox` and `preserveAspectRatio` for the
-   * document's; `svgView(viewBox(...);preserveAspectRatio(...))` gives them itself; the id of any other element makes it the
-   * one `:target` matches. A caller's tree is not changed.
+   * The fragment of the URL the document was fetched by, percent-encoded as in the URL and without its `#`; NULL for none (SVG 2, 16.3,
+   * "Linking into SVG content"). The id of an element makes it the one `:target` matches, and that of a `view` takes the view's `viewBox` and
+   * `preserveAspectRatio` for the document's; `svgView(viewBox(...);preserveAspectRatio(...);transform(...))` gives them itself;
+   * `xywh=`, in pixels or percentages of the document's natural size, gives the `viewBox`; `t=` is the time every lowering begins at, and is
+   * stopped at the end it may have. A malformed fragment asks for nothing, and what follows a `:~:` (a fragment directive) is not part of
+   * it. A caller's tree is not changed.
    */
   const char * fragment;
+  /**
+   * The document is drawn as an image of `viewport_width` by `viewport_height`: the outermost `svg` is that size whatever its own `width` and
+   * `height` say. One with no `viewBox` has the one that its own used size gives, `0 0 width height`, stretched to the image (a
+   * `preserveAspectRatio` of its own is not read; that of the view `fragment` selects is).
+   */
+  bool image;
+  /**
+   * The outermost `svg` is as large as the viewport whatever its own `width` and `height` say, and the document is one of its own otherwise: how both
+   * pinned browsers show one in an `object` or an `embed`. In an `iframe` it has its own size, and this is false.
+   */
+  bool fills_viewport;
+  /**
+   * The link parameters the document is embedded with (CSS Linked Parameters 1), copied: each is what `env()` with its name gives in the
+   * document, and `color` and `accent-color` give the root element's of those names too, below every style of the document itself. Of two
+   * with one name the last is used. NULL with a count of 0 for none.
+   */
+  const GVEC_Link_Parameter * parameters;
+  size_t parameter_count;
   uint8_t _reserved[8];        ///< Zero.
 } GVEC_Load_Options;
 

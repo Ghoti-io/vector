@@ -39,6 +39,7 @@
 #include "../../../codec/codec_internal.h"
 #include "../animate/anim_internal.h"
 #include "../style/svg_style.h"
+#include "../svg_internal.h"
 #include "lower_internal.h"
 
 //-----------------------------------------------------------------------------
@@ -261,11 +262,16 @@ GVEC_Result gvec_lw_begin_in(gvec_lw_ctx * ctx, const GVEC_Doc * doc, const GVEC
   if (!ctx->document || !store) {
     return GVEC_ERR_INVALID;
   }
-  const bool animated = animate && options && (options->flags & GVEC_LOWER_ANIMATED);
+  const bool timed = options && (options->flags & GVEC_LOWER_ANIMATED);
+  const bool animated = animate && (timed || ctx->document->has_time);
+  double t = timed ? options->animation_time_ms : 0;
   if (animated) {
-    double t = options->animation_time_ms;
     if (!(t >= 0) || t - t != 0) {
       return GVEC_ERR_INVALID;
+    }
+    if (ctx->document->has_time) {
+      t += ctx->document->time_begin * 1000;
+      t = t < ctx->document->time_end * 1000 ? t : ctx->document->time_end * 1000;
     }
     /* The document at the time (design A1 to A12); past max_animation_intervals it is reported and drawn without its animation. */
     GVEC_Result ar = gvec_svg_animate(ctx->document, t, diagnostics, &ctx->animated);
@@ -328,12 +334,15 @@ GVEC_Result gvec_lw_begin_in(gvec_lw_ctx * ctx, const GVEC_Doc * doc, const GVEC
   const bool fonted = ctx->options && ctx->options->fonts;
   if (fonted) {
     gvec_fonts_style_hooks(ctx->options->fonts, &hooks);
-    /* A nested document (an external `use`, an `image`) is read through its parent's engine, so it shares it. */
-    hooks.reuse = parent && parent->style ? parent->style->engine : NULL;
+    /* A nested document (an external `use`) is read through its parent's engine, so it shares it. An image is read alone, and the viewport its
+     * `vw` and `vh` are of is its own. */
+    const bool alone = ctx->document->image && parent &&
+        (ctx->document->viewport_width != parent->document->viewport_width || ctx->document->viewport_height != parent->document->viewport_height);
+    hooks.reuse = parent && parent->style && !alone ? parent->style->engine : NULL;
   }
   GVEC_Result r = gvec_svg_style_context_new_with_fonts(ctx->document, diagnostics, ctx->allocator, fonted ? &hooks : NULL, &ctx->style);
   if (r == GVEC_OK && ctx->animation_live) {
-    gvec_svg_style_set_time(ctx->style, options->animation_time_ms);
+    gvec_svg_style_set_time(ctx->style, t);
   }
   if (r == GVEC_OK) {
     ctx->style->res = ctx->res;
@@ -1119,6 +1128,11 @@ GVEC_Result gvec_lw_svg_image_node(gvec_lw_ctx * ctx, const GVEC_Svg_Element * e
     return GVEC_ERR_OOM;
   }
   /* The document's own lowering. */
+  GVEC_Doc * document = NULL;
+  r = gvec_lw_image_document(ctx, e, image, &document);
+  if (r != GVEC_OK || !document) {
+    return r;
+  }
   gvec_lw_ctx * nested = gvec_alloc(ctx->allocator, sizeof *nested);
   if (!nested) {
     return GVEC_ERR_OOM;
@@ -1133,7 +1147,7 @@ GVEC_Result gvec_lw_svg_image_node(gvec_lw_ctx * ctx, const GVEC_Svg_Element * e
     ctx->nested = fresh;
     ctx->nested_capacity = capacity;
   }
-  r = gvec_lw_begin_in(nested, image->svg, ctx->options, ctx->store, ctx->diagnostics, ctx, image->uri, true);
+  r = gvec_lw_begin_in(nested, document, ctx->options, ctx->store, ctx->diagnostics, ctx, image->uri, true);
   if (r != GVEC_OK) {
     gvec_free(ctx->allocator, nested);
     return r;
@@ -1818,10 +1832,16 @@ GVEC_Result gvec_lw_viewport_inner(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * 
     h = oh;
   }
   GVEC_Svg_View_Box box;
-  bool has_box = false;
-  const GVEC_Svg_Attribute * attribute = gvec_svg_element_find_attribute(e, "viewBox");
-  if (attribute && gvec_svg_attribute_class(attribute) == GVEC_SVG_ATTR_TYPED) {
-    has_box = gvec_svg_attribute_view_box(attribute, &box);
+  bool has_box = gvec_svg_view_box_of(e, &box);
+  const bool image = outermost && ctx->document->image;
+  const bool synthesized = image && !has_box;
+  if (synthesized) {
+    box.x = box.y = 0;
+    box.width = w;
+    box.height = h;
+    has_box = true;
+    w = vw;
+    h = vh;
   }
   if (!(w > 0) || !(h > 0) || (has_box && (!(box.width > 0) || !(box.height > 0)))) {
     *state = 1;
@@ -1834,6 +1854,9 @@ GVEC_Result gvec_lw_viewport_inner(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * 
     const GVEC_Svg_Attribute * p = gvec_svg_element_find_attribute(e, "preserveAspectRatio");
     if (p && gvec_svg_attribute_class(p) == GVEC_SVG_ATTR_TYPED) {
       gvec_svg_attribute_preserve_aspect_ratio(p, &par);
+    }
+    if (image && (ctx->document->image_stretched || (synthesized && !ctx->document->view_count))) {
+      par.align = GVEC_SVG_ALIGN_NONE;
     }
     if (!gvec_lw_viewbox_map(&box, &par, w, h, &view)) {
       *state = 2;
@@ -1901,6 +1924,15 @@ GVEC_Result gvec_lw_viewport_inner(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * 
     *state = 2;
     *why = "the viewBox is past the range the waist can carry";
     return GVEC_OK;
+  }
+  if (outermost && ctx->document->has_view_matrix) {
+    const double * m = ctx->document->view_matrix;
+    const double rows[4] = {m[0], m[2], m[1], m[3]}, t[2] = {m[4], m[5]};
+    if (gshgeom_map_from_matrix(2, rows, t, &view) != GSHGEOM_OK || !gvec_lw_compose(&inner, &view, &inner)) {
+      *state = 2;
+      *why = "the fragment's transform is past the range the waist can carry";
+      return GVEC_OK;
+    }
   }
   *out_x = x;
   *out_y = y;
@@ -2455,6 +2487,11 @@ GVEC_Result gvec_lw_root_size(gvec_lw_ctx * ctx, double * width, double * height
   }
   double vw, vh;
   gvec_svg_instance_viewport(root, &vw, &vh);
+  if (ctx->document->image) {
+    *width = vw;
+    *height = vh;
+    return GVEC_OK;
+  }
   bool usable;
   GVEC_Result r = read_length(ctx, root, GVEC_SVG_PROP_WIDTH, vw, width, &usable);
   if (r == GVEC_OK && usable) {
@@ -2569,7 +2606,7 @@ GVEC_Result gvec_lw_walk(gvec_lw_ctx * ctx) {
   /* A negative width or height on the root is an error that the browsers and `resvg` answer by drawing nothing. */
   const GVEC_Svg_Element * root_element = gvec_svg_instance_element(root);
   static const char * const sizes[] = {"width", "height"};
-  for (size_t i = 0; i < 2; i++) {
+  for (size_t i = 0; i < 2 && !ctx->document->image && !ctx->document->fills_viewport; i++) {
     const GVEC_Svg_Attribute * a = gvec_svg_element_find_attribute(root_element, sizes[i]);
     size_t n = 0;
     const char * t = a ? gvec_svg_attribute_raw(a, &n) : NULL;

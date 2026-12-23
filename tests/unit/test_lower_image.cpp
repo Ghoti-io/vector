@@ -641,8 +641,8 @@ TEST(LowerImage, AnSvgImageIsPlacedByItsViewBoxWhenItGivesNoSizeAndClippedToItsS
     }
   }
   ASSERT_NE(instance, nullptr);
-  EXPECT_NEAR(instance->map.m[0][0], 0.5, 1e-12) << "a 100 by 50 document in a 50 by 25 viewport";
-  EXPECT_NEAR(instance->map.m[1][1], 0.5, 1e-12);
+  EXPECT_NEAR(instance->map.m[0][0], 1.0, 1e-12) << "the document is laid out in the 50 by 25 viewport";
+  EXPECT_NEAR(instance->map.m[1][1], 1.0, 1e-12);
   EXPECT_NEAR(instance->map.t[0], 10, 1e-12);
   EXPECT_NEAR(instance->map.t[1], 20, 1e-12);
   const GSHSCENE_List * picture = gshscene_resource_picture(instance->resource);
@@ -654,8 +654,87 @@ TEST(LowerImage, AnSvgImageIsPlacedByItsViewBoxWhenItGivesNoSizeAndClippedToItsS
   EXPECT_NEAR(first->map.m[1][1], 1.0, 1e-12);
   GSHGEOM_Bounds bounds;
   ASSERT_EQ(gshgeom_path_bounds(gshscene_resource_path(first->resource), &bounds), GSHGEOM_OK);
-  EXPECT_NEAR(bounds.max.x, 100, 1e-12) << "the box is the document's: 100 by 50";
-  EXPECT_NEAR(bounds.max.y, 50, 1e-12);
+  EXPECT_NEAR(bounds.max.x, 50, 1e-12) << "the box is the viewport";
+  EXPECT_NEAR(bounds.max.y, 25, 1e-12);
+  ASSERT_EQ(gshscene_list_item(picture, 1, &first), GSHSCENE_OK);
+  EXPECT_NEAR(first->map.m[0][0], 0.5, 1e-12) << "its viewBox is scaled to it";
+}
+
+namespace {
+std::string PercentText(const std::string & markup) {
+  static const char * const hex = "0123456789ABCDEF";
+  std::string out = "data:image/svg+xml,";
+  for (unsigned char c : markup) {
+    out += '%';
+    out += hex[c >> 4];
+    out += hex[c & 15];
+  }
+  return out;
+}
+
+/** The first instance's map, and what its picture's first fill is. */
+struct Picture {
+  GSHGEOM_Map map{};
+  GSHGEOM_Map inner{};
+  std::string path;
+  bool drawn = false;
+};
+
+Picture PictureOf(const Lowered & l) {
+  Picture p;
+  for (size_t i = 0; i < l.Items(); i++) {
+    if (l.Item(i).kind != GSHSCENE_ITEM_INSTANCE) {
+      continue;
+    }
+    p.map = l.Item(i).map;
+    const GSHSCENE_List * list = gshscene_resource_picture(l.Item(i).resource);
+    for (size_t k = 0; list && k < gshscene_list_count(list); k++) {
+      const GSHSCENE_Item * it = nullptr;
+      if (gshscene_list_item(list, k, &it) == GSHSCENE_OK && it->kind == GSHSCENE_ITEM_FILL) {
+        p.inner = it->map;
+        p.path = Describe(it->resource);
+        p.drawn = true;
+        return p;
+      }
+    }
+  }
+  return p;
+}
+} // namespace
+
+// SVG 2, 12.3: the image's viewport is the element's, so the document is laid out in it: its units, its view and its viewBox are of that size.
+TEST(LowerImage, AnSvgImageIsLaidOutInTheSizeItIsDrawnAt) {
+  const std::string shape = "<rect width=\"1\" height=\"1\"/>";
+  struct Case {
+    std::string document;
+    const char * fragment;
+    const char * attributes;
+    double a, d, tx, ty;
+  } cases[] = {
+      {Svg("viewBox=\"0 0 10 5\"", shape), "", "width=\"40\" height=\"40\"", 4, 4, 0, 10},
+      {Svg("viewBox=\"0 0 10 5\"", shape), "", "width=\"40\" height=\"40\" preserveAspectRatio=\"xMinYMax\"", 4, 4, 0, 20},
+      {Svg("viewBox=\"0 0 10 5\"", shape), "", "width=\"40\" height=\"40\" preserveAspectRatio=\"none\"", 4, 8, 0, 0},
+      {Svg("viewBox=\"0 0 10 5\"", shape), "#svgView(viewBox(0,0,10,10))", "width=\"40\" height=\"40\"", 4, 4, 0, 0},
+      {Svg("viewBox=\"0 0 10 5\"", "<view id=\"v\" viewBox=\"5 0 5 5\"/>" + shape), "#v", "width=\"40\" height=\"40\"", 8, 8, -40, 0},
+      {Svg("width=\"20\" height=\"10\"", shape), "", "width=\"40\" height=\"40\"", 2, 2, 0, 10},
+      {Svg("width=\"20\" height=\"10\"", shape), "#xywh=10,0,10,10", "width=\"40\" height=\"40\" preserveAspectRatio=\"none\"", 4, 4, -40, 0},
+      {Svg("", shape), "", "width=\"40\" height=\"40\"", 1, 1, 0, 0},
+  };
+  for (const Case & c : cases) {
+    const std::string name = c.document + c.fragment + " " + c.attributes;
+    Lowered l;
+    LowerSvg(Doc(Image(c.attributes, PercentText(c.document) + c.fragment)), l);
+    EXPECT_EQ(l.Refusals(), (size_t) 0) << name;
+    const Picture p = PictureOf(l);
+    ASSERT_TRUE(p.drawn) << name;
+    EXPECT_NEAR(p.map.m[0][0] * p.inner.m[0][0], c.a, 1e-12) << name;
+    EXPECT_NEAR(p.map.m[1][1] * p.inner.m[1][1], c.d, 1e-12) << name;
+    EXPECT_NEAR(p.map.m[0][0] * p.inner.t[0] + p.map.t[0], c.tx, 1e-12) << name;
+    EXPECT_NEAR(p.map.m[1][1] * p.inner.t[1] + p.map.t[1], c.ty, 1e-12) << name;
+  }
+  Lowered l;
+  LowerSvg(Doc(Image("width=\"40\" height=\"20\"", PercentText(Svg("", "<rect width=\"50vw\" height=\"50vh\"/>")))), l);
+  EXPECT_EQ(PictureOf(l).path, "M0,0 L20,0 L20,10 L0,10 Z");
 }
 
 TEST(LowerImage, SvgImagesNestedDeeperThanTheLoweringAllowsAreRefused) {
@@ -1292,4 +1371,64 @@ TEST(LowerImage, EveryAllocationOfAnImageLoweringMayFailAndNothingLeaks) {
 int main(int argc, char ** argv) {
   ::testing::InitGoogleTest(&argc, argv);
   return RUN_ALL_TESTS();
+}
+
+// CSS Linked Parameters 1.
+TEST(LowerImage, AnSvgImageIsGivenTheLinkParametersOfItsElement) {
+  const auto image = [](const std::string & fill, const std::string & attributes, const std::string & fragment = "") {
+    return Doc("<image width=\"9\" height=\"9\" " + attributes + " href=\"" +
+        PercentText("<svg xmlns='http://www.w3.org/2000/svg' width='9' height='9'><rect width='9' height='9' fill='" + fill + "'/></svg>") + fragment + "\"/>");
+  };
+  const struct {
+    const char * fill;       // what the image paints with
+    const char * attributes; // of the `image`
+    const char * fragment;
+    const char * same;       // the fill it comes to
+  } rows[] = {
+      {"env(--c, red)", "", "", "red"},
+      {"env(--c, red)", "style=\"link-parameters: param(--c: lime)\"", "", "lime"},
+      {"env(--c, red)", "", "#:~:param(--c:lime)", "lime"},
+      {"env(--c, red)", "style=\"link-parameters: param(--c: blue)\"", "#:~:param(--c:lime)", "lime"},
+      {"env(--c, red)", "color=\"lime\" style=\"link-parameters: param(--c &lt;color>: currentcolor)\"", "", "lime"},
+      {"currentcolor", "color=\"lime\" style=\"link-parameters: param(color)\"", "", "lime"},
+      {"env(--c, red)", "style=\"link-parameters: param(--c &lt;length>: lime)\"", "", "red"},
+  };
+  for (const auto & row : rows) {
+    SCOPED_TRACE(std::string(row.attributes) + row.fragment);
+    Lowered with, plain;
+    LowerSvg(image(row.fill, row.attributes, row.fragment), with);
+    LowerSvg(image(row.same, ""), plain);
+    EXPECT_EQ(with.Refusals(), (size_t) 0);
+    ASSERT_GT(with.Items(), (size_t) 0);
+    const auto color = [](const Lowered & l) {
+      std::string out;
+      for (size_t i = 0; i < l.Items(); i++) {
+        if (l.Item(i).kind == GSHSCENE_ITEM_INSTANCE) {
+          const GSHSCENE_List * picture = gshscene_resource_picture(l.Item(i).resource);
+          for (size_t k = 0; k < gshscene_list_count(picture); k++) {
+            const GSHSCENE_Item * item = nullptr;
+            EXPECT_EQ(gshscene_list_item(picture, k, &item), GSHSCENE_OK);
+            if (item->kind == GSHSCENE_ITEM_FILL) {
+              const double * c = item->paint.rgba;
+              out += std::to_string(c[0]) + " " + std::to_string(c[1]) + " " + std::to_string(c[2]) + ";";
+            }
+          }
+        }
+      }
+      return out;
+    };
+    EXPECT_NE(color(with), "");
+    EXPECT_EQ(color(with), color(plain));
+  }
+}
+
+TEST(LowerImage, TwoClonesOfAnImageEachPassTheirOwnColor) {
+  const std::string uri =
+      PercentText("<svg xmlns='http://www.w3.org/2000/svg' width='9' height='9'><rect width='9' height='9' fill='currentcolor'/></svg>");
+  const std::string image = "<defs><image id=\"i\" width=\"9\" height=\"9\" style=\"link-parameters: param(color)\" href=\"" + uri + "\"/></defs>";
+  Lowered two, same;
+  LowerSvg(Doc(image + "<use href=\"#i\" color=\"red\"/><use href=\"#i\" color=\"lime\"/>"), two);
+  LowerSvg(Doc(image + "<use href=\"#i\" color=\"red\"/><use href=\"#i\" color=\"red\"/>"), same);
+  EXPECT_EQ(two.Refusals(), (size_t) 0);
+  EXPECT_FALSE(gshscene_list_equal(two.list, same.list));
 }

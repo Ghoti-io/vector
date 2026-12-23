@@ -886,6 +886,7 @@ static GVEC_Result image_primitive(fbuild * b, const GVEC_Svg_Element * el, GSHS
   if (pa && gvec_svg_attribute_class(pa) == GVEC_SVG_ATTR_TYPED) {
     gvec_svg_attribute_preserve_aspect_ratio(pa, &par);
   }
+  gvec_lw_image_fit(&image, &par, x1 - x0, y1 - y0);
   GSHGEOM_Map placed;
   if (!gvec_lw_image_place(&image, &par, x0, y0, x1 - x0, y1 - y0, &placed)) {
     return refuse_with(b, "the image of an feImage is placed past the range the waist can carry");

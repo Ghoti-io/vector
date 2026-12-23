@@ -31,9 +31,9 @@
 
 #include <ghoti.io/cutil/safemath.h>
 
+#include "../svg_internal.h"
 #include "svg_style.h"
 #include "svg_used.h"
-#include "../svg_internal.h"
 
 //-----------------------------------------------------------------------------
 // The element interface
@@ -335,8 +335,10 @@ GVEC_Result gvec_svg_style_context_new_with_fonts(const GVEC_Svg_Document * docu
   gvec_arena_init(&context->arena, allocator);
   gvec_arena_init(&context->animation_scratch, allocator);
 
-  GVEC_Result r = hooks ? gvec_svg_engine_make_private(allocator, context->viewport_width, context->viewport_height, context->color_scheme,
-                              context->limits.max_custom_expansion, hooks, &context->engine)
+  size_t parameter_count = 0;
+  GVEC_Result r = hooks || gvec_svg_parameters(document, &parameter_count)
+                      ? gvec_svg_engine_make_private(allocator, context->viewport_width, context->viewport_height, context->color_scheme,
+                              context->limits.max_custom_expansion, hooks, document, &context->engine)
                         : gvec_svg_engine_acquire(allocator, context->viewport_width, context->viewport_height, context->color_scheme,
                               context->limits.max_custom_expansion, &context->engine);
   if (r != GVEC_OK) {
@@ -447,6 +449,11 @@ static GVEC_Result make_instance(GVEC_Svg_Style_Context * context, const GVEC_Sv
   return GVEC_OK;
 }
 
+bool gvec_svg_view_box_of(const GVEC_Svg_Element * e, GVEC_Svg_View_Box * out) {
+  const GVEC_Svg_Attribute * a = gvec_svg_element_find_attribute(e, "viewBox");
+  return a && gvec_svg_attribute_class(a) == GVEC_SVG_ATTR_TYPED && gvec_svg_attribute_view_box(a, out);
+}
+
 const GVEC_Svg_Instance * gvec_svg_instance_root(GVEC_Svg_Style_Context * context) {
   if (!context || !context->document->root) {
     return NULL;
@@ -454,6 +461,13 @@ const GVEC_Svg_Instance * gvec_svg_instance_root(GVEC_Svg_Style_Context * contex
   GVEC_Svg_Instance * root = NULL;
   if (make_instance(context, context->document->root, NULL, NULL, context->viewport_width, context->viewport_height, &root) != GVEC_OK) {
     return NULL;
+  }
+  GVEC_Svg_View_Box box;
+  if (context->document->fills_viewport || (context->document->image && gvec_svg_view_box_of(root->element, &box))) {
+    /* An image is the size it is drawn at, whatever its own style says. One with no viewBox keeps its used size, which is then its viewBox's. */
+    root->has_override_width = root->has_override_height = true;
+    root->override_width = context->viewport_width;
+    root->override_height = context->viewport_height;
   }
   return root;
 }
@@ -473,11 +487,7 @@ static bool establishes_viewport(const GVEC_Svg_Element * e) {
 
 /* The usable `viewBox` of an element: positive size, or none. */
 static bool usable_view_box(const GVEC_Svg_Element * e, GVEC_Svg_View_Box * out) {
-  const GVEC_Svg_Attribute * a = gvec_svg_element_find_attribute(e, "viewBox");
-  if (!a || gvec_svg_attribute_class(a) != GVEC_SVG_ATTR_TYPED || !gvec_svg_attribute_view_box(a, out)) {
-    return false;
-  }
-  return out->width > 0 && out->height > 0;
+  return gvec_svg_view_box_of(e, out) && out->width > 0 && out->height > 0;
 }
 
 /* A marker's `markerWidth` or `markerHeight`: a length in user units, default 3 (SVG 2, 11.6.2). */
@@ -733,6 +743,26 @@ bool gvec_svg_once_first(GVEC_Svg_Style_Context * context, gvec_svg_once kind, c
   return !was;
 }
 
+/* Whether `width` and `height` are plain attributes of the element, which no style changes (SVG 2, 6.6, "Presentation attributes", gives the two
+ * properties to the outermost `svg`, `foreignObject`, `image` and `rect` alone). An `svg` in a foreignObject is an outermost one. */
+static bool size_is_attribute(const GVEC_Svg_Instance * instance) {
+  switch (instance->element->kind) {
+  case GVEC_SVG_KIND_SYMBOL:
+  case GVEC_SVG_KIND_USE:
+    return true;
+  case GVEC_SVG_KIND_SVG:
+    return instance->parent && instance->parent->element->kind != GVEC_SVG_KIND_FOREIGN_OBJECT;
+  default:
+    return false;
+  }
+}
+
+/* Whether anything but the presentation attributes can give the element a style. */
+static bool may_be_styled(const GVEC_Svg_Style_Context * context, const GVEC_Svg_Element * e) {
+  const GVEC_Svg_Document * base = context->document->base ? context->document->base : context->document;
+  return context->rules || base->host_style || gvec_svg_element_find_attribute(e, "style");
+}
+
 /* One element's style from its parent's. A limit of the `style` attribute drops the attribute and reports it; the element is styled
  * from its presentation attributes. */
 static GVEC_Result compute_one(GVEC_Svg_Style_Context * context, GVEC_Svg_Instance * instance, const GMARK_CSS_Computed_Style * parent) {
@@ -748,8 +778,18 @@ static GVEC_Result compute_one(GVEC_Svg_Style_Context * context, GVEC_Svg_Instan
   memset(&result, 0, sizeof result);
   /* The user agent's style sheet, as the declarations of the rules that match this element. */
   const char * rules[GVEC_SVG_UA_MAX];
-  GMARK_CSS_Style_Entry entries[GVEC_SVG_UA_MAX + 1];
-  size_t count = gvec_svg_ua_declarations(instance, rules);
+  GMARK_CSS_Style_Entry entries[GVEC_SVG_UA_MAX + 2];
+  size_t count = gvec_svg_ua_declarations(context->document, instance, rules);
+  if (size_is_attribute(instance) && may_be_styled(context, e)) {
+    static const char * const sizes[2] = {"width", "height"};
+    for (size_t i = 0; i < 2; i++) {
+      GVEC_Result r = gvec_svg_size_declaration(context, e, sizes[i], &rules[count]);
+      if (r != GVEC_OK) {
+        return r;
+      }
+      count += rules[count] != NULL;
+    }
+  }
   for (size_t i = 0; i < count; i++) {
     memset(&entries[i], 0, sizeof entries[i]);
     entries[i].keys.origin = GMARK_CSS_ORIGIN_USER_AGENT;

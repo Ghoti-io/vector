@@ -50,7 +50,7 @@
 
 #include "svg_style.h"
 
-size_t gvec_svg_ua_declarations(const GVEC_Svg_Instance * instance, const char * out[GVEC_SVG_UA_MAX]) {
+size_t gvec_svg_ua_declarations(const GVEC_Svg_Document * document, const GVEC_Svg_Instance * instance, const char * out[GVEC_SVG_UA_MAX]) {
   const GVEC_Svg_Element * e = instance->element;
   const GVEC_Svg_Element * parent = gvec_svg_element_parent(e);
   size_t n = 0;
@@ -58,6 +58,21 @@ size_t gvec_svg_ua_declarations(const GVEC_Svg_Instance * instance, const char *
   if ((svg && parent) || e->kind == GVEC_SVG_KIND_IMAGE || e->kind == GVEC_SVG_KIND_MARKER || e->kind == GVEC_SVG_KIND_PATTERN ||
       e->kind == GVEC_SVG_KIND_SYMBOL || e->kind == GVEC_SVG_KIND_FOREIGN_OBJECT) {
     out[n++] = "overflow:hidden";
+  }
+  if (!parent && !instance->use) {
+    /* `:root { color: env(color, CanvasText); accent-color: env(accent-color, AccentColorText) }` (CSS Linked Parameters 1, 3.1), each for the document
+     * that is given one: with none it is the property's initial value. */
+    size_t count = 0;
+    const GVEC_Link_Parameter * p = gvec_svg_parameters(document, &count);
+    for (size_t i = 0; i < 2; i++) {
+      static const char * const names[2] = {"color", "accent-color"}, * const declarations[2] = {"color:env(color)", "accent-color:env(accent-color)"};
+      for (size_t j = 0; j < count; j++) {
+        if (strcmp(p[j].name, names[i]) == 0) {
+          out[n++] = declarations[i];
+          break;
+        }
+      }
+    }
   }
   if (!svg || (parent && parent->kind != GVEC_SVG_KIND_FOREIGN_OBJECT)) {
     out[n++] = "transform-origin:0 0";

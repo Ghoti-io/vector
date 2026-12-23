@@ -580,6 +580,24 @@ GVEC_API void gvec_effect_release(GVEC_Effect * effect);
  */
 GVEC_API GVEC_Result gvec_doc_size(const GVEC_Doc * doc, double * width, double * height);
 
+/** The natural dimensions of a document used as an image (CSS Images 3, 4.2; SVG 2, 8.2): those it has. */
+typedef struct GVEC_Natural_Size {
+  double width;        ///< CSS pixels; 0 without `has_width`. It may be 0 with it: the image then draws nothing.
+  double height;       ///< As `width`.
+  double ratio;        ///< Width by height; 0 without `has_ratio`.
+  bool has_width;
+  bool has_height;
+  bool has_ratio;
+} GVEC_Natural_Size;
+
+/**
+ * The natural dimensions of the document: a width or a height of the outermost `svg` that is a length and not `auto` or a percentage, and the
+ * ratio of the two, or that of the `viewBox` in effect, which is the one of the view that the load's `fragment` selects.
+ *
+ * @return GVEC_OK; GVEC_ERR_INVALID for a NULL argument; GVEC_ERR_UNSUPPORTED when the codec has none; GVEC_ERR_OOM.
+ */
+GVEC_API GVEC_Result gvec_doc_natural_size(const GVEC_Doc * doc, GVEC_Natural_Size * out);
+
 #ifdef __cplusplus
 }
 #endif

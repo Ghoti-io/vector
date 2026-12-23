@@ -110,6 +110,12 @@ GVEC_INTERNAL_API GVEC_Result gvec_svg_lower_list(const GVEC_Doc * doc, const GV
 /** The outermost `svg`'s used width and height. */
 GVEC_INTERNAL_API GVEC_Result gvec_svg_doc_size(const GVEC_Doc * doc, double * width, double * height);
 
+/** The `viewBox` of an element, which may have no area; false for none or one that is not valid. */
+GVEC_INTERNAL_API bool gvec_svg_view_box_of(const GVEC_Svg_Element * element, GVEC_Svg_View_Box * out);
+
+/** gvec_doc_natural_size(). */
+GVEC_INTERNAL_API GVEC_Result gvec_svg_doc_natural_size(const GVEC_Doc * doc, GVEC_Natural_Size * out);
+
 /** Give `instance` the viewport its own percentages, and those of instances made below it afterwards, are of. */
 GVEC_INTERNAL_API void gvec_svg_instance_set_viewport(const GVEC_Svg_Instance * instance, double width, double height);
 

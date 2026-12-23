@@ -224,6 +224,8 @@ A declaration that is not a value of its property is dropped, as CSS says, and r
 (`GVEC_DIAG_STYLE_INVALID`) once for the element, at the attribute that holds it, with the declaration's byte offset in
 the attribute's value in `detail`. The registry's table of presentation attributes is the engine's SVG 2 table with the two
 attributes of the CR's list that the served draft dropped.
+The root of a document that is embedded with link parameters also has `color: env(color)` and `accent-color: env(accent-color)` at the user agent
+origin (CSS Linked Parameters 1, 3.1), and every `env()` of the document reads the parameters by name.
 
 **C5 Computed values** are the engine's: `em`, `ex`, `ch` and `rem` are absolute, a color is the declared color, `calc()`
 is simplified. A document has no fonts, so the metrics a font would give are the fallbacks CSS names (`ex` and `ch` are half
@@ -333,11 +335,16 @@ as a non-overlapping expansion and rounded once, so no fused multiply-add is nee
 `tools/gen-lower-vectors.py` computes the same entries in rational arithmetic from the decimal text of the numbers, and the
 test reads them: they are an independent reference. A viewport or a `viewBox` of zero size disables the rendering of its
 element (`GVEC_DIAG_RENDERING_DISABLED`, a notice, not a refusal); a negative `viewBox` is an invalid attribute and is ignored.
+A fragment the caller gives (`GVEC_Load_Options.fragment`) is read as SVG 2, 16.3.1 says: an `id` makes that element the `:target` and shows a `view`
+or the viewport of it, `svgView(...)` gives a `viewBox`, a `preserveAspectRatio` and a transform, and the media fragments `xywh=` and `t=` give a part
+of the picture and the time of the animations. One that is not well formed asks for nothing.
 
 **P4 Nested viewports.** A nested `svg`, and a `symbol` or `svg` drawn by a `use`, is a viewport at `x`, `y`, `width` and
 `height` (the `use`'s own size overrides the referent's). `overflow` decides the clip: `visible` and `auto` do not clip, any
 other value clips to the viewport rectangle, which is a four-line path (exact for an axis-aligned rectangle) placed in the
 parent's space, outside the viewBox map.
+An `svg` that a `symbol` or a `use` places with no size is 100% of its viewport, and only the outermost `svg` and those inside a `foreignObject` take
+a `width` or `height` from a style sheet.
 
 **P5 Composition without groups.** `transform` composes into the map each item carries. A group exists for `opacity` below 1
 over painted content (it carries the opacity) and for a viewport's clip; a plain `g`, a `use` with only a transform and a
@@ -877,7 +884,8 @@ stream, a UTF-16 byte order mark) is loaded as a document of its own, under the 
 `data:` URI, or a file under the image root; nothing is fetched), and drawn as a picture: an instance whose map places the document's own box by
 the same `preserveAspectRatio` arithmetic as a raster, under a clip to that box. The document's size is its used width and height; a side it does
 not give is the viewBox's, so a document with a viewBox and no size has the viewBox's size and an aspect ratio, and the `image` scales it. It is
-loaded twice, once at the default viewport to read that size and once laid out in it. The document is lowered by a context of its own that shares
+loaded twice, once at the default viewport to read that size and once laid out in the size its viewBox (or its natural size) has in the element's viewport, whose
+`preserveAspectRatio` is the element's and not the document's. The document is lowered by a context of its own that shares
 the lowering's store, diagnostics and limits and records its nodes' sites at the `image` element (the trace names the element that drew them, not
 one of the image's own), so refusals inside it are reported and make the case refused, as everywhere. Its identifiers and references are its own: it
 cannot see the outer document and the outer cannot see it. A document that cannot be parsed is a broken image (R10). Images nest at most
@@ -885,6 +893,9 @@ cannot see the outer document and the outer cannot see it. A document that canno
 (the same bytes inside the context that is lowering them), draws nothing where it names itself again: the outer one is drawn once, as every renderer
 draws it, and the notice says the image is unusable. An `feImage` of a document is a slot of the filter's picture (R11): the document is lowered by a
 context of its own into a picture, clipped to its size and placed into the subregion by `preserveAspectRatio` as a raster is.
+The fragment of its URL is read as P3 says. Its **link parameters** (CSS Linked Parameters 1) are those of the element's `link-parameters` and then of the URL's
+`:~:param(...)` directives, computed against the element by `markup`; the document's `env()` gives them. One that cannot be computed refuses the element (`style`), and
+an image with parameters is read for each instance of its element, because `param(color)` is each instance's own.
 
 **R4 Limits.** `max_image_bytes` bounds the encoded bytes of one image (the decoded payload of a URI, the length of a file, read up to one byte
 past it and no further), `max_image_pixels` the pixels of one decoded image, `max_image_decoded_bytes` the bytes of decoded samples of every

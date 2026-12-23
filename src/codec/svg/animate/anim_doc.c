@@ -2045,6 +2045,10 @@ GVEC_Result gvec_svg_animate(const GVEC_Svg_Document * base, double time_ms, GVE
     const GMARK_Tree_Node * root = (const GMARK_Tree_Node *) base->markup_root;
     r = gvec_svg_build(root, base->markup_elements, &build, c.allocator, NULL, &animated);
     if (r == GVEC_OK && animated) {
+      animated->image = base->image;
+      animated->image_stretched = base->image_stretched;
+      animated->has_view_matrix = base->has_view_matrix;
+      memcpy(animated->view_matrix, base->view_matrix, sizeof base->view_matrix);
       r = gvec_svg_resolve(animated, &base->limits, NULL);
     }
     if (r == GVEC_OK && animated) {

@@ -306,6 +306,50 @@ TEST(LowerViewport, ANestedSvgsPercentagesAreOfItsParentsViewport) {
   EXPECT_EQ(Describe(l.Item(0).resource), "M20,10 L120,10 L120,60 L20,60 Z");
 }
 
+// SVG 2, 6.6: `width` and `height` are properties of the outermost `svg`, `foreignObject`, `image` and `rect`, and attributes alone elsewhere.
+TEST(LowerViewport, NoStyleSizesANestedSvgASymbolOrAUse) {
+  const char * const body = "<path d=\"M0 0H5V5Z\"/>";
+  struct Case {
+    std::string inner;
+    const char * clip; // the viewport drawn
+  } cases[] = {
+      {std::string("<svg width=\"30\" height=\"40\" style=\"width:auto;height:7px\">") + body + "</svg>", "M0,0 L30,0 L30,40 L0,40 Z"},
+      {std::string("<svg width=\"30\" height=\"40\" style=\"width:9px!important\">") + body + "</svg>", "M0,0 L30,0 L30,40 L0,40 Z"},
+      {std::string("<svg style=\"width:5px;height:5px\">") + body + "</svg>", "M0,0 L100,0 L100,80 L0,80 Z"},
+      {std::string("<style>svg svg{width:5px;height:5px}</style><svg height=\"50%\">") + body + "</svg>", "M0,0 L100,0 L100,40 L0,40 Z"},
+      {std::string("<svg width=\"3em\" height=\"calc(1em + 2px)\" font-size=\"8\" style=\"width:1px;height:1px\">") + body + "</svg>",
+          "M0,0 L24,0 L24,10 L0,10 Z"},
+      {std::string("<svg width=\"none\" height=\"inherit\" style=\"height:1px\">") + body + "</svg>", "M0,0 L100,0 L100,80 L0,80 Z"},
+      {std::string("<defs><svg id=\"s\" width=\"50\" height=\"60\">") + body +
+              "</svg></defs><use href=\"#s\" width=\"30\" height=\"40\" style=\"width:9px;height:auto\"/>",
+          "M0,0 L30,0 L30,40 L0,40 Z"},
+      {std::string("<symbol id=\"s\" width=\"30\" height=\"40\" style=\"width:9px;height:9px\">") + body +
+              "</symbol><use href=\"#s\" style=\"width:1px;height:1px\"/>",
+          "M0,0 L30,0 L30,40 L0,40 Z"},
+  };
+  for (const Case & c : cases) {
+    Lowered l;
+    LowerSvg(Svg("width=\"100\" height=\"80\"", c.inner), l);
+    EXPECT_EQ(l.Refusals(), (size_t) 0) << c.inner;
+    std::string clip;
+    for (size_t i = 0; i < l.Items(); i++) {
+      if (l.Item(i).kind == GSHSCENE_ITEM_CLIP_PUSH) {
+        clip = Describe(l.Item(i).resource);
+      }
+      else if (l.Item(i).kind == GSHSCENE_ITEM_INSTANCE) {
+        const GSHSCENE_Item * first = nullptr;
+        ASSERT_EQ(gshscene_list_item(gshscene_resource_picture(l.Item(i).resource), 0, &first), GSHSCENE_OK);
+        clip = Describe(first->resource);
+      }
+    }
+    EXPECT_EQ(clip, c.clip) << c.inner;
+  }
+  // The outermost one is sized by its style, and so is a percentage of it.
+  Lowered l;
+  LowerSvg(Svg("width=\"100\" height=\"80\" style=\"width:60px\"", std::string("<svg width=\"50%\">") + body + "</svg>"), l);
+  EXPECT_EQ(Describe(l.Item(0).resource), "M0,0 L30,0 L30,80 L0,80 Z");
+}
+
 TEST(LowerViewport, ANestedSvgWithATransformAndOpacityGroupsOutsideTheClip) {
   Lowered l;
   LowerSvg(Svg("width=\"100\" height=\"100\"",
@@ -343,4 +387,93 @@ TEST(LowerViewport, ASymbolHasNoTransformOfItsOwn) {
 int main(int argc, char ** argv) {
   ::testing::InitGoogleTest(&argc, argv);
   return RUN_ALL_TESTS();
+}
+
+namespace {
+/** The map of the first fill of the document as an image of `w` by `h`, the fragment `f` selecting its view. */
+GSHGEOM_Map ImageMap(const std::string & svg, double w, double h, const char * f, std::string * path = nullptr, bool image = true) {
+  GVEC_Load_Options options;
+  std::memset(&options, 0, sizeof options);
+  options.viewport_width = w;
+  options.viewport_height = h;
+  options.fragment = f;
+  options.image = image;
+  options.fills_viewport = !image;
+  Lowered l;
+  LoadSvgWith(svg, l.loaded, options);
+  LowerBoth(l.loaded, l);
+  EXPECT_EQ(l.Refusals(), (size_t) 0) << svg;
+  for (size_t i = 0; i < l.Items(); i++) {
+    if (l.Item(i).kind == GSHSCENE_ITEM_FILL) {
+      if (path) {
+        *path = Describe(l.Item(i).resource);
+      }
+      return l.Item(i).map;
+    }
+  }
+  ADD_FAILURE() << "nothing is drawn: " << svg;
+  return GSHGEOM_Map{};
+}
+} // namespace
+
+// An image is the size it is drawn at. One with a viewBox fits it there; one without is stretched from its own used size.
+TEST(LowerViewport, ADocumentDrawnAsAnImageFillsItsViewport) {
+  const std::string rect = "<path d=\"M0 0H1V1Z\"/>";
+  struct Case {
+    const char * root;
+    const char * fragment;
+    double a, d, tx, ty;
+  } cases[] = {
+      {"width=\"40\" height=\"20\"", nullptr, 5, 5, 0, 0},                                     // the used size is the viewBox
+      {"width=\"40\" height=\"50\"", nullptr, 5, 2, 0, 0},                                     // stretched
+      {"width=\"40\" height=\"50\" preserveAspectRatio=\"xMinYMin\"", nullptr, 5, 2, 0, 0},   // its own is not read
+      {"width=\"40\"", nullptr, 5, 1, 0, 0},                                                  // the other side is the viewport
+      {"", nullptr, 1, 1, 0, 0},
+      {"width=\"50%\"", nullptr, 2, 1, 0, 0},
+      {"width=\"7\" height=\"7\" viewBox=\"0 0 10 10\"", nullptr, 10, 10, 50, 0},
+      {"width=\"40\" height=\"20\"", "svgView(viewBox(0,0,10,10))", 10, 10, 50, 0},
+      {"width=\"40\" height=\"20\"", "svgView(preserveAspectRatio(xMinYMin))", 5, 5, 0, 0},
+      {"width=\"40\" height=\"40\"", "svgView(preserveAspectRatio(xMaxYMin))", 2.5, 2.5, 100, 0},
+      {"viewBox=\"0 0 200 100\"", "svgView(transform(translate(3,4)))", 1, 1, 3, 4},
+      {"width=\"40\" height=\"20\"", "xywh=20,0,20,20", 5, 5, -50, 0},
+  };
+  for (const Case & c : cases) {
+    const std::string name = std::string(c.root) + " #" + (c.fragment ? c.fragment : "");
+    const GSHGEOM_Map m = ImageMap(Svg(c.root, rect), 200, 100, c.fragment);
+    EXPECT_DOUBLE_EQ(m.m[0][0], c.a) << name;
+    EXPECT_DOUBLE_EQ(m.m[1][1], c.d) << name;
+    EXPECT_DOUBLE_EQ(m.t[0], c.tx) << name;
+    EXPECT_DOUBLE_EQ(m.t[1], c.ty) << name;
+  }
+  // The viewport units are of the image, and the percentages of what stands for its viewBox.
+  std::string path;
+  ImageMap(Svg("width=\"40\" height=\"20\"", "<rect width=\"10vw\" height=\"10vh\"/>"), 200, 100, nullptr, &path);
+  EXPECT_EQ(path, "M0,0 L20,0 L20,10 L0,10 Z");
+  ImageMap(Svg("width=\"40\" height=\"20\"", "<rect width=\"50%\" height=\"50%\"/>"), 200, 100, nullptr, &path);
+  EXPECT_EQ(path, "M0,0 L20,0 L20,10 L0,10 Z");
+}
+
+// The document of an `object` or an `embed` is as large as its frame, and has no viewBox but its own (both pinned browsers).
+TEST(LowerViewport, ADocumentThatFillsItsViewportIsNotStretched) {
+  std::string path;
+  const std::string rect = "<rect width=\"50%\" height=\"50%\"/>";
+  for (const char * root : {"width=\"40\" height=\"20\"", "width=\"400\"", "style=\"height: 7px\"", "width=\"-1\"", ""}) {
+    const GSHGEOM_Map m = ImageMap(Svg(root, rect), 200, 100, nullptr, &path, false);
+    EXPECT_DOUBLE_EQ(m.m[0][0], 1) << root;
+    EXPECT_EQ(path, "M0,0 L100,0 L100,50 L0,50 Z") << root;
+  }
+  const GSHGEOM_Map boxed = ImageMap(Svg("width=\"7\" height=\"7\" viewBox=\"0 0 10 10\"", rect), 200, 100, nullptr, &path, false);
+  EXPECT_DOUBLE_EQ(boxed.m[0][0], 10);
+  EXPECT_DOUBLE_EQ(boxed.t[0], 50);
+}
+
+// Media Fragments, 4.2.1: a time in the fragment is where the document starts.
+TEST(LowerViewport, ATimeInTheFragmentIsTheTimeTheDocumentIsDrawnAt) {
+  const std::string svg = Svg("width=\"9\" height=\"9\"",
+      "<rect width=\"1\" height=\"1\"><animate attributeName=\"width\" from=\"0\" to=\"10\" dur=\"10s\"/></rect>");
+  std::string path;
+  ImageMap(svg, 9, 9, "t=5", &path);
+  EXPECT_EQ(path, "M0,0 L5,0 L5,1 L0,1 Z");
+  ImageMap(svg, 9, 9, "t=npt:2,8", &path);
+  EXPECT_EQ(path, "M0,0 L2,0 L2,1 L0,1 Z");
 }

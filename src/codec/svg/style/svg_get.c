@@ -161,6 +161,53 @@ GVEC_Result gvec_svg_used_length(GVEC_Svg_Style_Context * context, const GVEC_Sv
   return GVEC_OK;
 }
 
+GVEC_Result gvec_svg_has_percentage(GVEC_Svg_Style_Context * context, const GVEC_Svg_Instance * instance, GVEC_Svg_Property property, bool * out) {
+  const GMARK_CSS_Value * v = NULL;
+  GVEC_Result r = gvec_svg_computed(context, instance, property, NULL, &v);
+  double value;
+  GMARK_CSS_Unit unit;
+  bool percent = false;
+  *out = r == GVEC_OK && v &&
+      (v->kind == GMARK_CSS_VAL_PERCENTAGE ||
+          (v->kind == GMARK_CSS_VAL_FUNCTION && !(v->math && gmark_css_math_numeric(v->math, &value, &unit, &percent) && !percent)));
+  return r;
+}
+
+GVEC_Result gvec_svg_passed_parameters(GVEC_Svg_Style_Context * context, const GVEC_Svg_Instance * instance, const char * fragment, gvec_arena * arena,
+    const GVEC_Link_Parameter ** out, size_t * count) {
+  const GMARK_CSS_Computed_Style * style = NULL;
+  *out = NULL;
+  *count = 0;
+  GVEC_Result r = gvec_svg_computed(context, instance, GVEC_SVG_PROP_COLOR, &style, NULL);
+  if (r != GVEC_OK || !style) {
+    return r;
+  }
+  GMARK_CSS_Link_Parameters list;
+  gmark_css_link_parameters_init(&list, NULL);
+  GMARK_CSS_Status status = gmark_css_link_parameters_add_element(&list, style);
+  if (status == GMARK_CSS_OK && fragment) {
+    status = gmark_css_link_parameters_add_fragment(&list, style, fragment, strlen(fragment));
+  }
+  if (status != GMARK_CSS_OK) {
+    r = status == GMARK_CSS_E_OOM ? GVEC_ERR_OOM : GVEC_ERR_UNSUPPORTED;
+  }
+  else if (list.count) {
+    GVEC_Link_Parameter * copy = gvec_arena_alloc(arena, list.count * sizeof *copy, _Alignof(GVEC_Link_Parameter));
+    for (size_t i = 0; copy && i < list.count; i++) {
+      copy[i].name = gvec_arena_strndup(arena, list.items[i].name.data, list.items[i].name.length);
+      copy[i].value = gvec_arena_strndup(arena, list.items[i].value.data, list.items[i].value.length);
+      if (!copy[i].name || !copy[i].value) {
+        copy = NULL;
+      }
+    }
+    *out = copy;
+    *count = copy ? list.count : 0;
+    r = copy ? GVEC_OK : GVEC_ERR_OOM;
+  }
+  gmark_css_link_parameters_clear(&list);
+  return r;
+}
+
 /* The computed value as the engine writes it, in the context's memory. */
 static GVEC_Result serialize_value(GVEC_Svg_Style_Context * context, const GMARK_CSS_Value * v, const char ** out) {
   char * text = NULL;
