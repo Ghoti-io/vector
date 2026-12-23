@@ -413,6 +413,9 @@ void gvec_svg_style_context_free(GVEC_Svg_Style_Context * context) {
     }
   }
   gvec_svg_style_animation_free(context);
+  for (size_t i = 0; i < GVEC_PSEUDO_COUNT; i++) {
+    gmark_css_selector_list_free(context->pseudos[i]);
+  }
   gmark_css_selector_match_context_free(context->match);
   gmark_css_rule_index_free(context->rules);
   gmark_css_atrule_set_free(context->atrules);
@@ -612,6 +615,92 @@ GVEC_Result gvec_svg_instance_child(GVEC_Svg_Style_Context * context, const GVEC
     *out_instance = made;
   }
   return r;
+}
+
+/* The pseudo-element as the engine's rules are asked for it. */
+static GVEC_Result pseudo_list(GVEC_Svg_Style_Context * context, GVEC_Pseudo pseudo, const GMARK_CSS_Selector_List ** out) {
+  static const char * const names[GVEC_PSEUDO_COUNT] = {NULL, "::first-line", "::first-letter"};
+  if (!context->pseudos[pseudo]) {
+    GMARK_CSS_Selector_List * list = NULL;
+    GMARK_CSS_Selector_Result result;
+    memset(&result, 0, sizeof result);
+    const GMARK_CSS_Status status = gmark_css_selector_parse(names[pseudo], strlen(names[pseudo]), NULL, &list, &result);
+    gmark_css_selector_result_free(&result);
+    if (status != GMARK_CSS_OK || !list) {
+      return status == GMARK_CSS_E_OOM ? GVEC_ERR_OOM : GVEC_ERR_UNSUPPORTED;
+    }
+    context->pseudos[pseudo] = list;
+  }
+  *out = context->pseudos[pseudo];
+  return GVEC_OK;
+}
+
+/* What the host document's style sheets declare (GVEC_Load_Options::host_style) for an element or a pseudo-element of it; NULL for nothing. */
+static const char * host_declarations(const GVEC_Svg_Style_Context * context, const GVEC_Svg_Element * e, GVEC_Pseudo pseudo, size_t * length) {
+  const GVEC_Svg_Document * base = context->document->base ? context->document->base : context->document;
+  const GMARK_Tree_Node * node = base->host_style ? gvec_svg_element_markup(context->document, e) : NULL;
+  *length = 0;
+  const char * text = node ? base->host_style(base->host_user, node, pseudo, length) : NULL;
+  return text && *length ? text : NULL;
+}
+
+GVEC_Result gvec_svg_pseudo_declared(GVEC_Svg_Style_Context * context, const GVEC_Svg_Instance * text, GVEC_Pseudo pseudo, bool * out) {
+  size_t length;
+  context = gvec_svg_owner(context, text);
+  *out = host_declarations(context, text->element, pseudo, &length) != NULL;
+  GVEC_Result r = *out ? GVEC_OK : gvec_svg_style_sheets(context);
+  if (r != GVEC_OK || *out || !context->rules || !gmark_css_rule_index_has_pseudo_element_rules(context->rules)) {
+    return r == GVEC_ERR_OOM ? r : GVEC_OK; /* What is wrong with a sheet is said where a style is computed. */
+  }
+  const GMARK_CSS_Selector_List * list;
+  if ((r = pseudo_list(context, pseudo, &list)) != GVEC_OK) {
+    return r;
+  }
+  GMARK_CSS_Candidates * set = NULL;
+  GMARK_CSS_Status status = gmark_css_candidates_new(context->engine->reg.registry, NULL, &context->style_options.candidates, &set);
+  if (status == GMARK_CSS_OK) {
+    status = gmark_css_rules_collect(context->rules, context->match, &text->handle, list, set, NULL, NULL);
+  }
+  /* A failure is one the style's computation has too, where it is reported. */
+  *out = status != GMARK_CSS_OK || gmark_css_candidates_count(set) > 0;
+  gmark_css_candidates_free(set);
+  return status == GMARK_CSS_E_OOM ? GVEC_ERR_OOM : GVEC_OK;
+}
+
+/* An instance of `box`'s element, inheriting from `parent`, matched against the rules as `origin` is. */
+static GVEC_Result make_derived(GVEC_Svg_Style_Context * context, const GVEC_Svg_Instance * box, const GVEC_Svg_Instance * parent, const GVEC_Svg_Instance * origin, GVEC_Pseudo pseudo,
+    const GVEC_Svg_Instance ** out) {
+  GVEC_Svg_Instance * made = NULL;
+  GVEC_Result r = make_instance(gvec_svg_owner(context, box), box->element, parent, box->use, box->viewport_width, box->viewport_height, &made);
+  if (r == GVEC_OK) {
+    made->handle = origin->handle;
+    made->origin = origin;
+    made->pseudo = pseudo;
+    *out = made;
+  }
+  return r;
+}
+
+GVEC_Result gvec_svg_instance_first_line(GVEC_Svg_Style_Context * context, const GVEC_Svg_Instance * text, const GVEC_Svg_Instance ** out) {
+  return make_derived(context, text, text, text, GVEC_PSEUDO_FIRST_LINE, out);
+}
+
+GVEC_Result gvec_svg_instance_on_first_line(
+    GVEC_Svg_Style_Context * context, const GVEC_Svg_Instance * ordinary, const GVEC_Svg_Instance * parent, const GVEC_Svg_Instance ** out) {
+  return make_derived(context, ordinary, parent, ordinary, GVEC_PSEUDO_NONE, out);
+}
+
+GVEC_Result gvec_svg_instance_first_letter(
+    GVEC_Svg_Style_Context * context, const GVEC_Svg_Instance * text, const GVEC_Svg_Instance * box, const GVEC_Svg_Instance ** out) {
+  return make_derived(context, box, box, text, GVEC_PSEUDO_FIRST_LETTER, out);
+}
+
+GVEC_Pseudo gvec_svg_instance_pseudo(const GVEC_Svg_Instance * instance) {
+  return instance->pseudo;
+}
+
+const GVEC_Svg_Instance * gvec_svg_instance_ordinary(const GVEC_Svg_Instance * instance) {
+  return instance->origin && instance->pseudo == GVEC_PSEUDO_NONE ? instance->origin : instance;
 }
 
 /* The shadow tree of the `use`s of `target`, made once: only a style sheet asks for it. */
@@ -839,9 +928,23 @@ static bool may_be_styled(const GVEC_Svg_Style_Context * context, const GVEC_Svg
   return context->rules || base->host_style || gvec_svg_element_find_attribute(e, "style");
 }
 
+/* What an instance inherits from: `*parent`, the style of its parent off the first line of a text, and `*on_line`, its style on that line, or NULL where the
+ * parent is not on it (CSS Pseudo-Elements 4, "Inheritance and the ::first-line Pseudo-element"). The style of `instance->parent` is made. */
+static GVEC_Result inherited_styles(
+    GVEC_Svg_Style_Context * context, const GVEC_Svg_Instance * instance, const GMARK_CSS_Computed_Style ** parent, const GMARK_CSS_Computed_Style ** on_line) {
+  const GVEC_Svg_Instance * box = instance->parent;
+  *parent = box ? box->style : NULL;
+  *on_line = NULL;
+  if (!box || !box->origin) {
+    return GVEC_OK;
+  }
+  *on_line = box->style;
+  return gvec_svg_instance_style(context, box->origin, parent); /* an ordinary instance: this goes no deeper */
+}
+
 /* One element's style from its parent's. A limit of the `style` attribute drops the attribute and reports it; the element is styled
  * from its presentation attributes. */
-static GVEC_Result compute_one(GVEC_Svg_Style_Context * context, GVEC_Svg_Instance * instance, const GMARK_CSS_Computed_Style * parent) {
+static GVEC_Result compute_one(GVEC_Svg_Style_Context * context, GVEC_Svg_Instance * instance) {
   const GVEC_Svg_Element * e = instance->element;
   GVEC_Result sheets = gvec_svg_style_sheets(context);
   if (sheets != GVEC_OK) {
@@ -849,14 +952,25 @@ static GVEC_Result compute_one(GVEC_Svg_Style_Context * context, GVEC_Svg_Instan
   }
   GMARK_CSS_Style_Options options = context->style_options;
   options.animation = gvec_svg_style_animation(context);
+  const GMARK_CSS_Computed_Style * parent;
+  GVEC_Result inherits = inherited_styles(context, instance, &parent, &options.first_line_parent);
+  if (inherits == GVEC_OK && instance->pseudo != GVEC_PSEUDO_NONE) {
+    /* The rules that match the pseudo-element are all it has: the attributes, and the user agent's rules, are its element's. */
+    options.sources = 0;
+    inherits = pseudo_list(context, instance->pseudo, &options.pseudo);
+  }
+  if (inherits != GVEC_OK) {
+    return inherits;
+  }
+  const bool element = instance->pseudo == GVEC_PSEUDO_NONE;
   GMARK_CSS_Computed_Style * style = NULL;
   GMARK_CSS_Compute_Result result;
   memset(&result, 0, sizeof result);
   /* The user agent's style sheet, as the declarations of the rules that match this element. */
   const char * rules[GVEC_SVG_UA_MAX];
   GMARK_CSS_Style_Entry entries[GVEC_SVG_UA_MAX + 2];
-  size_t count = gvec_svg_ua_declarations(context->document, instance, rules);
-  if (size_is_attribute(instance) && may_be_styled(context, e)) {
+  size_t count = element ? gvec_svg_ua_declarations(context->document, instance, rules) : 0;
+  if (element && size_is_attribute(instance) && may_be_styled(context, e)) {
     static const char * const sizes[2] = {"width", "height"};
     for (size_t i = 0; i < 2; i++) {
       GVEC_Result r = gvec_svg_size_declaration(context, e, sizes[i], &rules[count]);
@@ -875,15 +989,13 @@ static GVEC_Result compute_one(GVEC_Svg_Style_Context * context, GVEC_Svg_Instan
   }
   /* What the host document's style sheets declare for the element (GVEC_Load_Options::host_style), above every sheet of the subtree and the `style`
    * attribute: it is what the host's cascade made of those too. */
-  const GVEC_Svg_Document * base = context->document->base ? context->document->base : context->document;
   size_t host_first = SIZE_MAX;
-  if (base->host_style) {
-    const GMARK_Tree_Node * node = gvec_svg_element_markup(context->document, e);
-    size_t length = 0;
-    const char * text = node ? base->host_style(base->host_user, node, &length) : NULL;
-    if (text && length) {
+  {
+    size_t length;
+    const char * text = host_declarations(context, element ? e : instance->origin->element, instance->pseudo, &length);
+    if (text) {
       /* The `style` attribute is an entry too, above every rule and below the host's: an entry is never above the attribute itself. */
-      const GVEC_Svg_Attribute * own = gvec_svg_element_find_attribute(e, "style");
+      const GVEC_Svg_Attribute * own = element ? gvec_svg_element_find_attribute(e, "style") : NULL;
       host_first = count;
       for (int k = own ? 0 : 1; k < 2; k++) {
         memset(&entries[count], 0, sizeof entries[count]);
@@ -901,7 +1013,7 @@ static GVEC_Result compute_one(GVEC_Svg_Style_Context * context, GVEC_Svg_Instan
     }
   }
   /* What is wrong with an element's style is the same whichever instance of it is drawn: said once. */
-  bool first = gvec_svg_once_first(context, GVEC_ONCE_STYLE, e);
+  bool first = element && gvec_svg_once_first(context, GVEC_ONCE_STYLE, e);
   GMARK_CSS_Status status = gmark_css_style_compute(
       context->engine->compute, &instance->handle, parent, count ? entries : NULL, count, &options, &style, &result);
   if (status == GMARK_CSS_E_LIMIT_INPUT || status == GMARK_CSS_E_LIMIT_DECLARATIONS || status == GMARK_CSS_E_LIMIT_CANDIDATES) {
@@ -913,7 +1025,7 @@ static GVEC_Result compute_one(GVEC_Svg_Style_Context * context, GVEC_Svg_Instan
                 : "a style attribute has more declarations than max_declarations and was dropped");
     }
     /* The element is styled without its style attribute. */
-    options.sources = GMARK_CSS_STYLE_PRESENTATION_ATTRIBUTES;
+    options.sources = element ? GMARK_CSS_STYLE_PRESENTATION_ATTRIBUTES : 0;
     if (host_first != SIZE_MAX && host_first + 2 == count) {
       entries[host_first] = entries[--count];
     }
@@ -1008,8 +1120,7 @@ GVEC_Result gvec_svg_instance_style(
   GVEC_Result r = GVEC_OK;
   while (n > 0 && r == GVEC_OK) {
     GVEC_Svg_Instance * i = chain[--n];
-    const GMARK_CSS_Computed_Style * parent = i->parent ? i->parent->style : NULL;
-    r = compute_one(gvec_svg_owner(context, i), i, parent);
+    r = compute_one(gvec_svg_owner(context, i), i);
     if (r != GVEC_OK && r != GVEC_ERR_OOM) {
       i->style_failed = true;
       i->style_result = r;

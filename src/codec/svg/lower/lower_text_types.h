@@ -29,6 +29,8 @@
 #ifndef GHOTI_IO_GVEC_SVG_LOWER_TEXT_TYPES_H
 #define GHOTI_IO_GVEC_SVG_LOWER_TEXT_TYPES_H
 
+#include <string.h>
+
 #include <ghoti.io/vector/macros.h>
 
 #include <stdbool.h>
@@ -177,6 +179,7 @@ static inline bool same_font(const tstyle * a, const tstyle * b) {
 typedef struct tchar {
   uint32_t cp;
   uint32_t style;
+  uint32_t source;    ///< Which character of the text's content, as it is written, it was made from: the same in the two readings of a wrapped text with a `::first-line`.
   bool has_x, has_y, has_dy, has_rotate;
   bool chunk_start;   ///< A textPath begins or ends before the character: a new chunk.
   bool newline;       ///< A line feed the white space keeps: a forced line break (CSS Text 3, 5.1), with no glyph and no room.
@@ -246,8 +249,28 @@ typedef struct ttpath {
   GSHGEOM_Measured * measured;
 } ttpath;
 
+/** An element of the text as the walk is in it: its own instance and style, and those it has on the first line where a `::first-line` has a style. */
+typedef struct tspan {
+  const GVEC_Svg_Instance * inst;
+  const GVEC_Svg_Instance * line; ///< As it is on the first line; NULL where that is no other.
+  uint32_t style;
+  uint32_t line_style;
+} tspan;
+
 typedef struct tctx {
   gvec_lw_ctx * lw;
+  const GVEC_Svg_Instance * text;    ///< The text element.
+  bool first_line;                   ///< Its `::first-line` has a style.
+  uint32_t line_root;                ///< ...that style.
+  bool on_line;                      ///< The walk is on the first formatted line, and that matters to it.
+  size_t line_end;                   ///< The characters before the first forced line break and it, where the walk met one while on that line; else SIZE_MAX.
+  bool letter;                       ///< Its `::first-letter` has a style and its text has not been found yet.
+  bool dutch;                        ///< The text element's language is Dutch, whose initial "ij" is one letter.
+  const char * punctuation;          ///< The text of a node that ends in punctuation that a first letter in a later one makes first-letter text; NULL for none.
+  size_t punctuation_length;
+  size_t punctuation_start, punctuation_end; ///< Its characters.
+  tspan punctuation_span;            ///< The element it is in.
+  uint32_t source;                   ///< How many characters of the content have been read.
   tstyle * styles;
   size_t style_count, style_capacity;
   tchar * chars;
@@ -316,6 +339,24 @@ static inline bool same_coords(const tglyph * a, const tglyph * b) {
 /** A length of a text's style (a spacing, a line height) in user units: `normal` is 0; a percentage is of the font size when `percent_of_font`, else of the viewport's width. False when it is in a unit this does not read. */
 GVEC_INTERNAL_API bool gvec_lw_text_spacing_of(const GVEC_Svg_Instance * inst, const GVEC_Svg_Style_Value * v, double font_size, bool percent_of_font, double * out);
 
+/** What a node's text begins with, for a `::first-letter` that waits for its text. */
+typedef enum gvec_lw_first_text {
+  GVEC_LW_FIRST_BLANK,       ///< White space alone, which the letter may come after.
+  GVEC_LW_FIRST_PUNCTUATION, ///< Punctuation to its end, which a letter in the text after may follow.
+  GVEC_LW_FIRST_LETTER,      ///< The first-letter text, from `*start` to `*end`.
+  GVEC_LW_FIRST_NONE         ///< Something else, or the end of the line: there is no first-letter text.
+} gvec_lw_first_text;
+
+/**
+ * Match the first-letter text at the start of a text node (CSS Pseudo-Elements 4, "Finding the First Letter").
+ *
+ * @param preserve What the element's `white-space-collapse` keeps: see preserves_mode() in lower_text.c.
+ * @param punctuation Punctuation of a node before waits for its letter.
+ * @param start Receives where the first-letter text, or its punctuation, begins; what is before it is passed over.
+ */
+GVEC_INTERNAL_API gvec_lw_first_text gvec_lw_text_first_letter(
+    const char * text, size_t length, int preserve, bool punctuation, bool dutch, size_t * start, size_t * end);
+
 /** Lay text that is not wrapped out as CSS does, one line for each forced break, when it has a tab or a line feed that the white space keeps (nothing is done when it
  * has none). It says where each character stands before `x`, `y`, `dx` and `dy` move it (the "CSS_positions" of SVG 2, 11.5), which characters begin a line, and how long
  * each tab is. A `textLength` whose content has a forced break is dropped, as 11.5 says. */
@@ -325,6 +366,7 @@ GVEC_INTERNAL_API GVEC_Result gvec_lw_text_lines(tctx * t, const GVEC_Svg_Instan
 typedef struct twrap {
   GLAYINLINE_ParagraphOptions options; ///< Only the line-breaking, alignment, justification, indent, hyphen and wrap-style fields are read.
   bool strut;                          ///< The text element's own style is a strut on every line (CSS Inline 3, 2.1).
+  uint32_t strut_style;                ///< Which style that is: the text element's, or its `::first-line`'s for a paragraph of that line.
 } twrap;
 
 /** A paragraph of the layout made of characters of the text, kept until the glyphs have been read back out of its layout. */
@@ -368,8 +410,14 @@ GVEC_INTERNAL_API GVEC_Result gvec_lw_text_shape_run(tctx * t, const GVEC_Fonts 
 /** Lay the text of the element out in its wrapping area (SVG 2, 11.7): the paragraph layout breaks it into lines in the `inline-size` rectangle or flows it into the
  * `shape-inside` shape, the lines' glyphs are placed, each line is a chunk of the text, the other positions are dropped, and the characters the lines do not keep
  * (the spaces and line feeds at their ends, and any that did not fit) are removed. `*wrapped` is false (and nothing is changed) when the text has no `inline-size` and
- * no shape, or is on a path. */
-GVEC_INTERNAL_API GVEC_Result gvec_lw_text_flow(tctx * t, const GVEC_Svg_Instance * inst, tglyph * glyphs, size_t glyph_capacity, bool * wrapped);
+ * no shape, or is on a path.
+ *
+ * `rest` is NULL, or, where the text's `::first-line` has a style, another reading of the text with every character in its ordinary style: `t` is then laid for the
+ * first line alone, and the lines after it are laid from `rest`, whose characters replace the ones of `t` from there on. The two share their styles. */
+GVEC_INTERNAL_API GVEC_Result gvec_lw_text_flow(tctx * t, tctx * rest, const GVEC_Svg_Instance * inst, tglyph * glyphs, size_t glyph_capacity, bool * wrapped);
+
+/** Whether the text may be wrapped: it has an `inline-size` or a `shape-inside`, and no path. */
+GVEC_INTERNAL_API GVEC_Result gvec_lw_text_wraps(tctx * t, const GVEC_Svg_Instance * inst, bool * out);
 
 /** The shape the text flows into (`shape-inside` with what it subtracts, its padding and its margin), made by the paragraph layout from the polygons this resolves. */
 typedef struct tarea tarea;

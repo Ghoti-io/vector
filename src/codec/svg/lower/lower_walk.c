@@ -1592,10 +1592,22 @@ typedef struct span_group {
   double opacity;
 } span_group;
 
+/* Whether two instances are of one span, or of one pseudo-element: it has one on the first line and one off it, and a text that is read twice has them of each reading. */
+static bool same_span(const GVEC_Svg_Instance * a, const GVEC_Svg_Instance * b) {
+  if (!a || !b) {
+    return a == b;
+  }
+  a = gvec_svg_instance_ordinary(a);
+  b = gvec_svg_instance_ordinary(b);
+  return a == b || (gvec_svg_instance_element(a) == gvec_svg_instance_element(b) && gvec_svg_instance_pseudo(a) == gvec_svg_instance_pseudo(b));
+}
+
 /* The outermost of the spans that hold a piece of `piece`, itself included and `owner` excluded, that has a `filter` or an opacity below one. */
 static GVEC_Result group_of_span(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * owner, const GVEC_Svg_Instance * piece, span_group * out, bool * abandon) {
   memset(out, 0, sizeof *out);
-  for (const GVEC_Svg_Instance * s = piece; s && s != owner; s = gvec_svg_instance_parent(s)) {
+  /* A span is one group on the first line and off it: neither property is inherited. */
+  for (const GVEC_Svg_Instance * at = piece; at && !same_span(at, owner); at = gvec_svg_instance_parent(at)) {
+    const GVEC_Svg_Instance * s = gvec_svg_instance_ordinary(at);
     GVEC_Svg_Style_Value filter, opacity;
     bool usable;
     GVEC_Result r = gvec_lw_read_property(ctx, s, GVEC_SVG_PROP_FILTER, GVEC_LOWER_STYLE, &filter, &usable);
@@ -1635,8 +1647,15 @@ static GVEC_Result text_span_opacity(gvec_lw_ctx * ctx, const GVEC_Svg_Instance 
   gvec_lw_node * group;
   bool skip;
   size_t m = 0;
+  /* A pseudo-element's group, and those in it, are of elements that may have one outside it too. */
+  const uint64_t saved_chain = ctx->chain;
+  const GVEC_Pseudo pseudo = gvec_svg_instance_pseudo(owner);
+  if (pseudo != GVEC_PSEUDO_NONE) {
+    ctx->chain = gvec_lw_key(ctx->chain, (uint64_t) pseudo, GVEC_LW_ROLE_OPACITY);
+  }
   GVEC_Result r = opacity_group(ctx, gvec_svg_instance_element(owner), &cc, &group, &skip);
   if (r != GVEC_OK || skip) {
+    ctx->chain = saved_chain;
     return r;
   }
   gvec_lw_node ** inner = gvec_arena_alloc(&ctx->arena, 2 * (i1 - i0) * sizeof *inner, sizeof(void *));
@@ -1644,6 +1663,7 @@ static GVEC_Result text_span_opacity(gvec_lw_ctx * ctx, const GVEC_Svg_Instance 
   if (r == GVEC_OK) {
     r = gvec_lw_append_all(ctx, group, inner, m);
   }
+  ctx->chain = saved_chain;
   gvec_lw_wrap_leave(ctx);
   if (r == GVEC_OK && group->content) {
     sequence[(*n)++] = group;
@@ -1761,7 +1781,7 @@ static GVEC_Result text_level(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * text_
       if (r != GVEC_OK || *abandon) {
         return r;
       }
-      if (next.span != group.span) {
+      if (!same_span(next.span, group.span)) {
         break;
       }
     }

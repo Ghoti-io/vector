@@ -447,7 +447,7 @@ namespace {
 struct HostStyle {
   const GMARK_Tree_Node * fo;
   int calls;
-  static const char * Run(void * user, const GMARK_Tree_Node * element, size_t * length) {
+  static const char * Run(void * user, const GMARK_Tree_Node * element, GVEC_Pseudo /* pseudo */, size_t * length) {
     HostStyle * h = static_cast<HostStyle *>(user);
     h->calls++;
     if (element != h->fo) {
@@ -473,7 +473,7 @@ TEST(LowerForeign, AnAnimationIsAboveTheHostsDeclarationsButTheImportantOnes) {
   for (int at = 0; at < 3; at++) {
     static const char * const declared[] = {"fill: #0f0", "fill: #0f0 !important", "fill: #0f0"};
     struct Host {
-      static const char * Run(void * user, const GMARK_Tree_Node * element, size_t * length) {
+      static const char * Run(void * user, const GMARK_Tree_Node * element, GVEC_Pseudo /* pseudo */, size_t * length) {
         const char * text = static_cast<const char *>(user);
         *length = std::strlen(text);
         return std::strcmp(gmark_tree_element_local_name(element), "rect") == 0 ? text : nullptr;

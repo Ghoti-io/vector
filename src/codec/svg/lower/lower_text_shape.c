@@ -763,7 +763,7 @@ GVEC_Result gvec_lw_text_para_make(tctx * t, size_t from, size_t to, const twrap
     if (wrap->strut) {
       /* The text element's own line box is a strut on every line, also when it has no characters of its own: the primary face of its font, for the space. */
       bool strut_kept = false;
-      GVEC_Result r = span_of(t, e, 0, 0, &t->styles[0], false, true, ' ', &strut, &strut_kept);
+      GVEC_Result r = span_of(t, e, 0, 0, &t->styles[wrap->strut_style], false, true, ' ', &strut, &strut_kept);
       if (r != GVEC_OK) {
         return r;
       }

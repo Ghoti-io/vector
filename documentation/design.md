@@ -1166,6 +1166,22 @@ the no-break space included; between two characters of a script written without 
 is, and so is one that overflows. The room is the glyph's `trail`, the spacing after it. Not done: `hyphens: auto` (it needs a dictionary of hyphenation patterns for each language, and the suite has none: a
 decision about data, so it is `manual` until then). A kept tab goes to a stop of `tab-size`, as in text that is not wrapped.
 
+**S18 `::first-line` and `::first-letter`.** SVG 2 has a `text` support both, and CSS Pseudo-Elements 4 says what they are: the rules
+that match them are collected with the text as the originating element, and the properties that do not apply to them are dropped by
+the style engine. Firefox draws them and Chromium has neither, so the text is what is followed.
+
+- The first-letter text is found by the pattern of the draft ("Finding the First Letter") in the text's nodes in order, spans and all
+  (`lower_text_letter.c`). The letter is a box inside the element its text is in, whose style it inherits. Punctuation that ends its
+  node is first-letter text when a letter follows it in a later node, in the element the punctuation is in, and that letter is not.
+- The first line of a text that is not wrapped is all of it, positioned characters included, up to the first line feed that
+  `white-space` keeps. That of a wrapped text is the line it breaks at in that style: the content is read twice, once in the styles of the first
+  line and once in the others, the first line is laid out from the one and the rest from the other, beginning at the character the
+  line stopped before. A `text-transform` of the line may make other characters of the content; where the line then ends inside what is one
+  character for the rest, the text is refused.
+- An element inside the text has two styles, on the line and off it, by "Inheritance and the ::first-line Pseudo-element". It is one
+  element all the same: its `opacity` and `filter` are of one group, and its decoration is drawn in the style of each part.
+- The line box of the first line has the pseudo-element's style as its strut, and the lines after it are below that box.
+
 **Not done, and why.** `audio`, `video`, `canvas` and `iframe` as SVG-namespace elements are not drawn by browsers either: in Chromium each is an unknown `SVGElement` with a 0 by 0 box that paints nothing, whatever its `x`, `y`, `width`, `height` or `poster`; the lowering matches that (it draws nothing and reports the element as embedded content that is not rendered). The HTML elements of those names inside a `foreignObject` are the callback's.
 `text-overflow` has no effect on SVG text.
 
@@ -1282,7 +1298,8 @@ and the map the element is drawn under; the answer is a rectangle and a picture 
   it, so the request's markup node is the caller's own. A document loaded from bytes keeps its tree while it lives when it holds a `foreignObject`.
   The page's style sheets are not applied to a document loaded from a tree by themselves: the caller passes the computed
   declarations it has through `GVEC_Load_Options.host_style`, which are above the document's own sheets (author origin,
-  `!important` as the text says, no sheet's specificity beats them).
+  `!important` as the text says, no sheet's specificity beats them). It is asked about a `text` for its `::first-line` and its
+  `::first-letter` too, for which it answers with what the page's rules declare for them, and nothing they inherit.
 - **The URL's fragment.** `GVEC_Load_Options.fragment` is the fragment the document was fetched by (SVG 2, "Linking"): a `view`
   element's id or an `svgView(...)` gives the root its `viewBox` and `preserveAspectRatio`, and any other element's id makes it the
   one `:target` matches. The markup (the caller's tree) is not changed, and a build again for an animation takes the same.

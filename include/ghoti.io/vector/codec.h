@@ -123,15 +123,24 @@ typedef enum GVEC_Color_Scheme {
 #define GVEC_DEFAULT_VIEWPORT_WIDTH 300.0
 #define GVEC_DEFAULT_VIEWPORT_HEIGHT 150.0
 
+/** A pseudo-element of a `text`, or none. The numbers are stable. */
+typedef enum GVEC_Pseudo {
+  GVEC_PSEUDO_NONE = 0,     ///< The element itself.
+  GVEC_PSEUDO_FIRST_LINE,   ///< `::first-line`.
+  GVEC_PSEUDO_FIRST_LETTER, ///< `::first-letter`.
+  GVEC_PSEUDO_COUNT         ///< Closes the enum.
+} GVEC_Pseudo;
+
 /**
  * The declarations the host document's style sheets give an element of a tree the caller holds (gvec_doc_load_tree()).
  *
  * @param user GVEC_Load_Options::host_user.
  * @param element The element of the caller's tree.
+ * @param pseudo The pseudo-element of it whose declarations are asked for; a `text` alone is asked for one.
  * @param length Receives the length of the returned text.
  * @return A CSS declaration block (`fill: red !important; stroke: none`), which need stay valid only until the next call, or NULL for none.
  */
-typedef const char * (*GVEC_Host_Style_Fn)(void * user, const GMARK_Tree_Node * element, size_t * length);
+typedef const char * (*GVEC_Host_Style_Fn)(void * user, const GMARK_Tree_Node * element, GVEC_Pseudo pseudo, size_t * length);
 
 /** A link parameter of a load. */
 typedef struct GVEC_Link_Parameter {
@@ -165,7 +174,7 @@ typedef struct GVEC_Load_Options {
   double viewport_height;      ///< As `viewport_width`.
   GVEC_Color_Scheme color_scheme; ///< The scheme `light-dark()` and the system colors are resolved in; the default is light.
   /**
-   * For gvec_doc_load_tree() (ignored by gvec_doc_load()): the declarations of the host document's style sheets for each element, applied as
+   * For gvec_doc_load_tree() (ignored by gvec_doc_load()): the declarations of the host document's style sheets for each element, and for the pseudo-elements of a `text`, applied as
    * author declarations over the subtree's own cascade, its `style` attributes included, so that an inline `svg` is drawn as the page styles
    * it. One that says `!important` is above the subtree's important ones and above its animations too. NULL (the default) applies none. The callback is called while the document's elements are styled (in a lowering), and
    * `host_user` must stay valid for the document's life.

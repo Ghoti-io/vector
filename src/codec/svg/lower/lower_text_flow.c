@@ -291,6 +291,176 @@ static GVEC_Result read_flow(tctx * t, const GVEC_Svg_Instance * inst, wrap_prop
   return GVEC_OK;
 }
 
+GVEC_Result gvec_lw_text_wraps(tctx * t, const GVEC_Svg_Instance * inst, bool * out) {
+  *out = false;
+  if (t->tpath_count > 0 || t->count == 0) {
+    return GVEC_OK; /* text on a path is not wrapped: a path is its own line */
+  }
+  wrap_props props;
+  GVEC_Result r = read_size(t, inst, &props, out);
+  if (r != GVEC_OK || t->refused || *out) {
+    return r;
+  }
+  GVEC_Svg_Style_Value v;
+  bool ok;
+  r = keyword_of(t, inst, GVEC_SVG_PROP_SHAPE_INSIDE, &v, &ok);
+  for (size_t i = 0; r == GVEC_OK && ok && i < v.reference_count; i++) {
+    const char * text = v.references[i].text;
+    *out = *out || (text && strcmp(text, "auto") != 0 && strcmp(text, "none") != 0);
+  }
+  return r;
+}
+
+/** Where the lines of a wrapped text may lie: the shape, or a rectangle that begins at 0 and has no end down the page. */
+typedef struct tbox {
+  GLAYINLINE_Shape * shape;
+  double width;  ///< Without a shape.
+  double below;  ///< Receives the position below the first line box.
+} tbox;
+
+static GLAYINLINE_Result box_segments(void * ctx, double top, double height, GLAYINLINE_Segment * segments, size_t capacity, size_t * count, double * next_top) {
+  const tbox * b = ctx;
+  if (b->shape) {
+    return glayinline_shape_boxes(b->shape, top, height, segments, capacity, count, next_top); /* a box of no height is answered as the shape answers it: the layout's first question about a line is about its position alone */
+  }
+  segments[0].start = 0;
+  segments[0].width = b->width;
+  *count = 1;
+  return GLAYINLINE_OK;
+}
+
+/* The end of the first line box is the end of the flow. */
+static GLAYINLINE_Result stop_below_first(void * ctx, const GLAYINLINE_FlowEvent * event, GLAYINLINE_FlowAnswer * answer) {
+  if (event->kind == GLAYINLINE_FLOW_EVENT_LINE_END) {
+    ((tbox *) ctx)->below = event->top;
+    answer->stop = true;
+  }
+  return GLAYINLINE_OK;
+}
+
+/** One of the paragraphs a wrapped text is laid in: its only one, or that of its first line or of the lines after it. */
+typedef struct tpart {
+  tpara para;
+  GLAYINLINE_Layout layout;
+  bool empty; ///< No character is in it: there is no layout.
+} tpart;
+
+static void parts_free(tpart parts[2]) {
+  for (size_t k = 0; k < 2; k++) {
+    glayinline_layout_free(&parts[k].layout);
+    gvec_lw_text_para_free(&parts[k].para);
+  }
+}
+
+/* Lay the text out: `parts[0]` of the characters of `t`, all its lines, or with `rest` its first line, and `parts[1]` of those of `rest` the lines after it (CSS
+ * Pseudo-Elements 4, "::first-line": the line is the one the text breaks at in that style, and what follows is in its own). The characters of `rest` after the
+ * first line, with their decorations, take the place of the ones `t` has there. */
+static GVEC_Result lay_parts(tctx * t, tctx * rest, const GVEC_Svg_Element * e, tbox * box, const twrap * wrap, tpart parts[2], GLAYINLINE_Error * error, GLAYINLINE_Result * laid) {
+  GLAYINLINE_FlowOptions flow;
+  memset(&flow, 0, sizeof flow);
+  flow.boxes = box_segments;
+  flow.ctx = box;
+  *laid = GLAYINLINE_OK;
+  twrap first = *wrap;
+  first.strut_style = rest ? t->line_root : 0;
+  GVEC_Result r = gvec_lw_text_para_make(t, 0, t->count, &first, &parts[0].para, &parts[0].empty);
+  if (r != GVEC_OK || t->refused || parts[0].empty) {
+    return r;
+  }
+  if (box->shape) {
+    *laid = glayinline_shape_extent(box->shape, &flow.top, &flow.block_limit);
+    flow.policy = GLAYINLINE_FLOW_STOP; /* the text that does not fit in the shape is not drawn */
+    if (*laid != GLAYINLINE_OK) {
+      return GVEC_OK;
+    }
+  }
+  tpart * const a = &parts[0];
+  if (!rest) {
+    *laid = box->shape ? glayinline_paragraph_layout_boxes(a->para.paragraph, &flow, &a->layout, error)
+                       : glayinline_paragraph_layout(a->para.paragraph, box->width, &a->layout, error);
+    *laid = gvec_lw_text_layout_held(*laid, &a->layout, error);
+    return GVEC_OK;
+  }
+  tpart * const b = &parts[1];
+  rest->vertical = t->vertical;
+  rest->vertical_lr = t->vertical_lr;
+  b->empty = true;
+  if (rest->count) {
+    r = gvec_lw_text_para_make(rest, 0, rest->count, wrap, &b->para, &b->empty);
+    if (r != GVEC_OK || rest->refused) {
+      t->refused = t->refused || rest->refused;
+      return r;
+    }
+  }
+  /* Where the text is the same in both the paragraph layout chooses the stop (`text-wrap` is of all the lines together); a `text-transform` of the line makes another text of it. */
+  GLAYINLINE_FlowOptions one = flow;
+  if (!b->empty && a->para.length == b->para.length && memcmp(a->para.text, b->para.text, a->para.length) == 0) {
+    size_t stop = 0;
+    *laid = glayinline_first_line_stop(a->para.paragraph, b->para.paragraph, &flow, &stop, error);
+    if (*laid != GLAYINLINE_OK) {
+      return GVEC_OK;
+    }
+    one.end_byte = stop;
+    one.stop_compatible = b->para.paragraph;
+  }
+  one.on_event = stop_below_first;
+  *laid = gvec_lw_text_layout_held(glayinline_paragraph_layout_boxes(a->para.paragraph, &one, &a->layout, error), &a->layout, error);
+  if (*laid != GLAYINLINE_OK) {
+    return GVEC_OK;
+  }
+  /* The first character after the line, and the one of the other reading that was made from what it was. */
+  const size_t next = a->layout.next_byte;
+  const size_t cut = next < a->para.length ? a->para.char_at[next] : t->count;
+  size_t from = rest->count, start = b->empty ? 0 : b->para.length;
+  if (a->layout.line_count && cut < t->count) {
+    for (from = 0; from < rest->count && rest->chars[from].source < t->chars[cut].source; from++) {
+    }
+    for (start = 0; !b->empty && start < b->para.length && b->para.char_at[start] < from; start++) {
+    }
+  }
+  if (b->empty || start >= b->para.length) {
+    gvec_lw_text_para_free(&b->para);
+    b->empty = true;
+  }
+  else {
+    flow.start_byte = start;
+    flow.line_base = a->layout.line_count;
+    flow.top = box->below;
+    *laid = gvec_lw_text_layout_held(glayinline_paragraph_layout_boxes(b->para.paragraph, &flow, &b->layout, error), &b->layout, error);
+    if (*laid == GLAYINLINE_ERR_INVALID) {
+      t->refused = true;
+      *laid = GLAYINLINE_OK;
+      return gvec_lw_refuse(t->lw, e, GVEC_LOWER_TEXT, "the first line ends inside a character of the lines after it (its ::first-line has other characters)");
+    }
+    if (*laid != GLAYINLINE_OK) {
+      return GVEC_OK;
+    }
+    for (size_t i = 0; i <= b->para.length; i++) {
+      b->para.char_at[i] = b->para.char_at[i] >= from ? b->para.char_at[i] - from + cut : cut;
+    }
+  }
+  memcpy(t->chars + cut, rest->chars + from, (rest->count - from) * sizeof *t->chars);
+  t->count = cut + rest->count - from;
+  size_t kept = 0;
+  for (size_t d = 0; d < t->decor_count; d++) {
+    if (t->decors[d].start < cut) {
+      t->decors[kept] = t->decors[d];
+      t->decors[kept].end = t->decors[kept].end < cut ? t->decors[kept].end : cut;
+      kept++;
+    }
+  }
+  for (size_t d = 0; d < rest->decor_count; d++) {
+    if (rest->decors[d].end > from) {
+      t->decors[kept] = rest->decors[d];
+      t->decors[kept].start = (rest->decors[d].start > from ? rest->decors[d].start : from) - from + cut;
+      t->decors[kept].end = rest->decors[d].end - from + cut;
+      kept++;
+    }
+  }
+  t->decor_count = kept;
+  return GVEC_OK;
+}
+
 /* Where the frame of the lowering has the line's baseline (the central axis of a column) given the layout's own coordinates: the layout's frame is physical, the
  * lowering's is a horizontal one that vertical text is turned a quarter into (down the column is +x, and the page's x is -y, whichever way the columns go). */
 static double frame_across(const tctx * t, const GLAYINLINE_Layout * layout, double across) {
@@ -300,7 +470,17 @@ static double frame_across(const tctx * t, const GLAYINLINE_Layout * layout, dou
   return t->vertical_lr ? -across : layout->width - across;
 }
 
-GVEC_Result gvec_lw_text_flow(tctx * t, const GVEC_Svg_Instance * inst, tglyph * glyphs, size_t glyph_capacity, bool * wrapped) {
+/* The `li`-th line of the text, and the paragraph it is of. */
+static const tpart * part_of(const tpart parts[2], size_t li) {
+  return li < parts[0].layout.line_count ? &parts[0] : &parts[1];
+}
+
+static const GLAYINLINE_Line * line_of(const tpart parts[2], size_t li) {
+  const size_t before = parts[0].layout.line_count;
+  return li < before ? &parts[0].layout.lines[li] : &parts[1].layout.lines[li - before];
+}
+
+GVEC_Result gvec_lw_text_flow(tctx * t, tctx * rest, const GVEC_Svg_Instance * inst, tglyph * glyphs, size_t glyph_capacity, bool * wrapped) {
   gvec_lw_ctx * ctx = t->lw;
   const GVEC_Svg_Element * e = gvec_svg_instance_element(inst);
   *wrapped = false;
@@ -323,67 +503,44 @@ GVEC_Result gvec_lw_text_flow(tctx * t, const GVEC_Svg_Instance * inst, tglyph *
     gvec_lw_text_area_free(area);
     return r;
   }
-  const size_t n = t->count;
   /* The place the area is put, which the first character's own position gives; the other positions are ignored (SVG 2, 11.2.2). */
   const double x0 = t->chars[0].has_x ? t->chars[0].x : 0;
   const double y0 = t->chars[0].has_y ? t->chars[0].y : 0;
+  tpart parts[2];
+  memset(parts, 0, sizeof parts);
+  GLAYINLINE_Error error;
+  glayinline_error_clear(&error);
+  GLAYINLINE_Result lr = GLAYINLINE_OK;
+  tbox box = {area ? gvec_lw_text_area_shape(area) : NULL, props.size, 0};
+  const bool room = !area || box.shape; /* a shape may have no room at all */
+  r = room ? lay_parts(t, rest, e, &box, &wrap, parts, &error, &lr) : GVEC_OK;
+  if (r == GVEC_OK && !t->refused && lr != GLAYINLINE_OK) {
+    r = gvec_lw_text_layout_failure(t, e, &error);
+    t->refused = true;
+  }
+  if (r != GVEC_OK || t->refused || !room || parts[0].empty) {
+    /* Refused, or nothing of the text is in the paragraph (or the shape has no room): nothing is drawn. */
+    parts_free(parts);
+    gvec_lw_text_area_free(area);
+    if (r == GVEC_OK && !t->refused) {
+      t->count = 0;
+      *wrapped = true;
+    }
+    return r;
+  }
+  const size_t n = t->count;
   for (size_t i = 0; i < n; i++) {
     tchar * c = &t->chars[i];
     c->has_x = c->has_y = c->has_dy = c->has_rotate = c->chunk_start = false;
     c->x = c->y = c->dx = c->dy = c->rotate = 0;
   }
   t->length_count = 0; /* textLength is not applied to wrapped text (SVG 2, 11.2.1) */
-  tpara para;
-  bool empty;
-  GLAYINLINE_Layout layout;
-  memset(&layout, 0, sizeof layout);
-  GLAYINLINE_Error error;
-  glayinline_error_clear(&error);
-  r = gvec_lw_text_para_make(t, 0, n, &wrap, &para, &empty);
-  if (r != GVEC_OK || t->refused) {
-    gvec_lw_text_area_free(area);
-    return r;
-  }
-  if (empty || (area && !gvec_lw_text_area_shape(area))) {
-    /* Nothing of the text is in the paragraph (or the shape has no room): nothing is drawn. */
-    gvec_lw_text_para_free(&para);
-    gvec_lw_text_area_free(area);
-    t->count = 0;
-    *wrapped = true;
-    return GVEC_OK;
-  }
-  GLAYINLINE_Result lr;
-  if (area) {
-    double top = 0, bottom = 0;
-    GLAYINLINE_Shape * shape = gvec_lw_text_area_shape(area);
-    lr = glayinline_shape_extent(shape, &top, &bottom);
-    if (lr == GLAYINLINE_OK) {
-      GLAYINLINE_FlowOptions flow;
-      memset(&flow, 0, sizeof flow);
-      flow.boxes = glayinline_shape_boxes; /* a box of no height is answered as the shape answers it: the layout's first question about a line is about its position alone */
-      flow.ctx = shape;
-      flow.top = top;
-      flow.policy = GLAYINLINE_FLOW_STOP; /* the text that does not fit in the shape is not drawn */
-      flow.block_limit = bottom;
-      lr = glayinline_paragraph_layout_boxes(para.paragraph, &flow, &layout, &error);
-    }
-  }
-  else {
-    lr = glayinline_paragraph_layout(para.paragraph, props.size, &layout, &error);
-  }
-  lr = gvec_lw_text_layout_held(lr, &layout, &error);
-  if (lr != GLAYINLINE_OK) {
-    gvec_lw_text_para_free(&para);
-    gvec_lw_text_area_free(area);
-    return gvec_lw_text_layout_failure(t, e, &error);
-  }
-  r = GVEC_OK;
-  if (layout.stopped_by_budget) {
+  if (parts[0].layout.stopped_by_budget || parts[1].layout.stopped_by_budget) {
     /* The search for room for the text ran out of its budget: the text would be drawn short of what its author wrote, and that is a refusal, not the shape's end. */
     t->refused = true;
     r = gvec_lw_refuse(ctx, e, GVEC_LOWER_LIMIT, "the search for room for the text in its shape was cut short (the shape is too intricate for the text, or has too many narrow stretches)");
   }
-  const size_t line_total = layout.line_count;
+  const size_t line_total = parts[0].layout.line_count + parts[1].layout.line_count;
   size_t * from_c = NULL, * to_c = NULL, * full_c = NULL;
   double * line_left = NULL, * line_width = NULL;
   double * frame = NULL;
@@ -403,21 +560,23 @@ GVEC_Result gvec_lw_text_flow(tctx * t, const GVEC_Svg_Instance * inst, tglyph *
       r = GVEC_ERR_OOM;
     }
   }
-  const size_t last_char = para.length ? para.char_at[para.length - 1] : 0;
   /* Which characters are on each line, and where the line's baseline is in the lowering's frame. */
   for (size_t li = 0; r == GVEC_OK && li < line_total; li++) {
-    const GLAYINLINE_Line * line = &layout.lines[li];
-    const size_t first = line->start >= para.length ? last_char + 1 : para.char_at[line->start];
-    size_t end = line->end >= para.length ? last_char + 1 : para.char_at[line->end];
+    const tpart * part = part_of(parts, li);
+    const tpara * para = &part->para;
+    const GLAYINLINE_Line * line = line_of(parts, li);
+    const size_t last_char = para->length ? para->char_at[para->length - 1] : 0;
+    const size_t first = line->start >= para->length ? last_char + 1 : para->char_at[line->start];
+    size_t end = line->end >= para->length ? last_char + 1 : para->char_at[line->end];
     full_c[li] = end;
     for (size_t k = 0; k < line->run_count; k++) {
-      if (line->runs[k].hanging && line->runs[k].start < para.length && para.char_at[line->runs[k].start] < end) {
-        end = para.char_at[line->runs[k].start]; /* the spaces that hang off a line's end, and the line feed that ends it, are not on it */
+      if (line->runs[k].hanging && line->runs[k].start < para->length && para->char_at[line->runs[k].start] < end) {
+        end = para->char_at[line->runs[k].start]; /* the spaces that hang off a line's end, and the line feed that ends it, are not on it */
       }
     }
     from_c[li] = first;
     to_c[li] = end > first ? end : first;
-    frame[li] = frame_across(t, &layout, line->baseline);
+    frame[li] = frame_across(t, &part->layout, line->baseline);
     line_left[li] = t->vertical ? line->box.y : line->box.x;
     line_width[li] = t->vertical ? line->box.height : line->box.width;
   }
@@ -438,7 +597,7 @@ GVEC_Result gvec_lw_text_flow(tctx * t, const GVEC_Svg_Instance * inst, tglyph *
     }
   }
   for (size_t li = 0; r == GVEC_OK && li < line_total; li++) {
-    const GLAYINLINE_Line * line = &layout.lines[li];
+    const GLAYINLINE_Line * line = line_of(parts, li);
     const size_t first = from_c[li], end = to_c[li];
     if (end <= first) {
       continue;
@@ -468,7 +627,7 @@ GVEC_Result gvec_lw_text_flow(tctx * t, const GVEC_Svg_Instance * inst, tglyph *
       r = gvec_lw_refuse(ctx, e, GVEC_LOWER_LIMIT, "the text has more glyphs than the lowering keeps");
       break;
     }
-    r = gvec_lw_text_para_glyphs(t, &para, line, 0, n, 0, shift_along, frame[li] + shift_block, &pen_x, &pen_y, glyphs, &glyph_count, glyph_capacity);
+    r = gvec_lw_text_para_glyphs(t, &part_of(parts, li)->para, line, 0, n, 0, shift_along, frame[li] + shift_block, &pen_x, &pen_y, glyphs, &glyph_count, glyph_capacity);
     if (r != GVEC_OK) {
       break;
     }
@@ -509,7 +668,7 @@ GVEC_Result gvec_lw_text_flow(tctx * t, const GVEC_Svg_Instance * inst, tglyph *
         seen[k].left = line_left[li] + rect_left;
         seen[k].width = line_width[li];
         seen[k].baseline = ysign * (frame[li] + shift_block);
-        seen[k].last = layout.lines[li].last;
+        seen[k].last = line_of(parts, li)->last;
       }
       k++;
     }
@@ -525,10 +684,37 @@ GVEC_Result gvec_lw_text_flow(tctx * t, const GVEC_Svg_Instance * inst, tglyph *
     t->wrapped_line_count = line_count;
     *wrapped = true;
   }
-  glayinline_layout_free(&layout);
-  gvec_lw_text_para_free(&para);
+  parts_free(parts);
   gvec_lw_text_area_free(area);
   return r;
+}
+
+/* How far the box of a line goes from its baseline toward the next line. */
+static double below_baseline(const tctx * t, const GLAYINLINE_Line * line) {
+  return !t->vertical ? line->box.y + line->box.height - line->baseline : t->vertical_lr ? line->box.x + line->box.width - line->baseline : line->baseline - line->box.x;
+}
+
+/* below_baseline() of the first line, which is unwrapped and ends in a forced break, with the style of the text's `::first-line` as its strut. */
+static GVEC_Result first_line_height(tctx * t, const GVEC_Svg_Element * e, const twrap * wrap, double * out) {
+  twrap own = *wrap;
+  own.strut_style = t->line_root;
+  tpara para;
+  bool empty;
+  GVEC_Result r = gvec_lw_text_para_make(t, 0, t->line_end, &own, &para, &empty);
+  if (r != GVEC_OK || t->refused || empty) {
+    return r;
+  }
+  GLAYINLINE_Error error;
+  glayinline_error_clear(&error);
+  GLAYINLINE_Layout layout;
+  memset(&layout, 0, sizeof layout);
+  GLAYINLINE_Result lr = gvec_lw_text_layout_held(glayinline_paragraph_layout(para.paragraph, GLAYINLINE_UNBOUNDED, &layout, &error), &layout, &error);
+  if (lr == GLAYINLINE_OK && layout.line_count) {
+    *out = below_baseline(t, &layout.lines[0]);
+  }
+  glayinline_layout_free(&layout);
+  gvec_lw_text_para_free(&para);
+  return lr == GLAYINLINE_OK ? GVEC_OK : gvec_lw_text_layout_failure(t, e, &error);
 }
 
 GVEC_Result gvec_lw_text_lines(tctx * t, const GVEC_Svg_Instance * inst) {
@@ -587,6 +773,17 @@ GVEC_Result gvec_lw_text_lines(tctx * t, const GVEC_Svg_Instance * inst) {
     gvec_lw_text_para_free(&para);
     return gvec_lw_text_layout_failure(t, e, &error);
   }
+  /* The first line's box, where it has a style of its own, is that style's: how much further down the lines after it are than here, where the text's is on every line. */
+  double lower = 0;
+  if (t->first_line && t->line_end < n && layout.line_count) {
+    r = first_line_height(t, e, &wrap, &lower);
+    if (r != GVEC_OK || t->refused) {
+      glayinline_layout_free(&layout);
+      gvec_lw_text_para_free(&para);
+      return r;
+    }
+    lower = (lower - below_baseline(t, &layout.lines[0])) * (t->vertical_lr ? -1.0 : 1.0);
+  }
   bool * placed = gvec_arena_array(&ctx->arena, n + 1, sizeof *placed, 1);
   if (!placed) {
     glayinline_layout_free(&layout);
@@ -633,6 +830,9 @@ GVEC_Result gvec_lw_text_lines(tctx * t, const GVEC_Svg_Instance * inst) {
       t->chars[i].css_x = t->chars[i - 1].css_x;
       t->chars[i].css_y = t->chars[i - 1].css_y;
     }
+  }
+  for (size_t i = t->line_end; i < n; i++) {
+    t->chars[i].css_y += lower;
   }
   glayinline_layout_free(&layout);
   gvec_lw_text_para_free(&para);

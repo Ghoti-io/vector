@@ -169,6 +169,9 @@ static GVEC_Result read_style(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst,
  * looks further up. False when no element gives one. */
 static bool chain_value(const GVEC_Svg_Instance * inst, const char * name, bool attributes, bool inherit, char * out, size_t capacity) {
   size_t name_length = strlen(name);
+  if (!inherit && gvec_svg_instance_pseudo(inst) == GVEC_PSEUDO_FIRST_LETTER) {
+    return false; /* The attributes are its element's. */
+  }
   for (bool first = true; inst && (first || inherit); first = false, inst = gvec_svg_instance_parent(inst)) {
     const GVEC_Svg_Element * e = gvec_svg_instance_element(inst);
     const char * found = NULL;
@@ -861,45 +864,59 @@ static GLAYINLINE_ContentLanguage content_language_of(const char * tag, size_t n
   return traditional_region ? GLAYINLINE_CONTENT_LANGUAGE_CHINESE_TRADITIONAL : GLAYINLINE_CONTENT_LANGUAGE_CHINESE_SIMPLIFIED;
 }
 
-/* The language of a span: `xml:lang`, or `lang`, of the nearest element that has either (an empty one says there is none), as the OpenType language
- * system the shaper and the face matching take, the content language the layout's rules of CJK text take, and the case tailoring its rules give (Turkish and Azerbaijani,
- * Lithuanian). */
-static void read_language(const GVEC_Svg_Instance * inst, tstyle * st) {
-  st->language = 0;
-  st->content_language = GLAYINLINE_CONTENT_LANGUAGE_UNSPECIFIED;
-  st->tailoring = GUNI_LANG_NONE;
+/* The language tag of a span: `xml:lang`, or `lang`, of the nearest element that has either; NULL where there is none, which an empty one says. */
+static const char * language_tag(const GVEC_Svg_Instance * inst, size_t * n) {
+  *n = 0;
   for (; inst; inst = gvec_svg_instance_parent(inst)) {
     const GVEC_Svg_Element * e = gvec_svg_instance_element(inst);
     const GVEC_Svg_Attribute * a = gvec_svg_element_find_attribute(e, "xml:lang");
     if (!a) {
       a = gvec_svg_element_find_attribute(e, "lang");
     }
-    if (!a) {
-      continue;
+    if (a) {
+      const char * tag = gvec_svg_attribute_raw(a, n);
+      return *n ? tag : NULL;
     }
-    size_t n = 0;
-    const char * tag = gvec_svg_attribute_raw(a, &n);
-    if (!tag || n == 0) {
-      return;
-    }
-    GFNT_Tag script = 0, language = 0;
-    bool found = false;
-    if (gfnt_language_from_bcp47(tag, n, &script, &language, &found) == GFNT_OK && found) {
-      st->language = language;
-    }
-    st->content_language = content_language_of(tag, n);
-    size_t k = 0;
-    while (k < n && tag[k] != '-' && tag[k] != '_') {
-      k++;
-    }
-    if (k == 2 && (strncasecmp(tag, "tr", 2) == 0 || strncasecmp(tag, "az", 2) == 0)) {
-      st->tailoring = GUNI_LANG_TURKIC;
-    }
-    else if (k == 2 && strncasecmp(tag, "lt", 2) == 0) {
-      st->tailoring = GUNI_LANG_LITHUANIAN;
-    }
+  }
+  return NULL;
+}
+
+/* Whether the primary subtag of a language tag is the two letters of `language`. */
+static bool primary_language_is(const char * tag, size_t n, const char * language) {
+  return n >= 2 && strncasecmp(tag, language, 2) == 0 && (n == 2 || tag[2] == '-' || tag[2] == '_');
+}
+
+/* The language of a span as the OpenType language
+ * system the shaper and the face matching take, the content language the layout's rules of CJK text take, and the case tailoring its rules give (Turkish and Azerbaijani,
+ * Lithuanian). */
+static void read_language(const GVEC_Svg_Instance * inst, tstyle * st) {
+  st->language = 0;
+  st->content_language = GLAYINLINE_CONTENT_LANGUAGE_UNSPECIFIED;
+  st->tailoring = GUNI_LANG_NONE;
+  size_t n;
+  const char * tag = language_tag(inst, &n);
+  if (!tag) {
     return;
   }
+  GFNT_Tag script = 0, language = 0;
+  bool found = false;
+  if (gfnt_language_from_bcp47(tag, n, &script, &language, &found) == GFNT_OK && found) {
+    st->language = language;
+  }
+  st->content_language = content_language_of(tag, n);
+  if (primary_language_is(tag, n, "tr") || primary_language_is(tag, n, "az")) {
+    st->tailoring = GUNI_LANG_TURKIC;
+  }
+  else if (primary_language_is(tag, n, "lt")) {
+    st->tailoring = GUNI_LANG_LITHUANIAN;
+  }
+}
+
+/* Whether the content language of an element is Dutch. */
+static bool dutch(const GVEC_Svg_Instance * inst) {
+  size_t n;
+  const char * tag = language_tag(inst, &n);
+  return tag && primary_language_is(tag, n, "nl");
 }
 
 /*
@@ -1340,38 +1357,41 @@ static GVEC_Result preserves(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, 
   return r;
 }
 
-static void add_characters_as_written(tctx * t, const char * text, size_t n, int preserve, uint32_t style);
+static void add_characters_as_written(tctx * t, const char * text, size_t n, int preserve, uint32_t style, const uint32_t * sources);
 
 /* Whether the character before is of a word (a letter, a number or a mark): the next letter then does not begin one. */
 static bool word_character(uint32_t cp) {
   return (guni_general_category_mask(cp) & (GUNI_GC_MASK_L | GUNI_GC_MASK_N | GUNI_GC_MASK_M)) != 0;
 }
 
-/* The characters of `text` as `text-transform` of the span's style makes them (CSS Text 3, 2.1): the full case mappings, which can make more characters of one
- * (`ß` is `SS`), a letter that begins a word titlecased for `capitalize`, and the ASCII characters of `full-width` as their full-width forms. The transformed
+/* The characters `from` to `to` (in bytes) of `text`, a text node, as `text-transform` of the span's style makes them (CSS Text 3, 2.1): the full case mappings, which can make more characters of one
+ * (`ß` is `SS`) and see the characters about each, a letter that begins a word titlecased for `capitalize`, and the ASCII characters of `full-width` as their full-width forms. The transformed
  * text is in the arena; a text it cannot make (too many characters) is left as written. */
-static void add_characters(tctx * t, const char * text, size_t n, int preserve, uint32_t style) {
+static void add_characters(tctx * t, const char * text, size_t n, size_t from, size_t to, int preserve, uint32_t style) {
   const tstyle * st = &t->styles[style];
-  if ((st->transform == 0 && !st->full_width) || n == 0) {
-    add_characters_as_written(t, text, n, preserve, style);
+  if ((st->transform == 0 && !st->full_width) || from >= to) {
+    add_characters_as_written(t, text + from, to - from, preserve, style, NULL);
     return;
   }
   uint32_t * cps = gvec_arena_array(&t->lw->arena, n * GUNI_CASE_MAX_EXPANSION + 1, sizeof *cps, sizeof *cps);
   uint32_t * source = gvec_arena_array(&t->lw->arena, n + 1, sizeof *source, sizeof *source);
+  uint32_t * made_from = gvec_arena_array(&t->lw->arena, n * GUNI_CASE_MAX_EXPANSION + 1, sizeof *made_from, sizeof *made_from);
   char * bytes = gvec_arena_array(&t->lw->arena, n * GUNI_CASE_MAX_EXPANSION * 4 + 1, 1, 1);
-  if (!cps || !source || !bytes) {
-    add_characters_as_written(t, text, n, preserve, style);
+  if (!cps || !source || !made_from || !bytes) {
+    add_characters_as_written(t, text + from, to - from, preserve, style, NULL);
     return;
   }
-  size_t count = 0;
+  size_t count = 0, first = 0, last = 0;
   for (size_t i = 0; i < n;) {
+    first += i < from;
+    last += i < to;
     size_t used = guni_utf8_decode(text + i, n - i, &source[count], NULL);
     i += used ? used : 1;
     count++;
   }
   size_t out = 0;
   uint32_t previous = t->count ? t->chars[t->count - 1].cp : ' ';
-  for (size_t i = 0; i < count; i++) {
+  for (size_t i = first; i < last; i++) {
     uint32_t mapped[GUNI_CASE_MAX_EXPANSION];
     size_t mapped_length = 1;
     mapped[0] = source[i];
@@ -1393,6 +1413,7 @@ static void add_characters(tctx * t, const char * text, size_t n, int preserve, 
       if (st->full_width) {
         cp = cp >= 0x21 && cp <= 0x7E ? cp + 0xFEE0 : cp; /* a space stays, for the white space to collapse */
       }
+      made_from[out] = t->source + (uint32_t) (i - first);
       cps[out++] = cp;
     }
   }
@@ -1400,7 +1421,9 @@ static void add_characters(tctx * t, const char * text, size_t n, int preserve, 
   for (size_t i = 0; i < out; i++) {
     length += guni_utf8_encode(cps[i], bytes + length);
   }
-  add_characters_as_written(t, bytes, length, preserve, style);
+  const uint32_t after = t->source + (uint32_t) (last - first);
+  add_characters_as_written(t, bytes, length, preserve, style, made_from);
+  t->source = after;
 }
 
 /* Whether a segment break between `before` and `after` (0 for none) is removed rather than made a space (CSS Text 3, 4.1.3). */
@@ -1417,8 +1440,14 @@ static bool segment_break_removed(uint32_t before, uint32_t after) {
   return wide_b && wide_a && guni_script(before) != GUNI_SCRIPT_HANGUL && guni_script(after) != GUNI_SCRIPT_HANGUL;
 }
 
-static void add_characters_as_written(tctx * t, const char * text, size_t n, int preserve, uint32_t style) {
+/* The characters of `text`, white space collapsed. `sources` says which character of the content each was made from; NULL: they are the next ones of the content. */
+static void add_characters_as_written(tctx * t, const char * text, size_t n, int preserve, uint32_t style, const uint32_t * sources) {
+  const uint32_t base = t->source;
+  size_t read = 0;
   for (size_t i = 0; i < n;) {
+    t->source = base + (uint32_t) read + 1;
+    const uint32_t source = sources ? sources[read] : base + (uint32_t) read;
+    read++;
     unsigned char c = (unsigned char) text[i];
     uint32_t cp;
     size_t len;
@@ -1448,7 +1477,7 @@ static void add_characters_as_written(tctx * t, const char * text, size_t n, int
        * `xml:space="preserve"`, so SVG 1.1's removal of newlines is not SVG 2's): with the collapsible spaces about it, it is removed after a zero
        * width space or before one, and between two East Asian wide, full-width or half-width characters neither of which is Hangul; elsewhere it
        * is a space. */
-      size_t j = i;
+      size_t j = i, passed = 0;
       uint32_t next = 0;
       while (j < n) {
         uint32_t c2 = 0;
@@ -1461,6 +1490,7 @@ static void add_characters_as_written(tctx * t, const char * text, size_t n, int
           break;
         }
         j += used;
+        passed++;
       }
       size_t back = t->count;
       while (back > 0 && t->chars[back - 1].cp == ' ') {
@@ -1473,6 +1503,8 @@ static void add_characters_as_written(tctx * t, const char * text, size_t n, int
         }
         t->last_space = t->count == 0 || (t->count > 0 && t->chars[t->count - 1].cp == ' ');
         i = j; /* and the spaces after it */
+        read += passed;
+        t->source = base + (uint32_t) read;
         continue;
       }
       /* a space: collapsed below with the white space about it */
@@ -1502,6 +1534,7 @@ static void add_characters_as_written(tctx * t, const char * text, size_t n, int
       t->last_space = false;
     }
     t->chars[t->count].cp = cp;
+    t->chars[t->count].source = source;
     t->chars[t->count].newline = newline;
     t->chars[t->count].tab = tab;
     t->chars[t->count].line_start = false;
@@ -1862,15 +1895,146 @@ static bool collect_text(const gvec_lw_ctx * ctx, const GVEC_Svg_Element * e, si
   return true;
 }
 
-static GVEC_Result walk(tctx * t, const GVEC_Svg_Instance * inst, int inherited_preserve, size_t depth, const tstyle * parent) {
+/* A result of making an instance, with the limit on them said of the text. */
+static GVEC_Result instance_made(tctx * t, const GVEC_Svg_Element * e, GVEC_Result r) {
+  if (r == GVEC_ERR_LIMIT) {
+    t->refused = true;
+    return gvec_lw_refuse(t->lw, e, GVEC_LOWER_LIMIT, "more elements are drawn than the limits allow");
+  }
+  return r;
+}
+
+/* Record the decoration `inst` declares, if it does, over the characters `start` to `end`. */
+static GVEC_Result record_decoration(tctx * t, const GVEC_Svg_Instance * inst, uint32_t style, size_t start, size_t end) {
+  unsigned flags;
+  GVEC_Result r = decoration_flags(t->lw, inst, &flags);
+  if (r == GVEC_OK && flags && end > start && t->decor_count < t->decor_capacity) {
+    tdecor * d = &t->decors[t->decor_count++];
+    d->inst = inst;
+    d->style = style;
+    d->start = start;
+    d->end = end;
+    d->flags = flags;
+    r = decoration_look(t->lw, inst, d);
+  }
+  if (r != GVEC_OK) {
+    t->refused = true;
+  }
+  return r;
+}
+
+/* The instance and the style of the text's `::first-letter` where its text is in `span`. */
+static GVEC_Result letter_style(tctx * t, const tspan * span, const GVEC_Svg_Instance ** inst, uint32_t * style) {
+  const bool on_line = t->on_line && span->line;
+  GVEC_Result r = instance_made(t, gvec_svg_instance_element(span->inst), gvec_svg_instance_first_letter(t->lw->style, t->text, on_line ? span->line : span->inst, inst));
+  return r != GVEC_OK || t->refused ? r : span_style(t, *inst, &t->styles[on_line ? span->line_style : span->style], style);
+}
+
+/* The bytes `from` to `to` of a text node, in the style of the element it is in: on the first line, up to and with a line feed that is kept, in the one it has there. */
+static void add_text(tctx * t, const tspan * span, const char * text, size_t n, size_t from, size_t to, int preserve) {
+  while (t->on_line && from < to) {
+    const char * feed = preserve >= 2 ? memchr(text + from, '\n', to - from) : NULL;
+    const size_t end = feed ? (size_t) (feed - text) + 1 : to;
+    add_characters(t, text, n, from, end, preserve, span->line ? span->line_style : span->style);
+    from = end;
+    if (feed) {
+      t->on_line = t->letter = false;
+      t->line_end = t->count;
+    }
+  }
+  if (from < to) {
+    add_characters(t, text, n, from, to, preserve, span->style);
+  }
+}
+
+/* Punctuation at the end of a node had its letter in a later one: "the user agent may create the ::first-letter pseudo-element ... from one of the elements"
+ * (CSS Pseudo-Elements 4), and it is made here from the text node that begins it, as Firefox makes it. Its characters have been added in the style of their element. */
+static GVEC_Result letter_of_punctuation(tctx * t) {
+  const GVEC_Svg_Instance * inst;
+  uint32_t style;
+  GVEC_Result r = letter_style(t, &t->punctuation_span, &inst, &style);
+  if (r != GVEC_OK || t->refused) {
+    return r;
+  }
+  const size_t end = t->punctuation_end < t->count ? t->punctuation_end : t->count;
+  /* No case mapping changes punctuation, but `full-width` does: the characters are read again from the content, whose white space alone may have collapsed. */
+  const char * text = t->punctuation;
+  size_t at = 0;
+  for (size_t i = t->punctuation_start; i < end; i++) {
+    tchar * c = &t->chars[i];
+    c->style = style;
+    while (c->cp != ' ' && at < t->punctuation_length) {
+      uint32_t cp;
+      const size_t used = guni_utf8_decode(text + at, t->punctuation_length - at, &cp, NULL);
+      at += used ? used : 1;
+      if (cp != ' ' && cp != '\t' && cp != '\n' && cp != '\r') {
+        c->cp = t->styles[style].full_width && cp >= 0x21 && cp <= 0x7E ? cp + 0xFEE0 : cp;
+        break;
+      }
+    }
+  }
+  return record_decoration(t, inst, style, t->punctuation_start, end);
+}
+
+/* The characters of a text node in `span`, and the first letter where it is in them. */
+static GVEC_Result add_node(tctx * t, const tspan * span, const char * text, size_t n, int preserve) {
+  size_t from = 0;
+  if (t->letter && n) {
+    size_t start, end;
+    const gvec_lw_first_text first = gvec_lw_text_first_letter(text, n, preserve, t->punctuation != NULL, t->dutch, &start, &end);
+    if (first == GVEC_LW_FIRST_PUNCTUATION && !t->punctuation) {
+      add_text(t, span, text, n, 0, start, preserve);
+      t->punctuation = text + start;
+      t->punctuation_length = n - start;
+      t->punctuation_span = *span;
+      t->punctuation_start = t->count;
+      add_text(t, span, text, n, start, n, preserve);
+      t->punctuation_end = t->count;
+      return GVEC_OK;
+    }
+    if (first == GVEC_LW_FIRST_LETTER || first == GVEC_LW_FIRST_NONE) {
+      t->letter = false;
+    }
+    if (first == GVEC_LW_FIRST_LETTER && t->punctuation) {
+      GVEC_Result r = letter_of_punctuation(t);
+      if (r != GVEC_OK || t->refused) {
+        return r;
+      }
+    }
+    else if (first == GVEC_LW_FIRST_LETTER) {
+      const GVEC_Svg_Instance * inst;
+      uint32_t style;
+      GVEC_Result r = letter_style(t, span, &inst, &style);
+      if (r != GVEC_OK || t->refused) {
+        return r;
+      }
+      add_text(t, span, text, n, 0, start, preserve);
+      const size_t begin = t->count;
+      add_characters(t, text, n, start, end, preserve, style);
+      r = record_decoration(t, inst, style, begin, t->count);
+      if (r != GVEC_OK) {
+        return r;
+      }
+      from = end;
+    }
+  }
+  add_text(t, span, text, n, from, n, preserve);
+  return GVEC_OK;
+}
+
+/* The element of `span` (its instances are given; its styles are made here) and what is in it. `up` is the span around it, NULL for the text element. */
+static GVEC_Result walk(tctx * t, tspan * span, const tspan * up, size_t depth) {
   gvec_lw_ctx * ctx = t->lw;
+  const GVEC_Svg_Instance * const inst = span->inst;
   const GVEC_Svg_Element * e = gvec_svg_instance_element(inst);
   if (depth > TEXT_DEPTH_MAX) {
     t->refused = true;
     return gvec_lw_refuse(ctx, e, GVEC_LOWER_LIMIT, "the text's spans nest deeper than the lowering allows");
   }
-  uint32_t style = 0;
-  GVEC_Result r = span_style(t, inst, parent, &style);
+  GVEC_Result r = span_style(t, inst, up ? &t->styles[up->style] : NULL, &span->style);
+  if (r == GVEC_OK && !t->refused && span->line) {
+    r = span_style(t, span->line, up ? &t->styles[up->line_style] : NULL, &span->line_style);
+  }
   if (r != GVEC_OK || t->refused) {
     return r;
   }
@@ -1879,7 +2043,6 @@ static GVEC_Result walk(tctx * t, const GVEC_Svg_Instance * inst, int inherited_
   if (r != GVEC_OK) {
     return r;
   }
-  (void) inherited_preserve;
   size_t start = t->count;
   size_t first_list = t->list_count;
   static const char * const names[4] = {"x", "y", "dx", "dy"};
@@ -1908,14 +2071,20 @@ static GVEC_Result walk(tctx * t, const GVEC_Svg_Instance * inst, int inherited_
         t->refused = true;
         return gvec_lw_refuse(ctx, e, GVEC_LOWER_LIMIT, "the text a tref names has more characters than the lowering shapes");
       }
-      add_characters(t, buffer, length, preserve, style);
+      r = add_node(t, span, buffer, length, preserve);
+      if (r != GVEC_OK || t->refused) {
+        return r;
+      }
     }
   }
   for (const GVEC_Svg_Node * node = is_tref ? NULL : gvec_svg_element_first_node(e); node; node = gvec_svg_node_next(node)) {
     size_t n;
     const char * text = gvec_svg_node_text(node, &n);
     if (text) {
-      add_characters(t, text, n, preserve, style);
+      r = add_node(t, span, text, n, preserve);
+      if (r != GVEC_OK || t->refused) {
+        return r;
+      }
       continue;
     }
     const GVEC_Svg_Element * child = gvec_svg_node_element(node);
@@ -2031,12 +2200,8 @@ static GVEC_Result walk(tctx * t, const GVEC_Svg_Instance * inst, int inherited_
       continue;
     }
     const GVEC_Svg_Instance * ci = NULL;
-    r = gvec_svg_instance_child(ctx->style, inst, child, &ci);
-    if (r == GVEC_ERR_LIMIT) {
-      t->refused = true;
-      return gvec_lw_refuse(ctx, child, GVEC_LOWER_LIMIT, "more elements are drawn than the limits allow");
-    }
-    if (r != GVEC_OK) {
+    r = instance_made(t, child, gvec_svg_instance_child(ctx->style, inst, child, &ci));
+    if (r != GVEC_OK || t->refused) {
       return r;
     }
     GVEC_Svg_Style_Value dv;
@@ -2049,7 +2214,14 @@ static GVEC_Result walk(tctx * t, const GVEC_Svg_Instance * inst, int inherited_
     if (gvec_lw_keyword_is(&dv, "none")) {
       continue; /* A span that is not displayed has no characters and takes no room. */
     }
-    r = walk(t, ci, preserve, depth + 1, &t->styles[style]);
+    tspan inside = {ci, NULL, 0, 0};
+    if (t->on_line && span->line) {
+      r = instance_made(t, child, gvec_svg_instance_on_first_line(ctx->style, ci, span->line, &inside.line));
+      if (r != GVEC_OK || t->refused) {
+        return r;
+      }
+    }
+    r = walk(t, &inside, span, depth + 1);
     if (on_path) {
       t->current_tpath = 0;
       t->pending_break = true;
@@ -2063,26 +2235,20 @@ static GVEC_Result walk(tctx * t, const GVEC_Svg_Instance * inst, int inherited_
       t->lists[i].end = t->count; /* The element's content is done: its lists apply to these characters and no others. */
     }
   }
-  {
-    unsigned flags;
-    r = decoration_flags(ctx, inst, &flags);
-    if (r != GVEC_OK) {
-      t->refused = true;
-      return r;
+  /* A decoration is drawn on the first line with the element's style there. The text element's own is of a box around that line's. */
+  size_t rest = start;
+  if (span->line && start < t->line_end) {
+    rest = t->count < t->line_end ? t->count : t->line_end;
+    r = record_decoration(t, up ? span->line : inst, up ? span->line_style : span->style, start, rest);
+    if (r == GVEC_OK && !up) {
+      r = record_decoration(t, span->line, span->line_style, start, rest);
     }
-    if (flags && t->count > start && t->decor_count < t->decor_capacity) {
-      tdecor * d = &t->decors[t->decor_count++];
-      d->inst = inst;
-      d->style = style;
-      d->start = start;
-      d->end = t->count;
-      d->flags = flags;
-      r = decoration_look(ctx, inst, d);
-      if (r != GVEC_OK) {
-        t->refused = true;
-        return r;
-      }
-    }
+  }
+  if (r == GVEC_OK) {
+    r = record_decoration(t, inst, span->style, rest, t->count);
+  }
+  if (r != GVEC_OK) {
+    return r;
   }
   const GVEC_Svg_Attribute * tl = gvec_svg_element_find_attribute(e, "textLength");
   GVEC_Svg_Length length;
@@ -2750,6 +2916,53 @@ const gvec_lw_text_probe * gvec_lw_text_probe_get(void) {
   return g_text_probe;
 }
 
+/* The room one reading of the content takes, its styles apart: they are of both readings where there are two. */
+static bool make_room(tctx * t) {
+  gvec_arena * arena = &t->lw->arena;
+  t->lists = gvec_arena_array(arena, t->list_capacity, sizeof *t->lists, sizeof(void *));
+  t->lengths = gvec_arena_array(arena, t->length_capacity, sizeof *t->lengths, sizeof(void *));
+  t->chars = gvec_arena_array(arena, t->capacity, sizeof *t->chars, sizeof(double));
+  t->decors = gvec_arena_array(arena, t->decor_capacity, sizeof *t->decors, sizeof(void *));
+  return t->lists && t->chars && t->lengths && t->decors;
+}
+
+/* Read the content of the text element `inst` into the characters of `t`, with the decorations of the elements it is inside and without the white space at its end. */
+static GVEC_Result read_content(tctx * t, const GVEC_Svg_Instance * inst) {
+  gvec_lw_ctx * ctx = t->lw;
+  tspan root = {inst, NULL, 0, 0};
+  GVEC_Result r = GVEC_OK;
+  if (t->on_line && t->first_line) {
+    r = instance_made(t, gvec_svg_instance_element(inst), gvec_svg_instance_first_line(ctx->style, inst, &root.line));
+  }
+  if (r == GVEC_OK && !t->refused) {
+    r = walk(t, &root, NULL, 0);
+  }
+  if (r != GVEC_OK || t->refused) {
+    return r;
+  }
+  t->line_root = root.line_style;
+  /* The decorations of the elements the text is inside (a `g` that says `underline`) cover all of it, outermost first. */
+  const GVEC_Svg_Instance * chain[TEXT_DEPTH_MAX];
+  size_t depth = 0;
+  for (const GVEC_Svg_Instance * up = gvec_svg_instance_parent(inst); up && depth < TEXT_DEPTH_MAX; up = gvec_svg_instance_parent(up)) {
+    chain[depth++] = up;
+  }
+  for (size_t k = depth; r == GVEC_OK && k-- > 0;) {
+    /* A decoration of an element outside the text is drawn with the fill and stroke of the element that declares it (SVG 2, 11.? "the fill and
+     * stroke of the text decoration are given by the fill and stroke of the text at the point where the text decoration is declared"), and the
+     * font of the text. The references draw it with the text's own paint; Chromium and Firefox with the declaring element's. */
+    r = record_decoration(t, chain[k], root.style, 0, t->count);
+  }
+  if (r == GVEC_OK && t->count > 0 && t->chars[t->count - 1].cp == ' ') {
+    bool keep = false;
+    r = preserves(ctx, inst, &keep);
+    if (r == GVEC_OK && !keep) {
+      t->count--; /* The trailing white space of the text is dropped. */
+    }
+  }
+  return r;
+}
+
 static GVEC_Result text_layout(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, gvec_lw_text * out, bool * usable, GSHGEOM_Measured ** held) {
   const GVEC_Svg_Element * e = gvec_svg_instance_element(inst);
   memset(out, 0, sizeof *out);
@@ -2801,7 +3014,19 @@ static GVEC_Result text_layout(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst
   tctx t;
   memset(&t, 0, sizeof t);
   t.lw = ctx;
-  t.style_capacity = elements + 1 + TEXT_DEPTH_MAX;
+  t.text = inst;
+  t.line_end = SIZE_MAX;
+  GVEC_Result r = gvec_svg_pseudo_declared(ctx->style, inst, GVEC_PSEUDO_FIRST_LINE, &t.first_line);
+  if (r == GVEC_OK) {
+    r = gvec_svg_pseudo_declared(ctx->style, inst, GVEC_PSEUDO_FIRST_LETTER, &t.letter);
+  }
+  if (r != GVEC_OK) {
+    return r;
+  }
+  t.on_line = t.first_line || t.letter;
+  t.dutch = t.letter && dutch(inst);
+  /* An element has a style, one more on the first line, and one more where the content is read again for the lines after that one; the first letter has one. */
+  t.style_capacity = (elements + 1) * (t.first_line ? 3 : 1) + TEXT_DEPTH_MAX + 1;
   t.list_capacity = 5 * (elements + 1);
   t.capacity = bytes;
   if (trefs) {
@@ -2811,62 +3036,36 @@ static GVEC_Result text_layout(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst
   }
   t.capacity += t.capacity / 2 + 1; /* a case mapping makes three characters of two bytes (U+0390), and no more of any */
   t.styles = gvec_arena_array(&ctx->arena, t.style_capacity, sizeof *t.styles, sizeof(void *));
-  t.lists = gvec_arena_array(&ctx->arena, t.list_capacity, sizeof *t.lists, sizeof(void *));
   t.length_capacity = elements + 1;
-  t.lengths = gvec_arena_array(&ctx->arena, t.length_capacity, sizeof *t.lengths, sizeof(void *));
-  t.chars = gvec_arena_array(&ctx->arena, t.capacity, sizeof *t.chars, sizeof(double));
-  if (!t.styles || !t.lists || !t.chars || !t.lengths) {
+  /* A decoration of each element and of each around the text, twice where the first line has a style of its own (and twice again for the lines after it, which
+   * gvec_lw_text_flow() puts with the first line's), and the pseudo-elements' own. */
+  t.decor_capacity = (elements + TEXT_DEPTH_MAX + 2) * (t.first_line ? 4 : 1) + 2;
+  if (!t.styles || !make_room(&t)) {
     return GVEC_ERR_OOM;
   }
-  t.decor_capacity = elements + TEXT_DEPTH_MAX + 2;
-  t.decors = gvec_arena_array(&ctx->arena, t.decor_capacity, sizeof *t.decors, sizeof(void *));
-  if (!t.decors) {
-    return GVEC_ERR_OOM;
-  }
-  GVEC_Result r = walk(&t, inst, false, 0, NULL);
+  tctx rest = t;
+  r = read_content(&t, inst);
   if (r != GVEC_OK || t.refused) {
     return r;
   }
-  /* The decorations of the elements the text is inside (a `g` that says `underline`) cover all of it, outermost first. */
-  {
-    const GVEC_Svg_Instance * chain[TEXT_DEPTH_MAX];
-    size_t depth = 0;
-    for (const GVEC_Svg_Instance * up = gvec_svg_instance_parent(inst); up && depth < TEXT_DEPTH_MAX; up = gvec_svg_instance_parent(up)) {
-      chain[depth++] = up;
-    }
-    size_t outer = t.decor_count;
-    for (size_t k = depth; r == GVEC_OK && k-- > 0;) {
-      unsigned flags;
-      r = decoration_flags(ctx, chain[k], &flags);
-      if (r != GVEC_OK || !flags || t.decor_count >= t.decor_capacity || false) {
-        continue;
-      }
-      /* A decoration of an element outside the text is drawn with the fill and stroke of the element that declares it (SVG 2, 11.? "the fill and
-       * stroke of the text decoration are given by the fill and stroke of the text at the point where the text decoration is declared"), and the
-       * font of the text. The references draw it with the text's own paint; Chromium and Firefox with the declaring element's. */
-      tdecor * d = &t.decors[t.decor_count++];
-      d->inst = chain[k];
-      d->style = 0;
-      d->start = 0;
-      d->end = t.count;
-      d->flags = flags;
-      r = decoration_look(ctx, chain[k], d);
-    }
-    if (r != GVEC_OK) {
-      return r;
-    }
-    /* The ancestors come before the text's own, whose lines are on top of theirs. */
-    (void) outer;
-  }
-  bool keep_trailing = false;
-  if (t.count > 0 && t.chars[t.count - 1].cp == ' ') {
-    r = preserves(ctx, inst, &keep_trailing);
-    if (r != GVEC_OK) {
+  bool two = false; /* the lines after the first are laid from a reading of their own */
+  if (t.first_line) {
+    r = gvec_lw_text_wraps(&t, inst, &two);
+    if (r != GVEC_OK || t.refused) {
       return r;
     }
   }
-  if (t.count > 0 && t.chars[t.count - 1].cp == ' ' && !keep_trailing) {
-    t.count--; /* The trailing white space of the text is dropped. */
+  if (two) {
+    rest.style_count = t.style_count;
+    rest.first_line = rest.letter = rest.on_line = false;
+    if (!make_room(&rest)) {
+      return GVEC_ERR_OOM;
+    }
+    r = read_content(&rest, inst);
+    if (r != GVEC_OK || rest.refused) {
+      return r;
+    }
+    t.style_count = rest.style_count;
   }
   r = apply_lists(&t);
   if (r != GVEC_OK) {
@@ -2979,7 +3178,8 @@ static GVEC_Result text_layout(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst
   }
   /* Four glyphs for each character of the text, and room for the emphasis marks: up to a cluster of eight glyphs for each. The array is
    * allocated at the capacity the layout and the marks are bounded by, so the two cannot disagree. */
-  const size_t glyph_capacity = t.count * 4 + 4 + t.count * (sizeof t.styles[0].emphasis_text / sizeof t.styles[0].emphasis_text[0]);
+  const size_t character_count = t.count + (two ? rest.count : 0);
+  const size_t glyph_capacity = character_count * 4 + 4 + character_count * (sizeof t.styles[0].emphasis_text / sizeof t.styles[0].emphasis_text[0]);
   tglyph * glyphs = gvec_arena_array(&ctx->arena, glyph_capacity, sizeof *glyphs, sizeof(double));
   if (!glyphs) {
     return GVEC_ERR_OOM;
@@ -2988,7 +3188,7 @@ static GVEC_Result text_layout(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst
     /* An `inline-size` or a `shape-inside` makes the text wrapped: the paragraph layout breaks it into lines and places them, each line is a chunk of its own, and its
      * glyphs are in `glyphs` already. */
     bool wrapped;
-    r = gvec_lw_text_flow(&t, inst, glyphs, glyph_capacity, &wrapped);
+    r = gvec_lw_text_flow(&t, two ? &rest : NULL, inst, glyphs, glyph_capacity, &wrapped);
     if (r != GVEC_OK || t.refused) {
       return r;
     }

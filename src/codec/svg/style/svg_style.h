@@ -169,6 +169,12 @@ struct GVEC_Svg_Instance {
   GMARK_CSS_Computed_Style * style;       ///< Memoised: owned by the context.
   size_t style_slot;                      ///< One more than the index of `style` in the context's list, while it has one.
   uint32_t depth;                         ///< Inheritance ancestors above this instance.
+  GVEC_Pseudo pseudo;                     ///< What the instance is of: `element` itself, or a pseudo-element of the `text` that `origin` is of.
+  /**
+   * Of a pseudo-element: the instance of its originating element. Of an element with no pseudo-element: NULL, or, where this is the element as it is on the first
+   * line of a text whose `::first-line` has a style, its ordinary instance (`parent` is then the parent as it is on that line).
+   */
+  const GVEC_Svg_Instance * origin;
   bool style_failed;                      ///< A computation that failed is not repeated.
   GVEC_Result style_result;
 };
@@ -195,6 +201,7 @@ struct GVEC_Svg_Style_Context {
   GMARK_CSS_Rule_Index * rules;     ///< The rules of the document's `style` elements, frozen; NULL when it has none or before gvec_svg_style_sheets().
   GMARK_CSS_Conditions * conditions; ///< What `@media`, `@supports` and `@container` of those rules are answered by: the engine's environment, a screen of the viewport's size.
   GMARK_CSS_Selector_Match_Context * match; ///< The match context of `rules` over the document's tree.
+  const GMARK_CSS_Selector_List * pseudos[GVEC_PSEUDO_COUNT]; ///< The pseudo-element each names, for the rules; NULL until one is asked for.
   GMARK_CSS_Atrule_Set * atrules;   ///< The at-rules of the same sheets (`@font-feature-values`), in cascade order; frozen at the first find. NULL when there are no sheets.
   bool atrules_frozen;
   struct gvec_svg_profile * profiles; ///< The `@color-profile`s a color has named, each had once (svg_profile.c).
@@ -297,6 +304,29 @@ GVEC_INTERNAL_API size_t gvec_svg_ua_declarations(const GVEC_Svg_Document * docu
  */
 GVEC_INTERNAL_API GVEC_Result gvec_svg_instance_use_in(GVEC_Svg_Style_Context * context, GVEC_Svg_Style_Context * use_context,
     const GVEC_Svg_Instance * use_instance, const GVEC_Svg_Element * target, const GVEC_Svg_Instance ** out_instance);
+
+/** Whether anything declares a property for a pseudo-element of the `text` that `text` is an instance of: a rule of the document's sheets or of its host's. */
+GVEC_INTERNAL_API GVEC_Result gvec_svg_pseudo_declared(GVEC_Svg_Style_Context * context, const GVEC_Svg_Instance * text, GVEC_Pseudo pseudo, bool * out);
+
+/** The `::first-line` of a `text`: a box around all that is on its first line, which inherits from the text. */
+GVEC_INTERNAL_API GVEC_Result gvec_svg_instance_first_line(GVEC_Svg_Style_Context * context, const GVEC_Svg_Instance * text, const GVEC_Svg_Instance ** out);
+
+/**
+ * An element inside a `text`, as it is on the first line: `ordinary` is its instance off that line and `parent` its parent on it (the `::first-line`, or an
+ * instance this made). It inherits as CSS Pseudo-Elements 4 says ("Inheritance and the ::first-line Pseudo-element").
+ */
+GVEC_INTERNAL_API GVEC_Result gvec_svg_instance_on_first_line(
+    GVEC_Svg_Style_Context * context, const GVEC_Svg_Instance * ordinary, const GVEC_Svg_Instance * parent, const GVEC_Svg_Instance ** out);
+
+/** The `::first-letter` of `text` where its text is in `box`: the text itself, its `::first-line`, or an element inside it, on that line or not. Its element is `box`'s. */
+GVEC_INTERNAL_API GVEC_Result gvec_svg_instance_first_letter(
+    GVEC_Svg_Style_Context * context, const GVEC_Svg_Instance * text, const GVEC_Svg_Instance * box, const GVEC_Svg_Instance ** out);
+
+/** What the instance is of: its element, or a pseudo-element. */
+GVEC_INTERNAL_API GVEC_Pseudo gvec_svg_instance_pseudo(const GVEC_Svg_Instance * instance);
+
+/** The instance itself, or the ordinary one of an element made by gvec_svg_instance_on_first_line(): what is not inherited is the same in both. */
+GVEC_INTERNAL_API const GVEC_Svg_Instance * gvec_svg_instance_ordinary(const GVEC_Svg_Instance * instance);
 
 /** The computed style of an instance, computing it and its inheritance ancestors' (iteratively) the first time. */
 GVEC_INTERNAL_API GVEC_Result gvec_svg_instance_style(GVEC_Svg_Style_Context * context, const GVEC_Svg_Instance * instance,
