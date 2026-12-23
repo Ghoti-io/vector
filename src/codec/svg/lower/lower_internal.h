@@ -623,6 +623,15 @@ GVEC_INTERNAL_API GVEC_Result gvec_lw_mask_of_element(gvec_lw_ctx * ctx, const G
  */
 GVEC_INTERNAL_API GVEC_Result gvec_lw_mask_layers(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * masked, const GSHGEOM_Map * local, gvec_lw_mask_state * state, const GSHSCENE_Resource ** out);
 
+/** The waist's operator for a word of `mix-blend-mode` or `background-blend-mode` (lower_walk.c): 0, source-over, for `normal` and what is none. */
+GVEC_INTERNAL_API uint32_t gvec_lw_blend_operator(const char * name, size_t length);
+
+/**
+ * The isolated group the root's `background-color` and `background-image` layers are drawn in when a layer blends (`background-blend-mode`), to be
+ * attached when it is filled; NULL when none does (lower_mask_layers.c).
+ */
+GVEC_INTERNAL_API GVEC_Result gvec_lw_background_group(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * root, gvec_lw_node ** group);
+
 /** The `background-image` layers of the root element, positioned in `box` and clipped to it, attached to `parent` (lower_mask_layers.c). */
 GVEC_INTERNAL_API GVEC_Result gvec_lw_background_layers(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * root, const GSHGEOM_Bounds * box, gvec_lw_node * parent);
 

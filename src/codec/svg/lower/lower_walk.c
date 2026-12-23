@@ -475,8 +475,7 @@ typedef struct common {
   bool isolate;        ///< `isolation: isolate`.
 } common;
 
-/* `mix-blend-mode` as the waist's operator: the sixteen values of Compositing and Blending 1 (`normal` is source-over), 0 for anything else. */
-static uint32_t blend_composite(const GVEC_Svg_Style_Value * v) {
+uint32_t gvec_lw_blend_operator(const char * name, size_t length) {
   static const struct {
     const char * word;
     uint32_t op;
@@ -486,14 +485,23 @@ static uint32_t blend_composite(const GVEC_Svg_Style_Value * v) {
       {"color-burn", GSHSCENE_COMPOSITE_COLOR_BURN}, {"hard-light", GSHSCENE_COMPOSITE_HARD_LIGHT},
       {"soft-light", GSHSCENE_COMPOSITE_SOFT_LIGHT}, {"difference", GSHSCENE_COMPOSITE_DIFFERENCE},
       {"exclusion", GSHSCENE_COMPOSITE_EXCLUSION}, {"hue", GSHSCENE_COMPOSITE_HUE}, {"saturation", GSHSCENE_COMPOSITE_SATURATION},
-      {"color", GSHSCENE_COMPOSITE_COLOR}, {"luminosity", GSHSCENE_COMPOSITE_LUMINOSITY},
+      {"color", GSHSCENE_COMPOSITE_COLOR}, {"luminosity", GSHSCENE_COMPOSITE_LUMINOSITY}, {"plus-lighter", GSHSCENE_COMPOSITE_PLUS},
   };
   for (size_t i = 0; i < sizeof modes / sizeof modes[0]; i++) {
-    if (gvec_lw_keyword_is(v, modes[i].word)) {
+    size_t k = 0;
+    while (k < length && modes[i].word[k] && (name[k] >= 'A' && name[k] <= 'Z' ? name[k] + ('a' - 'A') : name[k]) == modes[i].word[k]) {
+      k++;
+    }
+    if (k == length && !modes[i].word[k]) {
       return modes[i].op;
     }
   }
   return 0;
+}
+
+/* The operator a `mix-blend-mode` is. */
+static uint32_t blend_composite(const GVEC_Svg_Style_Value * v) {
+  return v->kind == GVEC_SVG_STYLE_KEYWORD && v->keyword ? gvec_lw_blend_operator(v->keyword, strlen(v->keyword)) : 0;
 }
 
 /* Whether a computed `will-change` names a property whose value may make the element an isolated group (Compositing and Blending 1: opacity,
@@ -2611,7 +2619,7 @@ GVEC_Result gvec_lw_sheets(gvec_lw_ctx * ctx) {
 /* The `background-color` of the root element is the color of the viewport (CSS Backgrounds 3, 2.11.2: the root's background is the canvas's; the browsers
  * paint a standalone document's so): a fill of the whole viewport, under everything the document draws. Other elements' backgrounds are boxes of CSS
  * layout, which SVG does not have. */
-static GVEC_Result lw_background_color(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * root, const GVEC_Svg_Element * root_element, double width, double height) {
+static GVEC_Result lw_background_color(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * root, const GVEC_Svg_Element * root_element, double width, double height, gvec_lw_node * parent) {
   GVEC_Svg_Style_Value v;
   bool usable;
   GVEC_Result r = gvec_lw_read_property(ctx, root, GVEC_SVG_PROP_BACKGROUND_COLOR, GVEC_LOWER_STYLE, &v, &usable);
@@ -2657,7 +2665,7 @@ static GVEC_Result lw_background_color(gvec_lw_ctx * ctx, const GVEC_Svg_Instanc
   if (node->site == GVEC_LW_NO_SITE) {
     return GVEC_ERR_OOM;
   }
-  return gvec_lw_attach(ctx, &ctx->root, node);
+  return gvec_lw_attach(ctx, parent, node);
 }
 
 /* The root's background: its color, and the images over it, positioned in the viewport. */
@@ -2667,14 +2675,18 @@ static GVEC_Result lw_background(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * ro
   if (r != GVEC_OK || !(width > 0) || !(height > 0) || width - width != 0 || height - height != 0) {
     return r;
   }
-  if ((r = lw_background_color(ctx, root, root_element, width, height)) != GVEC_OK) {
+  /* Layers that blend do so with each other and with the color, and with nothing the picture is drawn on. */
+  gvec_lw_node * group = NULL;
+  if ((r = gvec_lw_background_group(ctx, root, &group)) != GVEC_OK ||
+      (r = lw_background_color(ctx, root, root_element, width, height, group ? group : &ctx->root)) != GVEC_OK) {
     return r;
   }
   GSHGEOM_Bounds box;
   memset(&box, 0, sizeof box);
   box.max.x = width;
   box.max.y = height;
-  return gvec_lw_background_layers(ctx, root, &box, &ctx->root);
+  r = gvec_lw_background_layers(ctx, root, &box, group ? group : &ctx->root);
+  return r == GVEC_OK && group && group->first ? gvec_lw_attach(ctx, &ctx->root, group) : r;
 }
 
 GVEC_Result gvec_lw_walk(gvec_lw_ctx * ctx) {

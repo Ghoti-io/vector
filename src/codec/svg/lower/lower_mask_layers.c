@@ -2279,20 +2279,46 @@ static GVEC_Result parse_layers(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * mas
   return GVEC_OK;
 }
 
+/* The words of the root's `background-blend-mode`, one for each layer from the top, the list repeated to their number (Compositing and Blending 1). */
+static GVEC_Result blend_modes(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * root, span * blend, size_t * count) {
+  span blends;
+  GVEC_Result r = text_of(ctx, root, GVEC_SVG_PROP_BACKGROUND_BLEND_MODE, &blends);
+  *count = r == GVEC_OK ? split(trim(blends), false, blend, LAYERS_MAX) : 0;
+  return r;
+}
+
+GVEC_Result gvec_lw_background_group(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * root, gvec_lw_node ** group) {
+  span images, blend[LAYERS_MAX];
+  size_t count;
+  *group = NULL;
+  GVEC_Result r = text_of(ctx, root, GVEC_SVG_PROP_BACKGROUND_IMAGE, &images);
+  if (r != GVEC_OK || images.n == 0 || is(trim(images), "none") || (r = blend_modes(ctx, root, blend, &count)) != GVEC_OK) {
+    return r;
+  }
+  for (size_t i = 0; i < count && i < LAYERS_MAX; i++) {
+    const span one = trim(blend[i]);
+    if (gvec_lw_blend_operator(one.p, one.n) != 0) {
+      r = new_node(ctx, gvec_svg_instance_element(root), GVEC_LW_GROUP, GVEC_LW_ROLE_BACKGROUND, 1, group);
+      if (r == GVEC_OK) {
+        (*group)->opacity = 1;
+        (*group)->isolate = true;
+      }
+      return r;
+    }
+  }
+  return GVEC_OK;
+}
+
 GVEC_Result gvec_lw_background_layers(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * root, const GSHGEOM_Bounds * box, gvec_lw_node * parent) {
   const GVEC_Svg_Element * e = gvec_svg_instance_element(root);
-  span images, blends, blend[LAYERS_MAX];
+  span images, blend[LAYERS_MAX];
+  size_t blend_count;
   GVEC_Result r = text_of(ctx, root, GVEC_SVG_PROP_BACKGROUND_IMAGE, &images);
   if (r != GVEC_OK || images.n == 0 || is(trim(images), "none")) {
     return r;
   }
-  if ((r = text_of(ctx, root, GVEC_SVG_PROP_BACKGROUND_BLEND_MODE, &blends)) != GVEC_OK) {
+  if ((r = blend_modes(ctx, root, blend, &blend_count)) != GVEC_OK) {
     return r;
-  }
-  for (size_t n = split(trim(blends), false, blend, LAYERS_MAX), i = 0; i < n && i < LAYERS_MAX; i++) {
-    if (!is(blend[i], "normal")) {
-      return refuse_layer(ctx, e, "a background-blend-mode is not lowered");
-    }
   }
   layer layers[LAYERS_MAX];
   size_t count = 0;
@@ -2312,6 +2338,18 @@ GVEC_Result gvec_lw_background_layers(gvec_lw_ctx * ctx, const GVEC_Svg_Instance
     }
     /* The keys of the root's mask are of the same element: these come after them. */
     r = layer_art(ctx, root, &identity, &layers[i], i + LAYERS_MAX, box, box, &art, &ok);
+    const span mode = trim(entry(blend, blend_count, i));
+    const uint32_t composite = mode.n ? gvec_lw_blend_operator(mode.p, mode.n) : 0;
+    if (r == GVEC_OK && ok && art && composite != 0) {
+      gvec_lw_node * blended;
+      r = new_node(ctx, e, GVEC_LW_GROUP, GVEC_LW_ROLE_MASK_LAYER, (uint64_t) (i + LAYERS_MAX) * 2, &blended);
+      if (r == GVEC_OK) {
+        blended->opacity = 1;
+        blended->composite = composite;
+        r = gvec_lw_attach(ctx, blended, art);
+        art = blended;
+      }
+    }
     if (r == GVEC_OK && ok && art) {
       r = gvec_lw_attach(ctx, parent, art);
     }

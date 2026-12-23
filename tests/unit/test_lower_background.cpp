@@ -113,9 +113,55 @@ TEST(LowerBackground, TheImagesOfTheRootAreDrawnOverItsColor) {
     EXPECT_EQ(tiles, c.tiles) << c.style;
     EXPECT_EQ(l.Refusals(), (size_t) 0) << c.style << (l.by_list.count ? l.by_list.items[0].message : "");
   }
-  Lowered blended;
-  LowerSvg(Doc("style=\"background: " + gradient + "; background-blend-mode: multiply\""), blended);
-  EXPECT_EQ(blended.Refusals(), (size_t) 1);
+}
+
+namespace {
+/** The structure of the list: `(op` for a group with its operator, `[` for a clip, `s` and `g` for a fill with a color and with anything else. */
+std::string Shape(const Lowered & l) {
+  std::string out;
+  for (size_t i = 0; i < l.Items(); i++) {
+    const GSHSCENE_Item item = l.Item(i);
+    switch (item.kind) {
+    case GSHSCENE_ITEM_GROUP_PUSH: out += "(" + std::to_string(item.group.composite); break;
+    case GSHSCENE_ITEM_GROUP_POP: out += ")"; break;
+    case GSHSCENE_ITEM_CLIP_PUSH: out += "["; break;
+    case GSHSCENE_ITEM_CLIP_POP: out += "]"; break;
+    case GSHSCENE_ITEM_FILL: out += item.paint.kind == GSHSCENE_PAINT_SOLID ? "s" : "g"; break;
+    default: out += "?"; break;
+    }
+  }
+  return out;
+}
+}  // namespace
+
+// Compositing and Blending 1, "background-blend-mode": the layers blend with each other and the color as if in an isolated group, the first word is the
+// topmost layer's, and a list that is too short is repeated.
+TEST(LowerBackground, ALayerBlendsWithTheOnesUnderItAndTheColorInAGroupOfTheirOwn) {
+  const std::string a = "linear-gradient(red, blue)";
+  const std::string multiply = std::to_string(GSHSCENE_COMPOSITE_MULTIPLY), screen = std::to_string(GSHSCENE_COMPOSITE_SCREEN);
+  struct Case {
+    std::string style, shape;
+  } cases[] = {
+      {"background: " + a + " lime; background-blend-mode: normal", "s[g]s"},
+      {"background: " + a + " lime; background-blend-mode: multiply", "(0s(" + multiply + "[g]))s"},
+      {"background: " + a + "; background-blend-mode: multiply", "(0(" + multiply + "[g]))s"},
+      {"background: " + a + ", " + a + " lime; background-blend-mode: multiply, normal", "(0s[g](" + multiply + "[g]))s"},
+      {"background: " + a + ", " + a + ", " + a + "; background-blend-mode: multiply, screen", "(0(" + multiply + "[g])(" + screen + "[g])(" + multiply + "[g]))s"},
+      {"background: lime; background-blend-mode: multiply", "ss"},
+  };
+  for (const Case & c : cases) {
+    Lowered l;
+    LowerSvg(Doc("style=\"" + c.style + "\""), l);
+    EXPECT_EQ(Shape(l), c.shape) << c.style;
+    EXPECT_EQ(l.Refusals(), (size_t) 0) << c.style;
+  }
+}
+
+// `plus-lighter` is a value of `mix-blend-mode` too; it was drawn as `normal`.
+TEST(LowerBackground, PlusLighterIsAnOperatorOfMixBlendMode) {
+  Lowered l;
+  LowerSvg(Doc("", "<rect width=\"10\" height=\"10\" style=\"mix-blend-mode: plus-lighter\"/>"), l);
+  EXPECT_EQ(Shape(l), "(" + std::to_string(GSHSCENE_COMPOSITE_PLUS) + "s)");
 }
 
 int main(int argc, char ** argv) {
