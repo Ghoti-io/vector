@@ -568,6 +568,7 @@ PLANTS = [
      "a tainted displacement map still displaces"),
     ("HF1", W, "    mark_rendered(ctx, inst); /* a hidden element is rendered", "    (void) inst; /* a hidden element is rendered",
      "a hidden shape's filter is not applied"),
+    ("HF9", "src/codec/svg/lower/lower_walk.c", "  if (!c.visible) {\n    mark_rendered(ctx, inst); /* as prepare()", "  if (false) {\n    mark_rendered(ctx, inst); /* as prepare()", "a hidden foreignObject with nothing in it has no result of its filter"),
     ("WD1", "src/codec/svg/lower/lower_text.c", "parent && parent->bidi_override", "false", "a bidi-override does not hold the spans inside it"),
     ("WD2", "src/codec/svg/lower/lower_text.c", "    t.vertical = t.vertical_lr || gvec_lw_keyword_is(&mode, \"vertical-rl\");", "    t.vertical = t.vertical_lr;", "vertical text by a style sheet is horizontal"),
     ("HF2", "src/codec/svg/lower/lower_filter.c", "        divisor = usual;", "        b->invalid = true;", "a divisor of zero makes the element not rendered"),

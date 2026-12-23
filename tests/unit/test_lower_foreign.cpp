@@ -238,6 +238,20 @@ TEST(LowerForeign, ASizeOfZeroOrANegativeOneDrawsNothingAndIsNotAsked) {
   }
 }
 
+// Filter Effects 1: a filter whose primitives need no source draws for an element that is rendered and paints nothing, as a hidden one is.
+TEST(LowerForeign, AHiddenOneWithNothingToDrawStillHasTheResultOfItsFilter) {
+  for (const char * size : {"width=\"0\" height=\"0\"", "width=\"60\" height=\"40\""}) {
+    Callback cb;
+    cb.no_picture = true;
+    Lowered l;
+    LowerWith(&cb, Fo(std::string("style=\"visibility: hidden\" filter=\"url(#f)\" ") + size,
+        "<filter id=\"f\" x=\"0\" y=\"0\" width=\"100\" height=\"100\" filterUnits=\"userSpaceOnUse\"><feFlood flood-color=\"green\"/></filter>"), l);
+    ASSERT_EQ(l.list_result, GVEC_OK) << size;
+    EXPECT_EQ(l.Count(GSHSCENE_ITEM_GROUP_PUSH), (size_t) 1) << size;
+    EXPECT_EQ(l.Refusals(), (size_t) 0) << size;
+  }
+}
+
 TEST(LowerForeign, WithNoCallbackTheElementIsRefusedAsItWas) {
   Lowered l;
   LowerWith(nullptr, Fo("x=\"10\" y=\"20\" width=\"60\" height=\"40\""), l);

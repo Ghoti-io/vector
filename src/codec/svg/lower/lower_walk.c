@@ -1357,6 +1357,9 @@ static GVEC_Result lw_foreign_object(gvec_lw_ctx * ctx, const GVEC_Svg_Instance 
   if (r != GVEC_OK || !c.draw) {
     return r;
   }
+  if (!c.visible) {
+    mark_rendered(ctx, inst); /* as prepare() has it for a leaf: rendered, though it may paint nothing */
+  }
   ctx->item_crisp = false;
   gvec_lw_node * content;
   r = gvec_lw_foreign_node(ctx, inst, &c.local, &content);
