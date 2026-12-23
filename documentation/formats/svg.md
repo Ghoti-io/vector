@@ -67,7 +67,7 @@ SMIL and CSS animations are applied only when a lowering asks for the document a
 * **Path data**: a path whose first command is not a moveto renders nothing; on an error the segments before it are
   kept (SVG 2's error rule). Arc flags are single characters, so `A1 1 0 11 5 5` is valid.
 * **Conditional processing** follows section 5.7: language matching by equality or prefix and a hyphen,
-  `requiredExtensions` always false, `requiredFeatures` ignored; the candidates of a `switch` are the renderable
+  `requiredExtensions` true when the load's options name every URL in it, `requiredFeatures` ignored; the candidates of a `switch` are the renderable
   elements of its content model (not animation elements or unknown elements).
 * **Reference errors** (a missing target, a cycle, an expansion over the bound) do not fail the load: the document is
   drawn without the offending edge, as SVG 2's error rule says to draw what is valid.

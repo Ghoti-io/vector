@@ -59,6 +59,33 @@ static bool language_true(const GVEC_Svg_Attribute * a, const char * const * lan
   return false; /* includes the empty list: a null or empty value evaluates to false */
 }
 
+/* Every URL of the list is one of the caller's extensions; an empty list is false. */
+static bool extensions_true(const GVEC_Svg_Attribute * a, const char * const * extensions, size_t extension_count) {
+  const char * s = a->raw;
+  size_t named = 0;
+  for (;;) {
+    while (gvec_svg_is_wsp((unsigned char) *s)) {
+      s++;
+    }
+    if (!*s) {
+      return named > 0;
+    }
+    size_t n = 0;
+    while (s[n] && !gvec_svg_is_wsp((unsigned char) s[n])) {
+      n++;
+    }
+    size_t e = 0;
+    while (e < extension_count && !(strlen(extensions[e]) == n && memcmp(extensions[e], s, n) == 0)) {
+      e++;
+    }
+    if (e == extension_count) {
+      return false;
+    }
+    named++;
+    s += n;
+  }
+}
+
 static bool is_switch_candidate(GVEC_Svg_Kind kind) {
   switch (kind) {
   case GVEC_SVG_KIND_CIRCLE: case GVEC_SVG_KIND_ELLIPSE: case GVEC_SVG_KIND_LINE: case GVEC_SVG_KIND_PATH:
@@ -72,8 +99,10 @@ static bool is_switch_candidate(GVEC_Svg_Kind kind) {
   }
 }
 
-GVEC_Result gvec_svg_conditional(GVEC_Svg_Document * doc, const char * const * languages, size_t language_count) {
+GVEC_Result gvec_svg_conditional(GVEC_Svg_Document * doc, const gvec_svg_build_options * options) {
   static const char * const english[] = {"en"};
+  const char * const * languages = options->languages;
+  size_t language_count = options->language_count;
   if (!languages) {
     languages = english;
     language_count = 1;
@@ -91,8 +120,8 @@ GVEC_Result gvec_svg_conditional(GVEC_Svg_Document * doc, const char * const * l
       }
       if (a->grammar == GVEC_SVG_GRAMMAR_SYSTEM_LANGUAGE && !language_true(a, languages, language_count)) {
         ok = false;
-      } else if (a->grammar == GVEC_SVG_GRAMMAR_REQUIRED_EXTENSIONS) {
-        ok = false; /* no extension is supported, and an empty list is false */
+      } else if (a->grammar == GVEC_SVG_GRAMMAR_REQUIRED_EXTENSIONS && !extensions_true(a, options->extensions, options->extension_count)) {
+        ok = false;
       }
     }
     if (!ok) {

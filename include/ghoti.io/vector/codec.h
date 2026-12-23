@@ -144,6 +144,13 @@ typedef struct GVEC_Load_Options {
   const char * const * languages;
   size_t language_count;       ///< How many entries `languages` has.
   /**
+   * The language extensions `requiredExtensions` is matched against: the URLs of what the caller draws in a `foreignObject` that this
+   * library does not (`http://www.w3.org/1998/Math/MathML`). An element whose list names only these is rendered. NULL, or a count of
+   * zero, supports none.
+   */
+  const char * const * extensions;
+  size_t extension_count;      ///< How many entries `extensions` has.
+  /**
    * The size of the viewport the outermost `svg` is laid out in and `vw`, `vh`, `vmin` and `vmax` are relative to, in
    * CSS pixels (D8: nothing is read from the environment). Zero selects the default, 300 by 150 (CSS Images 3's default
    * object size). Each is finite and at most 1e9; otherwise the load is GVEC_ERR_INVALID.

@@ -29,7 +29,7 @@ struct Doc {
   const GVEC_Svg_Document * svg = nullptr;
 
   explicit Doc(const std::string & text, const GVEC_Limits * limits = nullptr,
-      std::vector<const char *> languages = {}, const GVEC_Allocator * allocator = nullptr) {
+      std::vector<const char *> languages = {}, const GVEC_Allocator * allocator = nullptr, std::vector<const char *> extensions = {}) {
     GVEC_Stream * stream = nullptr;
     EXPECT_EQ(gvec_stream_create_memory(text.data(), text.size(), &stream), GVEC_OK);
     GVEC_Load_Options options;
@@ -38,6 +38,8 @@ struct Doc {
     options.allocator = allocator;
     options.languages = languages.empty() ? nullptr : languages.data();
     options.language_count = languages.size();
+    options.extensions = extensions.empty() ? nullptr : extensions.data();
+    options.extension_count = extensions.size();
     loaded.result = gvec_doc_load(stream, &options, &loaded.diagnostics, &loaded.doc);
     gvec_stream_destroy(stream);
     if (loaded.result == GVEC_OK) {
@@ -508,7 +510,7 @@ TEST(Conditional, SystemLanguageMatchesByCaseInsensitiveEqualityOrPrefixBeforeAH
   }
 }
 
-TEST(Conditional, RequiredExtensionsIsFalseForAnyListAndTrueWhenAbsent) {
+TEST(Conditional, RequiredExtensionsIsFalseForAnyListAndTrueWhenAbsentIfTheCallerNamesNone) {
   Doc d(Svg("", "<g id=\"a\" requiredExtensions=\"http://example.org/x\"/><g id=\"b\" requiredExtensions=\"\"/><g id=\"c\"/>"
                 "<g id=\"d\" requiredFeatures=\"http://www.w3.org/TR/SVG11/feature#Shape\"/>"));
   ASSERT_EQ(d.loaded.result, GVEC_OK);
@@ -517,6 +519,23 @@ TEST(Conditional, RequiredExtensionsIsFalseForAnyListAndTrueWhenAbsent) {
   EXPECT_FALSE(gvec_svg_element_conditional_false(d.Id("c")));
   EXPECT_FALSE(gvec_svg_element_conditional_false(d.Id("d"))) << "requiredFeatures is not in SVG 2: ignored, and true";
   EXPECT_EQ(gvec_svg_attribute_class(Attr(d.Id("d"), "requiredFeatures")), GVEC_SVG_ATTR_RAW);
+}
+
+TEST(Conditional, RequiredExtensionsIsTrueWhenTheCallerNamesEveryUrlOfTheList) {
+  Doc d(Svg("", "<g id=\"one\" requiredExtensions=\"urn:math\"/><g id=\"two\" requiredExtensions=\"&#10;urn:html  urn:math&#9;\"/>"
+                "<g id=\"unknown\" requiredExtensions=\"urn:math urn:x\"/><g id=\"empty\" requiredExtensions=\"\"/><g id=\"blank\" requiredExtensions=\"  \"/>"
+                "<g id=\"longer\" requiredExtensions=\"urn:maths\"/><g id=\"shorter\" requiredExtensions=\"urn:mat\"/><g id=\"case\" requiredExtensions=\"URN:MATH\"/>"
+                "<g id=\"language\" requiredExtensions=\"urn:math\" systemLanguage=\"fr\"/>"
+                "<switch id=\"s\"><g requiredExtensions=\"urn:x\"/><foreignObject id=\"f\" requiredExtensions=\"urn:math\"/><g/></switch>"),
+      nullptr, {}, nullptr, {"urn:html", "urn:math"});
+  ASSERT_EQ(d.loaded.result, GVEC_OK);
+  for (const char * id : {"one", "two"}) {
+    EXPECT_FALSE(gvec_svg_element_conditional_false(d.Id(id))) << id;
+  }
+  for (const char * id : {"unknown", "empty", "blank", "longer", "shorter", "case", "language"}) {
+    EXPECT_TRUE(gvec_svg_element_conditional_false(d.Id(id))) << id;
+  }
+  EXPECT_EQ(gvec_svg_element_switch_selected(d.Id("s")), d.Id("f"));
 }
 
 TEST(Conditional, ASwitchSelectsItsFirstTrueRenderableChild) {

@@ -166,7 +166,8 @@ ranges are, and compared with `max_reference_expansion` per `use` and for the us
 
 **T11 Conditional processing.** `systemLanguage` is true when a language of the caller (`GVEC_Load_Options.languages`,
 default `en`) equals one of its tags or is a prefix of one followed by `-`, ASCII case-insensitively; `requiredExtensions`
-is false for any value, because no extension is supported; an empty value of either is false; `requiredFeatures`
+is true when every URL of its list is in `GVEC_Load_Options.extensions`, which is empty by default: the library has no language extension of its
+own, and only the caller knows what it draws in a `foreignObject`; an empty value of either is false; `requiredFeatures`
 is not SVG 2 and is ignored. An element whose condition is false is treated as `display: none`, and a `switch` records
 the first renderable child whose conditions are true.
 

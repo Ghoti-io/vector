@@ -128,6 +128,32 @@ const std::array<int, 3> kGreen{0, 128, 0}, kRed{255, 0, 0}, kBlue{0, 0, 255};
 
 }  // namespace
 
+TEST(LowerAnimate, TheExtensionsOfTheLoadHoldForTheDocumentBuiltAgainAtATime) {
+  // The document at a time is built from the markup after the load has returned: the caller's strings are not needed then.
+  std::string known = "urn:known";
+  const char * extensions[] = {known.c_str()};
+  GVEC_Load_Options options;
+  std::memset(&options, 0, sizeof options);
+  options.extensions = extensions;
+  options.extension_count = 1;
+  const std::string text = Svg(kSize, "<rect width=\"10\" height=\"10\" fill=\"red\" requiredExtensions=\"urn:other\"/>"
+                                      "<rect width=\"10\" height=\"10\" fill=\"red\" requiredExtensions=\"urn:known\"><set attributeName=\"fill\" to=\"green\"/></rect>");
+  Lowered l;
+  GVEC_Stream * stream = nullptr;
+  ASSERT_EQ(gvec_stream_create_memory(text.data(), text.size(), &stream), GVEC_OK);
+  l.loaded.result = gvec_doc_load(stream, &options, &l.loaded.diagnostics, &l.loaded.doc);
+  gvec_stream_destroy(stream);
+  ASSERT_EQ(l.loaded.result, GVEC_OK);
+  known.assign("urn:gone!");
+  extensions[0] = nullptr;
+  GVEC_Lower_Options at;
+  std::memset(&at, 0, sizeof at);
+  at.flags = GVEC_LOWER_ANIMATED;
+  LowerBoth(l.loaded, l, &at);
+  EXPECT_EQ(Rgb(FirstFill(l)), kGreen);
+  EXPECT_EQ(FirstFill(l, 1), nullptr);
+}
+
 // ---- A1: modes ---------------------------------------------------------------------------------------------------------------------
 
 TEST(LowerAnimate, AStaticLoweringAppliesNothingNotEvenABeginOfZero) {

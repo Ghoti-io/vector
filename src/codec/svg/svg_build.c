@@ -814,8 +814,20 @@ GVEC_Result gvec_svg_build(const void * markup_root, size_t element_count, const
   return GVEC_OK;
 }
 
-GVEC_Result gvec_svg_keep_markup(GVEC_Svg_Document * document, void * tree, const void * root, size_t elements, const char * const * languages,
-    size_t language_count) {
+/** A copy of the `count` strings of `list` in the document's arena; NULL when memory ends. */
+static const char * const * copy_strings(GVEC_Svg_Document * document, const char * const * list, size_t count) {
+  const char ** copy = gvec_arena_array(&document->arena, count, sizeof *copy, 8);
+  for (size_t i = 0; copy && i < count; i++) {
+    copy[i] = gvec_arena_strndup(&document->arena, list[i], strlen(list[i]));
+    if (!copy[i]) {
+      return NULL;
+    }
+  }
+  return copy;
+}
+
+GVEC_Result gvec_svg_keep_markup(GVEC_Svg_Document * document, void * tree, const void * root, size_t elements,
+    const gvec_svg_build_options * options) {
   const void ** nodes = gvec_arena_array(&document->arena, elements ? elements : 1, sizeof *nodes, 8);
   if (!nodes) {
     return GVEC_ERR_OOM;
@@ -827,19 +839,19 @@ GVEC_Result gvec_svg_keep_markup(GVEC_Svg_Document * document, void * tree, cons
       nodes[n++] = node;
     }
   }
-  if (languages && language_count) {
-    const char ** copy = gvec_arena_array(&document->arena, language_count, sizeof *copy, 8);
-    if (!copy) {
+  if (options->languages && options->language_count) {
+    document->languages = copy_strings(document, options->languages, options->language_count);
+    if (!document->languages) {
       return GVEC_ERR_OOM;
     }
-    for (size_t i = 0; i < language_count; i++) {
-      copy[i] = gvec_arena_strndup(&document->arena, languages[i], strlen(languages[i]));
-      if (!copy[i]) {
-        return GVEC_ERR_OOM;
-      }
+    document->language_count = options->language_count;
+  }
+  if (options->extension_count) {
+    document->extensions = copy_strings(document, options->extensions, options->extension_count);
+    if (!document->extensions) {
+      return GVEC_ERR_OOM;
     }
-    document->languages = copy;
-    document->language_count = language_count;
+    document->extension_count = options->extension_count;
   }
   document->markup = tree;
   document->markup_root = root;

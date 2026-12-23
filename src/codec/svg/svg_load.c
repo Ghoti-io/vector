@@ -282,6 +282,8 @@ static GVEC_Result gvec_svg_finish(GVEC_Doc * doc, GMARK_Tree_Document * tree, G
   if (!build.language_count) {
     build.languages = NULL;
   }
+  build.extensions = load_options ? load_options->extensions : NULL;
+  build.extension_count = build.extensions ? load_options->extension_count : 0;
   build.viewport_width = load_options ? load_options->viewport_width : 0;
   build.viewport_height = load_options ? load_options->viewport_height : 0;
   build.color_scheme = load_options ? load_options->color_scheme : GVEC_COLOR_SCHEME_LIGHT;
@@ -311,7 +313,7 @@ static GVEC_Result gvec_svg_finish(GVEC_Doc * doc, GMARK_Tree_Document * tree, G
   if (built == GVEC_OK && (svg->document->has_animation || svg->document->has_foreign_object || (!tree && load_options && load_options->host_style))) {
     /* A lowering at a time builds the document again from the markup with the animated values in it (design A4); a foreignObject's content is
      * its markup's (design F1). A borrowed tree is the caller's: it is indexed and not owned. */
-    built = gvec_svg_keep_markup(svg->document, tree, root, elements, build.languages, build.language_count);
+    built = gvec_svg_keep_markup(svg->document, tree, root, elements, &build);
     if (built == GVEC_OK) {
       tree = NULL;
     }
@@ -327,7 +329,7 @@ static GVEC_Result gvec_svg_finish(GVEC_Doc * doc, GMARK_Tree_Document * tree, G
     built = gvec_svg_resolve(svg->document, limits, diagnostics);
   }
   if (built == GVEC_OK) {
-    built = gvec_svg_conditional(svg->document, build.languages, build.language_count);
+    built = gvec_svg_conditional(svg->document, &build);
   }
   if (built != GVEC_OK) {
     gvec_svg_document_free(svg->document);

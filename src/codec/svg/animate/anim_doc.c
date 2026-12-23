@@ -2033,6 +2033,8 @@ GVEC_Result gvec_svg_animate(const GVEC_Svg_Document * base, double time_ms, GVE
     build.limits = &base->limits;
     build.languages = base->languages;
     build.language_count = base->language_count;
+    build.extensions = base->extensions;
+    build.extension_count = base->extension_count;
     build.viewport_width = base->viewport_width;
     build.viewport_height = base->viewport_height;
     build.color_scheme = base->color_scheme;
@@ -2046,7 +2048,7 @@ GVEC_Result gvec_svg_animate(const GVEC_Svg_Document * base, double time_ms, GVE
       r = gvec_svg_resolve(animated, &base->limits, NULL);
     }
     if (r == GVEC_OK && animated) {
-      r = gvec_svg_conditional(animated, base->languages, base->language_count);
+      r = gvec_svg_conditional(animated, &build);
     }
   }
   if (r == GVEC_OK && animated) {
