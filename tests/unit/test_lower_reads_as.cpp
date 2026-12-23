@@ -214,6 +214,17 @@ TEST(LowerReadsAs, HiddenTextWithAVisibleChild) {
   EXPECT_GT(hidden.Refusals() + hidden.Items(), (size_t) 0) << "the visible part is drawn, or its want of fonts is said";
 }
 
+TEST(LowerReadsAs, WillChangeIsolatesAsThePropertyItNames) {
+  const std::string shape = "<rect width='9' height='9' fill='lime'/>";
+  Lowered none, opacity, other;
+  LowerSvg(Svg(kSize, "<g>" + shape + "</g>"), none);
+  LowerSvg(Svg(kSize, "<g style='will-change: top, opacity'>" + shape + "</g>"), opacity);
+  LowerSvg(Svg(kSize, "<g style='will-change: top'>" + shape + "</g>"), other);
+  EXPECT_NE(gshscene_list_hash(none.list), gshscene_list_hash(opacity.list));
+  EXPECT_EQ(gshscene_list_hash(none.list), gshscene_list_hash(other.list));
+  ReadsAs("<g style='will-change: top, opacity'>" + shape + "</g>", "<g style='isolation: isolate'>" + shape + "</g>");
+}
+
 // The draft of SVG 2, 9.6.2.
 TEST(LowerReadsAs, ThePropertyPathLengthAndItsAttribute) {
   const auto rect = [](const char * attributes) {

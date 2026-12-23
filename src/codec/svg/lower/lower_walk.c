@@ -496,6 +496,25 @@ static uint32_t blend_composite(const GVEC_Svg_Style_Value * v) {
   return 0;
 }
 
+/* Whether a computed `will-change` names a property whose value may make the element an isolated group (Compositing and Blending 1: opacity,
+ * a filter, a mask, a blend mode, isolation): CSS Will Change 1 has the element do now what that value would. A two-dimensional transform makes none. */
+static bool will_isolate(const GVEC_Svg_Style_Value * v) {
+  static const char * const names[] = {"opacity", "filter", "mask", "mask-image", "mask-border", "mask-border-source", "mix-blend-mode", "isolation", "perspective"};
+  if (v->kind != GVEC_SVG_STYLE_KEYWORD || !v->keyword) {
+    return false;
+  }
+  for (const char * p = v->keyword; *p;) {
+    const size_t n = strcspn(p, ", ");
+    for (size_t k = 0; k < sizeof names / sizeof names[0]; k++) {
+      if (strlen(names[k]) == n && strncmp(names[k], p, n) == 0) {
+        return true;
+      }
+    }
+    p += n + strspn(p + n, ", ");
+  }
+  return false;
+}
+
 /* The element of the filter group being filled is rendered, though it may paint nothing. A filter is applied to what an element renders,
  * and an element with no visible paint renders an empty image: the filter's primitives that need no source (a flood, an image, a
  * turbulence, a tile of a flood) still draw (Filter Effects 1, 3). An element that is not rendered at all (`display`, a condition, an
@@ -553,6 +572,11 @@ static GVEC_Result prepare(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, co
     return r;
   }
   c->isolate = gvec_lw_keyword_is(&v, "isolate");
+  r = gvec_lw_read_property(ctx, inst, GVEC_SVG_PROP_WILL_CHANGE, GVEC_LOWER_STYLE, &v, &usable);
+  if (r != GVEC_OK || !usable) {
+    return r;
+  }
+  c->isolate = c->isolate || will_isolate(&v);
   r = gvec_lw_read_property(ctx, inst, GVEC_SVG_PROP_TRANSFORM, GVEC_LOWER_STYLE, &v, &usable);
   if (r != GVEC_OK || !usable) {
     return r;

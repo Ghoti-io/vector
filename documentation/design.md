@@ -622,6 +622,8 @@ inside it. `normal` and a value that is not one of the fifteen modes make no gro
 mask, blend or isolation) makes no group, so its children blend with what was painted before it; `isolation: isolate` makes one, with opacity 1 and
 the operator source-over. The waist drops a group node that is all defaults (it is a container, and a list would push a layer for it where an edit
 would not), so the isolated group names the space it blends in, sRGB-encoded as CSS blends, which keeps it a group in both.
+A `will-change` that names a property which could make the element such a group makes one now, as CSS Will Change 1 says; `will-change: transform`
+makes none.
 
 **H21 Text: fonts, chunks and glyph runs.** The caller gives the fonts (`GVEC_Fonts` over a `GFNT_FontSet`; the library scans nothing and reads no
 environment, so a drawing of text is a function of the document and the fonts). The content of a `text` element is read in tree order into
