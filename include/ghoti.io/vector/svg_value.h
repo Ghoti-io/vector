@@ -72,7 +72,7 @@ typedef struct GVEC_Svg_Length {
 
 /** The commands of path data, as written. */
 typedef struct GVEC_Svg_Path_Command {
-  char letter;        ///< `MmZzLlHhVvCcSsQqTtAa`, as written (the case is the relative flag).
+  char letter;        ///< `MmZzLlHhVvCcSsQqTtAaBb`, as written (the case is the relative flag). A bearing (`B`, `b`) makes no segment.
   uint8_t implicit;   ///< 1 when the letter was not written: an implicit repeat of the previous command.
   uint8_t arg_count;  ///< 0 to 7.
   uint8_t _pad;

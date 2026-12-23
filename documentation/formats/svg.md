@@ -66,6 +66,7 @@ SMIL and CSS animations are applied only when a lowering asks for the document a
   browsers do; other lists need a separator.
 * **Path data**: a path whose first command is not a moveto renders nothing; on an error the segments before it are
   kept (SVG 2's error rule). Arc flags are single characters, so `A1 1 0 11 5 5` is valid.
+  The bearing commands `B` and `b` of SVG Paths turn the relative commands that follow them.
 * **Conditional processing** follows section 5.7: language matching by equality or prefix and a hyphen,
   `requiredExtensions` true when the load's options name every URL in it, `requiredFeatures` ignored; the candidates of a `switch` are the renderable
   elements of its content model (not animation elements or unknown elements).

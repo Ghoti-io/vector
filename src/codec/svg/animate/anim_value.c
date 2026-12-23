@@ -421,7 +421,7 @@ static size_t letter_args(char letter) {
   switch (letter) {
   case 'M': case 'm': case 'L': case 'l': case 'T': case 't':
     return 2;
-  case 'H': case 'h': case 'V': case 'v':
+  case 'H': case 'h': case 'V': case 'v': case 'B': case 'b':
     return 1;
   case 'C': case 'c':
     return 6;

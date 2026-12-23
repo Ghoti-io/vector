@@ -30,8 +30,14 @@
 
 #include <ghoti.io/cutil/safemath.h>
 
+#include <ghoti.io/math/basic.h>
+#include <ghoti.io/math/elementary.h>
+#include <ghoti.io/shape-geometry/map.h>
+
 #include "../../core/core_internal.h"
 #include "svg_grammar.h"
+
+#define PI 3.14159265358979323846
 
 typedef struct buffers {
   const GVEC_Allocator * allocator;
@@ -79,7 +85,7 @@ static bool grow(buffers * b) {
 static int arg_count(char upper) {
   switch (upper) {
   case 'M': case 'L': case 'T': return 2;
-  case 'H': case 'V': return 1;
+  case 'H': case 'V': case 'B': return 1;
   case 'C': return 6;
   case 'S': case 'Q': return 4;
   case 'A': return 7;
@@ -109,6 +115,79 @@ static bool finite(double v) {
   return v == v && v - v == 0;
 }
 
+/* Turn the vector (*x, *y) by the direction `d`, a unit vector; the positive x axis leaves it as it is, to the bit. */
+static void turn(double * x, double * y, const double d[2]) {
+  if (d[0] == 1 && d[1] == 0) {
+    return;
+  }
+  const double tx = *x * d[0] - *y * d[1], ty = *x * d[1] + *y * d[0];
+  *x = tx;
+  *y = ty;
+}
+
+/* Make `d` the direction of (x, y), unless that has no length. */
+static bool set_direction(double d[2], double x, double y) {
+  const double scale = gmath_fabs(x) > gmath_fabs(y) ? gmath_fabs(x) : gmath_fabs(y);
+  if (!(scale > 0) || !finite(scale)) {
+    return false;
+  }
+  x /= scale;
+  y /= scale;
+  const double length = gmath_sqrt(x * x + y * y);
+  d[0] = x / length;
+  d[1] = y / length;
+  return true;
+}
+
+/* The direction of an arc at its end (SVG 2, B.2.4: the center from the ends). */
+static void arc_direction(double d[2], const GVEC_Svg_Path_Segment * seg) {
+  double rx = gmath_fabs(seg->rx), ry = gmath_fabs(seg->ry);
+  const double dx = seg->x - seg->x0, dy = seg->y - seg->y0;
+  if (!(rx > 0) || !(ry > 0) || (dx == 0 && dy == 0)) {
+    set_direction(d, dx, dy);
+    return;
+  }
+  const double phi = seg->rotation * (PI / 180);
+  const double axis[2] = {gmath_cos(phi), gmath_sin(phi)}, back[2] = {axis[0], -axis[1]};
+  /* Half the way back from the end, where the ellipse is the unit circle. */
+  double hx = -dx / 2, hy = -dy / 2;
+  turn(&hx, &hy, back);
+  hx /= rx;
+  hy /= ry;
+  const double q = hx * hx + hy * hy;
+  const double k = q < 1 ? gmath_sqrt((1 - q) / q) : 0; /* radii too small for the ends grow until they reach */
+  const double sign = seg->large_arc != seg->sweep ? 1 : -1;
+  /* From the center to the end, then a quarter turn the way the arc goes. */
+  const double ux = -hx - sign * k * hy, uy = -hy + sign * k * hx;
+  double tx = (seg->sweep ? -uy : uy) * rx, ty = (seg->sweep ? ux : -ux) * ry;
+  turn(&tx, &ty, axis);
+  set_direction(d, tx, ty);
+}
+
+/* The direction of a segment at its end, into `d`; a segment that has none leaves it. */
+static void end_direction(double d[2], const GVEC_Svg_Path_Segment * seg) {
+  switch (seg->kind) {
+  case GVEC_SVG_SEGMENT_CUBIC:
+    if (set_direction(d, seg->x - seg->x2, seg->y - seg->y2) || set_direction(d, seg->x - seg->x1, seg->y - seg->y1)) {
+      return;
+    }
+    break;
+  case GVEC_SVG_SEGMENT_QUAD:
+    if (set_direction(d, seg->x - seg->x1, seg->y - seg->y1)) {
+      return;
+    }
+    break;
+  case GVEC_SVG_SEGMENT_ARC:
+    arc_direction(d, seg);
+    return;
+  case GVEC_SVG_SEGMENT_MOVE:
+    return;
+  default:
+    break;
+  }
+  set_direction(d, seg->x - seg->x0, seg->y - seg->y0);
+}
+
 gvec_svg_parse_status gvec_svg_parse_path(const char * s, size_t n, const gvec_svg_parse_context * ctx,
     gvec_svg_path * out, gvec_svg_parse_error * err) {
   buffers b;
@@ -120,6 +199,7 @@ gvec_svg_parse_status gvec_svg_parse_path(const char * s, size_t n, const gvec_s
   double lcx = 0, lcy = 0;   /* the last control point */
   char last_kind = 0;        /* 'C' (cubic), 'Q' (quad) or 0 */
   bool first = true;
+  double bearing[2] = {1, 0}, tangent[2] = {1, 0}; /* the current bearing, and the direction at the end of the last command, as unit vectors */
 
   while (pos < n && gvec_svg_is_wsp((unsigned char) s[pos])) {
     pos++;
@@ -187,6 +267,28 @@ gvec_svg_parse_status gvec_svg_parse_path(const char * s, size_t n, const gvec_s
       seg.x0 = cx;
       seg.y0 = cy;
       double ox = relative ? cx : 0, oy = relative ? cy : 0;
+      /* A relative command is turned by the current bearing (SVG Paths, 4.9): its offsets, and the axis of its arc. */
+      const bool turned = relative && !(bearing[0] == 1 && bearing[1] == 0);
+      double along = 0; /* the way `v` goes in x, and `h` in y, under a bearing */
+      double written[7];
+      memcpy(written, a, sizeof written);
+      if (turned) {
+        if (upper == 'H') {
+          turn(&a[0], &along, bearing);
+        }
+        else if (upper == 'V') {
+          turn(&along, &a[0], bearing);
+        }
+        else if (upper == 'A') {
+          turn(&a[5], &a[6], bearing);
+          a[2] += gmath_atan2(bearing[1], bearing[0]) * (180 / PI);
+        }
+        else {
+          for (int i = 0; i + 1 < argc; i += 2) {
+            turn(&a[i], &a[i + 1], bearing);
+          }
+        }
+      }
       switch (upper) {
       case 'M':
         seg.kind = GVEC_SVG_SEGMENT_MOVE;
@@ -205,12 +307,12 @@ gvec_svg_parse_status gvec_svg_parse_path(const char * s, size_t n, const gvec_s
       case 'H':
         seg.kind = GVEC_SVG_SEGMENT_LINE;
         seg.x = a[0] + ox;
-        seg.y = cy;
+        seg.y = cy + along;
         last_kind = 0;
         break;
       case 'V':
         seg.kind = GVEC_SVG_SEGMENT_LINE;
-        seg.x = cx;
+        seg.x = cx + along;
         seg.y = a[0] + oy;
         last_kind = 0;
         break;
@@ -269,6 +371,24 @@ gvec_svg_parse_status gvec_svg_parse_path(const char * s, size_t n, const gvec_s
         seg.y = a[6] + oy;
         last_kind = 0;
         break;
+      case 'B': {
+        /* The bearing: no segment. After another bearing the direction is that one, so `b 10 20` turns by 30. */
+        GSHGEOM_Map map;
+        double to[2] = {1, 0};
+        if (gshgeom_map_rotate(GSHGEOM_ANGLE_DEGREES, a[0], &map) != GSHGEOM_OK) {
+          fail(err, group_at, "a bearing is too large");
+          status = b.segment_count ? GVEC_SVG_PARSE_PARTIAL : GVEC_SVG_PARSE_INVALID;
+          goto done;
+        }
+        to[0] = map.m[0][0];
+        to[1] = map.m[1][0];
+        if (relative) {
+          turn(&to[0], &to[1], tangent);
+        }
+        bearing[0] = tangent[0] = to[0];
+        bearing[1] = tangent[1] = to[1];
+        break;
+      }
       default: /* 'Z' */
         seg.kind = GVEC_SVG_SEGMENT_CLOSE;
         seg.x = sx;
@@ -287,11 +407,14 @@ gvec_svg_parse_status gvec_svg_parse_path(const char * s, size_t n, const gvec_s
       cmd.implicit = implicit;
       cmd.arg_count = (uint8_t) argc;
       cmd.offset = implicit ? group_at : command_at;
-      memcpy(cmd.args, a, sizeof a);
+      memcpy(cmd.args, written, sizeof written);
       b.commands[b.command_count++] = cmd;
-      b.segments[b.segment_count++] = seg;
-      cx = seg.x;
-      cy = seg.y;
+      if (upper != 'B') {
+        b.segments[b.segment_count++] = seg;
+        end_direction(tangent, &seg);
+        cx = seg.x;
+        cy = seg.y;
+      }
       /* What may follow: another command, an implicit repeat, or the end. */
       if (upper == 'Z') {
         break;

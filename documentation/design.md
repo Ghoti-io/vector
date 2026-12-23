@@ -147,6 +147,8 @@ whether the letter was an implicit repeat) and the absolute form (every point ab
 reflected control points of `S`/`T` written out, an arc left in endpoint form for the shape family to convert).
 An error keeps the segments before it with the byte offset; a path must begin with a moveto; a coordinate that
 overflows is an error at its segment; `max_path_segments` bounds the count.
+The bearing commands `B` and `b` (SVG Paths) are read too: they set, or turn, the angle that the relative commands after them are turned by, make no
+segment, and stay in the first form.
 
 **T8 Other grammars.** `viewBox` (a negative size is invalid, a zero size is kept), `preserveAspectRatio` (with the SVG 1.1
 `defer` accepted and ignored), `orient`, a stop's `offset`, integers, enumerations (case-sensitive, from the CR),
