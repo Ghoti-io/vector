@@ -2142,6 +2142,37 @@ TEST(LowerText, TextTransformMapsTheCharactersBeforeTheyAreShaped) {
   EXPECT_NE(full.Refusal(GVEC_LOWER_TEXT), nullptr);
 }
 
+// The capital of U+0390, two bytes of UTF-8, is three characters: the room the text's characters are given was one for each byte, and the ones past it were
+// written over what comes after them in memory, the decorations of the text first.
+TEST(LowerText, ATextHasRoomForAllTheCharactersItsCapitalsAre) {
+  Fonts f;
+  std::string small = "A", capital = "A";
+  for (int i = 0; i < 200; i++) {
+    small += "\xCE\x90";
+    capital += "\xCE\x99\xCC\x88\xCC\x81";
+  }
+  Lowered mapped, written;
+  ASSERT_TRUE(LowerText(f, "text-decoration=\"underline\" style=\"text-transform: uppercase\"", "<tspan text-decoration=\"overline\">" + small + "</tspan>", mapped));
+  ASSERT_TRUE(LowerText(f, "text-decoration=\"underline\"", "<tspan text-decoration=\"overline\">" + capital + "</tspan>", written));
+  ASSERT_EQ(mapped.Items(), written.Items());
+  size_t runs = 0;
+  for (size_t i = 0; i < mapped.Items(); i++) {
+    GSHSCENE_Glyph_Run a, b;
+    if (gshscene_resource_glyph_run(mapped.Item(i).resource, &a) != GSHSCENE_OK) {
+      EXPECT_EQ(mapped.Item(i).kind, written.Item(i).kind) << i;
+      continue;
+    }
+    ASSERT_TRUE(ReadRun(written, i, b));
+    ASSERT_EQ(a.glyph_count, b.glyph_count);
+    for (size_t g = 0; g < a.glyph_count; g++) {
+      ASSERT_EQ(a.glyphs[g].id, b.glyphs[g].id) << g;
+      ASSERT_EQ(a.glyphs[g].x, b.glyphs[g].x) << g;
+    }
+    runs++;
+  }
+  EXPECT_GE(runs, (size_t) 1);
+}
+
 namespace {
 
 std::vector<unsigned char> FileBytes(const std::string & path) {

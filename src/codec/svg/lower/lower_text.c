@@ -2795,12 +2795,13 @@ static GVEC_Result text_layout(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst
   t.lw = ctx;
   t.style_capacity = elements + 1 + TEXT_DEPTH_MAX;
   t.list_capacity = 5 * (elements + 1);
-  t.capacity = bytes + 1;
+  t.capacity = bytes;
   if (trefs) {
     /* A tref brings the characters of the text it names: at most all the document's. */
     size_t extra = ctx->document->text_bytes > TEXT_CHARACTERS_MAX / trefs ? TEXT_CHARACTERS_MAX : ctx->document->text_bytes * trefs;
     t.capacity += extra;
   }
+  t.capacity += t.capacity / 2 + 1; /* a case mapping makes three characters of two bytes (U+0390), and no more of any */
   t.styles = gvec_arena_array(&ctx->arena, t.style_capacity, sizeof *t.styles, sizeof(void *));
   t.lists = gvec_arena_array(&ctx->arena, t.list_capacity, sizeof *t.lists, sizeof(void *));
   t.length_capacity = elements + 1;
