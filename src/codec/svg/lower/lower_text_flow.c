@@ -371,6 +371,7 @@ GVEC_Result gvec_lw_text_flow(tctx * t, const GVEC_Svg_Instance * inst, tglyph *
   else {
     lr = glayinline_paragraph_layout(para.paragraph, props.size, &layout, &error);
   }
+  lr = gvec_lw_text_layout_held(lr, &layout, &error);
   if (lr != GLAYINLINE_OK) {
     gvec_lw_text_para_free(&para);
     gvec_lw_text_area_free(area);
@@ -579,6 +580,7 @@ GVEC_Result gvec_lw_text_lines(tctx * t, const GVEC_Svg_Instance * inst) {
   memset(&layout, 0, sizeof layout);
   /* The box is as wide as the longest line, so the lines of a right-to-left text end at one edge. */
   GLAYINLINE_Result lr = glayinline_paragraph_layout(para.paragraph, GLAYINLINE_UNBOUNDED, &layout, &error);
+  lr = gvec_lw_text_layout_held(lr, &layout, &error);
   if (lr != GLAYINLINE_OK) {
     gvec_lw_text_para_free(&para);
     return gvec_lw_text_layout_failure(t, e, &error);

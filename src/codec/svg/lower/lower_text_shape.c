@@ -434,6 +434,15 @@ static void options_of(const tctx * t, const tstyle * first, GLAYINLINE_Paragrap
    * does not have, for a decoration's clearance and for the Japanese phrase model, and this layout asks for none of them. */
 }
 
+/* The result of a layout: one that was made to fit the layout's range is past its limit, as gvec_lw_text_para_make() has it of a paragraph. */
+GLAYINLINE_Result gvec_lw_text_layout_held(GLAYINLINE_Result result, GLAYINLINE_Layout * layout, GLAYINLINE_Error * error) {
+  if (result == GLAYINLINE_OK && layout->clamped) {
+    glayinline_layout_free(layout);
+    result = error->result = GLAYINLINE_ERR_LIMIT;
+  }
+  return result;
+}
+
 /* Map a failure of the paragraph layout to the lowering's result: memory, the limits, and any other as a refusal of the text that carries the shaper's own words. */
 GVEC_Result gvec_lw_text_layout_failure(tctx * t, const GVEC_Svg_Element * e, const GLAYINLINE_Error * error) {
   if (error->result == GLAYINLINE_ERR_OOM || error->font.result == GFNT_ERR_OOM) {
@@ -810,6 +819,11 @@ GVEC_Result gvec_lw_text_para_make(tctx * t, size_t from, size_t to, const twrap
   GLAYINLINE_Error error;
   glayinline_error_clear(&error);
   GLAYINLINE_Result lr = glayinline_paragraph_create(p->text, p->length, p->spans, p->span_count, &opts, ctx->arena.allocator, &p->paragraph, &error);
+  /* A length that was made shorter, or a size taken as nothing, is out of sight on a page; a drawing may be scaled up until it is not. */
+  if (lr == GLAYINLINE_OK && glayinline_paragraph_clamped(p->paragraph)) {
+    glayinline_paragraph_free(p->paragraph);
+    lr = error.result = GLAYINLINE_ERR_LIMIT;
+  }
   if (lr != GLAYINLINE_OK) {
     p->paragraph = NULL;
     return gvec_lw_text_layout_failure(t, e, &error);
@@ -1008,7 +1022,7 @@ GVEC_Result gvec_lw_text_shape_run(tctx * t, const GVEC_Fonts * fonts, size_t fr
   glayinline_error_clear(&error);
   GLAYINLINE_Layout layout;
   memset(&layout, 0, sizeof layout);
-  GLAYINLINE_Result lr = glayinline_paragraph_layout(p.paragraph, GLAYINLINE_UNBOUNDED, &layout, &error);
+  GLAYINLINE_Result lr = gvec_lw_text_layout_held(glayinline_paragraph_layout(p.paragraph, GLAYINLINE_UNBOUNDED, &layout, &error), &layout, &error);
   if (lr != GLAYINLINE_OK) {
     gvec_lw_text_para_free(&p);
     return gvec_lw_text_layout_failure(t, e, &error);

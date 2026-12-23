@@ -2560,6 +2560,12 @@ TEST(LowerText, SizesFurtherApartThanTheParagraphLayoutTakesAreRefusedAsALimitAn
   EXPECT_FALSE(LowerText(f, "x=\"10\" y=\"50\"", "A<tspan font-size=\"0.0001\">B</tspan>", far));
   EXPECT_NE(far.Refusal(GVEC_LOWER_LIMIT), nullptr);
   EXPECT_EQ(far.Refusal(GVEC_LOWER_TEXT), nullptr) << "a limit, not a failure to shape";
+  // nor is a length past the layout's range drawn shortened: a drawing may be scaled until it shows
+  for (const char * property : {"letter-spacing", "word-spacing"}) {
+    Lowered wide;
+    EXPECT_FALSE(LowerText(f, std::string(property) + "=\"1000000000000\"", "A A", wide)) << property;
+    EXPECT_NE(wide.Refusal(GVEC_LOWER_LIMIT), nullptr) << property;
+  }
   // a thousandfold is drawn, with the small span's advance
   Lowered near;
   ASSERT_TRUE(LowerText(f, "x=\"10\" y=\"50\" font-size=\"100\"", "A<tspan font-size=\"0.1\">B</tspan>", near));

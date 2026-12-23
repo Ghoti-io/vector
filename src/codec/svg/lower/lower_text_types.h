@@ -347,6 +347,9 @@ GVEC_INTERNAL_API GVEC_Result gvec_lw_text_para_make(tctx * t, size_t from, size
 /** Free what ::gvec_lw_text_para_make made (a paragraph not made is harmless). */
 GVEC_INTERNAL_API void gvec_lw_text_para_free(tpara * p);
 
+/** The result of a paragraph's layout: ::GLAYINLINE_ERR_LIMIT, and the layout freed, where it was made to fit the layout's range (`clamped`); @p result otherwise. */
+GVEC_INTERNAL_API GLAYINLINE_Result gvec_lw_text_layout_held(GLAYINLINE_Result result, GLAYINLINE_Layout * layout, GLAYINLINE_Error * error);
+
 /** Map a failure of the paragraph layout to the lowering's result: memory, the limits, and any other as a refusal of the text that carries the shaper's own words. */
 GVEC_INTERNAL_API GVEC_Result gvec_lw_text_layout_failure(tctx * t, const GVEC_Svg_Element * e, const GLAYINLINE_Error * error);
 
