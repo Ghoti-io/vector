@@ -35,6 +35,7 @@
 #include "../lower_helpers.h"
 
 #include <cstring>
+#include <unistd.h>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -58,7 +59,7 @@ struct BlankFont {
   GFNT_FontSet * set = nullptr;
   GVEC_Fonts * fonts = nullptr;
   std::string dir;
-  explicit BlankFont(Space space) : dir(std::string("build/blank-fixture-") + std::to_string((int) space)) {
+  explicit BlankFont(Space space) : dir(std::string("build/blank-fixture-") + std::to_string((long) getpid()) + "-" + std::to_string((int) space)) {
     std::ifstream in("tests/data/fonts/vector-test.ttf", std::ios::binary);
     std::vector<unsigned char> b((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
     const auto get16 = [&](size_t at) { return (size_t) ((b[at] << 8) | b[at + 1]); };
