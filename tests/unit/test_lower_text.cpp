@@ -2457,12 +2457,12 @@ TEST(LowerText, TheSpacingAnIdeographTakesIsInTheBoxOfItsGlyphAndNotTheAdvance) 
 
 namespace {
 
-/** The font set of tests/data/fonts and the fixture that has the CJK punctuation `text-spacing-trim` is about (every glyph of it a full em wide). */
+/** The font set of tests/data/fonts and the fixture that has the CJK punctuation `text-spacing-trim` is about (every glyph of it a full em wide, with a half-width form). */
 struct CjkFonts {
   GFNT_FontSet * set = nullptr;
   GVEC_Fonts * fonts = nullptr;
   CjkFonts() {
-    const char * dirs[] = {"tests/data/fonts", "tests/data/text-diff/fonts"};
+    const char * dirs[] = {"tests/data/fonts", "tests/data/lang-fonts"};
     static const GFNT_FontAlias aliases[] = {{"sans-serif", "Vector Test"}, {"serif", "Vector Test"}};
     EXPECT_EQ(gfnt_fontset_scan(dirs, 2, aliases, 2, nullptr, &set, nullptr), GFNT_OK);
     EXPECT_EQ(gvec_fonts_new(set, nullptr, &fonts), GVEC_OK);

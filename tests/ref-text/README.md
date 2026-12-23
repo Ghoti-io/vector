@@ -66,6 +66,11 @@ off in these cases) and are not accepted: this library needs f5cd8ff or later. T
 more entries of rule S11, for steps of the old grid in the lowering's text document and in the corpus's letter-spacing, word-spacing, mixed font sizes and text on a path, accepted nothing beyond that tolerance
 and are gone.
 
+Run on 2026-12-23 with `layout-inline` c36818a: three cases were not accepted and seven entries of rule S12 were stale. A mark is trimmed now only by the half-width form its face has
+(layout-inline "Trim a full-width mark by the half-width form its face has"), and neither the fixture face nor the corpus's CJK face has one, so the marks of these cases have their
+full width again, as in the reference and in both browsers; the entries that stay are for `text-autospace`. The trimming itself is held by the unit tests, whose faces have the forms.
+Punctuation in a run of its own takes the script of the text before it (rule SC1).
+
 ## What the dump holds, and what it does not
 
 Each file is the dump of one document: the load and lowering results, every diagnostic (a refusal is one), the faces (a face at a

@@ -782,7 +782,9 @@ beside the text's own text the `text` element. The lowering finds it from the tr
 alike, and a text chunk, which is a paragraph of its own, has no boundary at its first character. Each span is given all three properties, because the style layer computes a value for each, so the
 paragraph's own values, which the layout reads only for a span that gives none, are never read. A text with no spacing declaration anywhere has the initial values at every boundary.
 **The initial value is the specification's `normal`**, so the text of an SVG that says nothing has
-space between an ideograph and a letter or a digit (an eighth of 1ic), and its CJK punctuation trimmed beside punctuation of the other kind (half an ic given up), in horizontal and in vertical text.
+space between an ideograph and a letter or a digit (an eighth of 1ic), and its CJK punctuation trimmed beside punctuation of the other kind, in horizontal and in vertical text. A mark is trimmed
+by the half-width form its face has (the OpenType features `halt` and, for an upright glyph of a column, `vhal`): it gives up the half that is blank, which for an opening mark is the half before its
+ink. A mark of a face that has no such form keeps its full width, as in both browsers.
 What is handed over: `text-autospace` as `normal`, `no-autospace`, `ideograph-alpha` or `ideograph-numeric` (`auto` is the user agent's choice, and `normal` is one) with `insert` or `replace`
 (`text_autospace_replace`: a U+0020 between an ideograph and a letter or digit that the keywords space is replaced by the gap, and without it the gap goes only where there is no space of any kind);
 `text-autospace-size` as the number (`text_autospace_size`; the gap is that many times 1ic, 1ic being the advance of U+6C34 in the first face that has it and the em when none does, which the test
@@ -797,7 +799,7 @@ The browsers do not apply the two properties of the text by default: both comput
 `text-autospace`, Firefox (158.0.1) has no `punctuation` and no `replace`, neither has `text-autospace-size` or `text-spacing` (an unknown property computes to the empty string, probed 2026-12-02),
 Chromium has `text-spacing-trim` with the values of an older draft (`normal`, `space-all`, `trim-start`, `space-first`) and Firefox has none; the style oracle records each difference in
 `tools/doc-oracle/style_divergences.txt`. Both apply `text-autospace: normal` to SVG text when a document sets it (probed 2026-12-02: six boundaries of full-width ideographs and Latin letters
-or digits at 40 add 30), and neither trims in SVG text whatever the value of `text-spacing-trim` (probed 2026-12-02: `normal`, `space-all`, `trim-start`, `trim-all` give the same advances in both).
+or digits at 40 add 30), and neither trims in SVG text whatever the value of `text-spacing-trim` (probed 2026-12-02: `normal`, `space-all`, `trim-start`, `trim-all` give the same advances in both, in a face without half-width forms, where they are the same here too).
 This library follows the specification, with the browsers as the evidence for what is possible, so a document that sets `no-autospace` or `space-all` gets what it asks for and one that does
 not gets what CSS Text 4 gives; the difference is recorded in the frozen reference's classification (rule S12). The content language (`lang`) of a span is handed over too (S14), because the layout
 reads it for the class of the colon and dot marks under `text-spacing-trim`: the ideographic comma and full stop and the fullwidth comma are closing marks in Simplified Chinese, Japanese and Korean and middle dots

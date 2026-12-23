@@ -6,7 +6,7 @@
  * lowering hands it each value the style layer computes, to the span of the element it is the value of and to the boundary the element contains, and nothing else: every expected number is
  * arithmetic on the fixture font's advances.
  *
- * The font is `Ghoti Fixture Vertical Text` of tests/data/text-diff/fonts: an ideograph (U+65E5) and the CJK brackets and full stop are 100 wide at the size 100 of these
+ * The font is `Ghoti Fixture Vertical Text` of tests/data/lang-fonts (that of tests/data/text-diff/fonts with half-width forms of its marks, `halt` and `vhal`): an ideograph (U+65E5) and the CJK brackets and full stop are 100 wide at the size 100 of these
  * tests, the letter A is 70, the digit 1 is 56, a space is 25, and the font has no U+6C34, so 1ic is the em and the gap `text-autospace` inserts is 12.5 (0.125 ic). A
  * position is read as how far a glyph has moved from where `no-autospace` (or `space-all`, for the trim) puts it, which takes out each glyph's own offset from its pen.
  */
@@ -27,7 +27,7 @@ struct Fonts {
   GFNT_FontSet * set = nullptr;
   GVEC_Fonts * fonts = nullptr;
   Fonts() {
-    const char * dirs[] = {"tests/data/text-diff/fonts"};
+    const char * dirs[] = {"tests/data/lang-fonts"};
     EXPECT_EQ(gfnt_fontset_scan(dirs, 1, nullptr, 0, nullptr, &set, nullptr), GFNT_OK);
     EXPECT_EQ(gvec_fonts_new(set, nullptr, &fonts), GVEC_OK);
   }
@@ -308,20 +308,21 @@ TEST(LowerTextSpacingApplied, TextSpacingTrimAppliesTheStartAndTheAdjacentPositi
     const char * value;
     std::vector<double> moved;  // from space-all, which trims nothing
   };
-  // Glyphs: an opening mark at the start, a closing mark and an opening one adjacent, two closing ones adjacent. A trim is half an ic: 50.
+  // Glyphs: an opening mark at the start, a closing mark and an opening one adjacent, two closing ones adjacent. A trim is half an ic, 50: of an opening
+  // mark the half before its ink, so the mark itself moves back, and of a closing one the half after it.
   const Row rows[] = {
       {"space-all", {0, 0, 0, 0, 0, 0, 0}},
-      {"normal", {0, 0, 0, 0, -50, -50, -100}},
-      {"space-start trim-adjacent allow-end", {0, 0, 0, 0, -50, -50, -100}},
-      {"auto", {0, 0, 0, 0, -50, -50, -100}},
-      {"trim-start", {0, -50, -50, -50, -100, -100, -150}},
-      {"trim-both", {0, -50, -50, -50, -100, -100, -150}},
-      {"space-first", {0, 0, 0, 0, -50, -50, -100}},
-      {"space-adjacent", {0, -50, -50, -50, -50, -50, -50}},
-      {"trim-start space-adjacent", {0, -50, -50, -50, -50, -50, -50}},
+      {"normal", {0, 0, 0, -50, -50, -50, -100}},
+      {"space-start trim-adjacent allow-end", {0, 0, 0, -50, -50, -50, -100}},
+      {"auto", {0, 0, 0, -50, -50, -50, -100}},
+      {"trim-start", {-50, -50, -50, -100, -100, -100, -150}},
+      {"trim-both", {-50, -50, -50, -100, -100, -100, -150}},
+      {"space-first", {0, 0, 0, -50, -50, -50, -100}},
+      {"space-adjacent", {-50, -50, -50, -50, -50, -50, -50}},
+      {"trim-start space-adjacent", {-50, -50, -50, -50, -50, -50, -50}},
       {"space-start space-adjacent", {0, 0, 0, 0, 0, 0, 0}},
-      {"trim-adjacent", {0, -50, -50, -50, -100, -100, -150}},
-      {"trim-all", {0, -50, -50, -100, -150, -150, -200}},
+      {"trim-adjacent", {-50, -50, -50, -100, -100, -100, -150}},
+      {"trim-all", {-50, -50, -50, -150, -150, -150, -200}},
   };
   for (const Way way : {Way::Plain, Way::Wrapped, Way::Vertical}) {
     const Laid base = Lay(f, way, "text-spacing-trim: space-all", kBrackets);
@@ -413,7 +414,7 @@ TEST(LowerTextSpacingApplied, SpaceFirstSpacesTheFirstLineAndTrimsTheLinesAfterI
       const Laid got = Lay(f, way, std::string("inline-size: 300px; text-spacing-trim: ") + row.value, text, 300);
       ASSERT_EQ(got.glyphs.size(), (size_t) 5) << Name(way) << " " << row.value;
       EXPECT_EQ(FirstLine(got), (size_t) 3) << Name(way) << " " << row.value;
-      EXPECT_NEAR(got.glyphs[4].along - got.glyphs[3].along, row.second_line_first, 1e-6) << Name(way) << " " << row.value;
+      EXPECT_NEAR(got.glyphs[4].along, row.second_line_first, 1e-6) << Name(way) << " " << row.value;
     }
   }
   // the first line: the same bracket at the start of the text is spaced under space-first and space-start and trimmed under trim-start
@@ -431,8 +432,8 @@ TEST(LowerTextSpacingApplied, TextSpacingTrimAllIsTheTrimOfEveryMarkWhereverItIs
   for (const Way way : {Way::Plain, Way::Wrapped, Way::Vertical}) {
     const Laid spaced = Lay(f, way, "text-spacing-trim: space-all", kBrackets);
     const Laid all = Lay(f, way, "text-spacing-trim: trim-all", kBrackets);
-    // the marks at 0, 2, 3, 5 and 6 each lose 50, and the glyph after each moves by what came before it
-    EXPECT_MOVED(all, spaced, (std::vector<double>{0, -50, -50, -100, -150, -150, -200}));
+    // the marks at 0, 2, 3, 5 and 6 each lose 50, an opening one before its ink and a closing one after it
+    EXPECT_MOVED(all, spaced, (std::vector<double>{-50, -50, -50, -150, -150, -150, -200}));
   }
 }
 
@@ -556,24 +557,26 @@ TEST(LowerTextSpacingSpans, AValueNoElementGivesIsTheInitialOne) {
 TEST(LowerTextSpacingSpans, TheTrimOfTwoMarksBesideEachOtherIsTheContainingElementsAndNoOthers) {
   Fonts f;
   const std::string off = "text-autospace: no-autospace; ";
-  // a full stop and an opening bracket: the bracket gives up half an ic where the pair collapses, which moves what follows it (an ideograph, in the text's own text)
-  ExpectTheContainingElementDecides(f, "text-spacing-trim", "trim-adjacent", "space-adjacent", "&#x3002;", "&#x300C;", {0, 0, -50}, "&#x65E5;", off);
-  ExpectTheContainingElementDecides(f, "text-spacing-trim", "normal", "space-all", "&#x3002;", "&#x300C;", {0, 0, -50}, "&#x65E5;", off);
+  // a full stop and an opening bracket: the bracket gives up the half ic before its ink where the pair collapses, which moves it and what follows it (an ideograph, in the text's own text)
+  ExpectTheContainingElementDecides(f, "text-spacing-trim", "trim-adjacent", "space-adjacent", "&#x3002;", "&#x300C;", {0, -50, -50}, "&#x65E5;", off);
+  ExpectTheContainingElementDecides(f, "text-spacing-trim", "normal", "space-all", "&#x3002;", "&#x300C;", {0, -50, -50}, "&#x65E5;", off);
   // and a closing mark beside a closing one: the first gives up half an ic, which moves the second and what follows it
   ExpectTheContainingElementDecides(f, "text-spacing-trim", "trim-adjacent", "space-adjacent", "&#x300D;", "&#x3002;", {0, -50, -50}, "&#x65E5;", off);
 }
 
 namespace {
 
-/** A text of an opening bracket and an ideograph, the bracket in a span of `inner` (or the text's own, when `inner` is empty), the text of `outer`. */
+/** How far the ideograph is from where a spaced bracket is, in a text of an opening bracket and an ideograph, the bracket in a span of `inner` (or the text's own, when `inner` is empty), the text of `outer`. */
 double SecondGlyphAtTheStart(Fonts & f, Way way, const std::string & outer, const std::string & inner, bool ideograph_in_span = false) {
   std::string body = inner.empty() ? "&#x300C;&#x65E5;" : "<tspan style=\"" + inner + "\">&#x300C;</tspan>&#x65E5;";
   if (ideograph_in_span) {
     body = "&#x300C;<tspan style=\"" + inner + "\">&#x65E5;</tspan>";
   }
   const Laid got = Lay(f, way, "text-autospace: no-autospace; " + outer, body);
+  const Laid spaced = Lay(f, way, "text-autospace: no-autospace; text-spacing-trim: space-all", "&#x300C;&#x65E5;");
   EXPECT_EQ(got.glyphs.size(), (size_t) 2) << Name(way);
-  return got.glyphs.size() == 2 ? got.glyphs[1].along - got.glyphs[0].along : -1;
+  EXPECT_EQ(spaced.glyphs.size(), (size_t) 2) << Name(way);
+  return got.glyphs.size() == 2 && spaced.glyphs.size() == 2 ? got.glyphs[1].along - spaced.glyphs[0].along : -1;
 }
 
 }  // namespace
@@ -604,8 +607,8 @@ TEST(LowerTextSpacingSpans, TheStartOfASecondLineIsTrimmedByTheValueOfTheSpanThe
     ASSERT_EQ(trimmed.glyphs.size(), (size_t) 5);
     ASSERT_EQ(spaced.glyphs.size(), (size_t) 5);
     EXPECT_EQ(FirstLine(trimmed), (size_t) 3);
-    EXPECT_NEAR(trimmed.glyphs[4].along - trimmed.glyphs[3].along, 50, 1e-6);
-    EXPECT_NEAR(spaced.glyphs[4].along - spaced.glyphs[3].along, 100, 1e-6);
+    EXPECT_NEAR(trimmed.glyphs[4].along, 50, 1e-6);
+    EXPECT_NEAR(spaced.glyphs[4].along, 100, 1e-6);
   }
 }
 

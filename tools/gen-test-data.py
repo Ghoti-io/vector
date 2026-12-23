@@ -31,6 +31,7 @@ FONTS = os.path.join(ROOT, "tests", "data", "fonts")
 # Faces that only the tests which name them scan: the text layout dump (tests/ref-text) scans the others, and a character that several faces have is
 # taken from the first, so a face with CJK punctuation is kept out of that directory.
 LANG_FONTS = os.path.join(ROOT, "tests", "data", "lang-fonts")
+VERTICAL_TEXT = os.path.join(ROOT, "tests", "data", "text-diff", "fonts", "vertical-text.ttf")
 
 SVG_NS = "http://www.w3.org/2000/svg"
 MINIMAL = ('<svg xmlns="%s" width="10" height="10"/>\n' % SVG_NS).encode()
@@ -433,7 +434,7 @@ def test_font(bold, variable=False, cjk=False):
     The variable face has the capital letters only, and five axes (`wght` 100 to 900 from 400, `wdth` 50 to 200 from 100, `slnt` -90 to 90
     from 0, `ital` 0 to 1, `opsz` 6 to 72 from 72) that move the right edge of every box and its advance, by the units `moves` names at the
     end of each axis, so a location is read off a glyph's advance.
-    The CJK face (`cjk`) has the characters of the content-language tests and no others, each a box of a whole em: the ideograph U+65E5, the
+    The CJK face (`cjk`) has the characters of the content-language tests and no others, with their half-width forms, each a box of a whole em: the ideograph U+65E5, the
     ideographic full stop U+3002, the fullwidth colon U+FF1A and the corner brackets U+300C and U+300D. Which of them a text-spacing-trim
     rule treats as a closing mark or a middle dot depends on the content language, so a language is read off a glyph's position."""
     upem = 1000
@@ -561,6 +562,14 @@ def test_font(bold, variable=False, cjk=False):
         gvar = struct.pack(">HHHHIHHI", 1, 0, len(axes), 0, array_at, n, 0, array_at)
         gvar += b"".join(struct.pack(">H", o // 2) for o in offsets) + b"".join(varied)
         tables[b"gvar"] = gvar
+    if cjk:
+        half_widths(tables, struct.unpack(">H", head[18:20])[0])
+    return sfnt(tables)
+
+
+def sfnt(tables):
+    """The font file of `tables`, a dictionary of tag to bytes, whose `head` has a zero for the checksum of the file."""
+    head = tables[b"head"]
     tags = sorted(tables)
     offset = 12 + 16 * len(tags)
     directory = b""
@@ -585,12 +594,84 @@ def test_font(bold, variable=False, cjk=False):
     return font[:head_offset + 8] + struct.pack(">I", adjust) + font[head_offset + 12:]
 
 
+def sfnt_tables(font):
+    """The tables of a font file, the checksum of the file in its `head` cleared."""
+    tables = {}
+    for i in range(struct.unpack(">H", font[4:6])[0]):
+        tag, _, offset, length = struct.unpack(">4sIII", font[12 + 16 * i:28 + 16 * i])
+        tables[tag] = font[offset:offset + length]
+    tables[b"head"] = tables[b"head"][:8] + b"\0\0\0\0" + tables[b"head"][12:]
+    return tables
+
+
+def cmap_glyph(cmap, cp):
+    """The glyph of a character of the Basic Multilingual Plane in the first format 4 subtable, 0 for none."""
+    for i in range(struct.unpack(">H", cmap[2:4])[0]):
+        at = struct.unpack(">I", cmap[8 + 8 * i:12 + 8 * i])[0]
+        if struct.unpack(">H", cmap[at:at + 2])[0] != 4:
+            continue
+        n = struct.unpack(">H", cmap[at + 6:at + 8])[0] // 2
+
+        def column(k):
+            start = at + 14 + 2 * n * k + (2 if k else 0)
+            return struct.unpack(">%dH" % n, cmap[start:start + 2 * n])
+        ends, starts, deltas, offsets = column(0), column(1), column(2), column(3)
+        for k in range(n):
+            if starts[k] <= cp <= ends[k]:
+                if not offsets[k]:
+                    return (cp + deltas[k]) & 0xFFFF
+                word = at + 16 + 6 * n + 2 * k + offsets[k] + 2 * (cp - starts[k])
+                glyph = struct.unpack(">H", cmap[word:word + 2])[0]
+                return (glyph + deltas[k]) & 0xFFFF if glyph else 0
+        return 0
+    return 0
+
+
+def half_widths(tables, em, uprights=()):
+    """Give a face the half-width forms of its CJK marks: a GPOS table with `halt`, for a line, and `vhal`, for a column. Each mark gives up half an em, an
+    opening one the half before its ink, which moves back by as much, and any other the half after it. `uprights` has the pairs
+    of a mark's glyph and the one the face draws for it in a column."""
+    all_marks = list((g, em // 2 if cp == 0x300C else 0) for cp in (0x3001, 0x3002, 0x300C, 0x300D, 0xFF1A)
+                     for g in [cmap_glyph(tables[b"cmap"], cp)] if g)
+
+    def lookup(vertical):
+        back_of = dict(all_marks)
+        marks = sorted(all_marks + [(form, back_of[glyph]) for glyph, form in uprights if vertical])
+        size = 8 + 4 * len(marks)
+        sub = struct.pack(">HHHH", 2, size, 0x000A if vertical else 0x0005, len(marks))  # placement and advance along the line
+        sub += b"".join(struct.pack(">hh", back if vertical else -back, -(em // 2)) for _, back in marks)
+        sub += struct.pack(">HH", 1, len(marks)) + b"".join(struct.pack(">H", g) for g, _ in marks)
+        return struct.pack(">HHHH", 1, 0, 1, 8) + sub
+    first, second = lookup(False), lookup(True)
+    lookups = struct.pack(">HHH", 2, 6, 6 + len(first)) + first + second
+    features = struct.pack(">H", 2) + b"halt" + struct.pack(">H", 14) + b"vhal" + struct.pack(">H", 20)
+    features += struct.pack(">HHH", 0, 1, 0) + struct.pack(">HHH", 0, 1, 1)
+    scripts = struct.pack(">H", 1) + b"DFLT" + struct.pack(">H", 8) + struct.pack(">HH", 4, 0) + struct.pack(">HHHHH", 0, 0xFFFF, 2, 0, 1)
+    tables[b"GPOS"] = struct.pack(">HHHHH", 1, 0, 10, 10 + len(scripts), 10 + len(scripts) + len(features)) + scripts + features + lookups
+
+
+def vertical_text_half():
+    """The vertical text fixture with half-width forms of its marks: what `text-spacing-trim` sets where a face has them. The fixture itself has glyphs of half
+    the width under `halt` and `vhal`, substituted and not positioned, which are left out here with the rest of its GSUB table but `vert`."""
+    with open(VERTICAL_TEXT, "rb") as handle:
+        tables = sfnt_tables(handle.read())
+    brackets = [cmap_glyph(tables[b"cmap"], cp) for cp in (0x300C, 0x300D)]
+    uprights = list(zip(brackets, (0x35, 0x37)))  # as the fixture's `vert` has them
+    half_widths(tables, struct.unpack(">H", tables[b"head"][18:20])[0], uprights)
+    single = struct.pack(">HHHHH", 2, 10, 2, *(form for _, form in uprights)) + struct.pack(">HHHH", 1, 2, *brackets)
+    lookups = struct.pack(">HH", 1, 4) + struct.pack(">HHHH", 1, 0, 1, 8) + single
+    features = struct.pack(">H", 1) + b"vert" + struct.pack(">H", 8) + struct.pack(">HHH", 0, 1, 0)
+    scripts = struct.pack(">H", 1) + b"DFLT" + struct.pack(">H", 8) + struct.pack(">HH", 4, 0) + struct.pack(">HHHH", 0, 0xFFFF, 1, 0)
+    tables[b"GSUB"] = struct.pack(">HHHHH", 1, 0, 10, 10 + len(scripts), 10 + len(scripts) + len(features)) + scripts + features + lookups
+    return sfnt(tables)
+
+
 def font_fixtures():
     return {"vector-test.ttf": test_font(False), "vector-test-bold.ttf": test_font(True), "vector-test-variable.ttf": test_font(False, True)}
 
 
 def lang_font_fixtures():
-    return {"vector-test-cjk.ttf": test_font(False, False, True)}
+    return {"vector-test-cjk.ttf": test_font(False, False, True), "vertical-text-half.ttf": vertical_text_half()}
 
 
 def resolver_corpus():
