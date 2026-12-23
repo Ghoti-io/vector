@@ -62,6 +62,8 @@ typedef struct tstyle {
   bool synthesis_weight;    ///< `font-synthesis-weight` allows emboldening a face that is lighter than the weight asked for (`none` does not).
   bool synthesis_style;     ///< `font-synthesis-style` allows leaning an upright face where italic or oblique is asked for (`none` does not; `oblique-only` allows only an oblique).
   double letter_spacing, word_spacing;
+  double tab_size;          ///< `tab-size`: a number of the text element's spaces, or a length in user units.
+  bool tab_length;          ///< ...it is a length.
   double line_height;       ///< `line-height`, in user units, unless it is `normal`.
   bool line_normal;         ///< `line-height: normal` (or a value this does not read): the face's own ascent, descent and gap make the line.
   int dominant, alignment; ///< The baseline the text is set on, and the one a span is aligned by (-1: its parent's): see baseline_kind().
@@ -177,8 +179,11 @@ typedef struct tchar {
   uint32_t style;
   bool has_x, has_y, has_dy, has_rotate;
   bool chunk_start;   ///< A textPath begins or ends before the character: a new chunk.
-  bool newline;       ///< A line feed the white space keeps as a line break (a space, where the text is not wrapped).
-  bool unseen;        ///< A tab or a line feed the white space keeps: the room of a space, and nothing drawn even where the face's space has an outline.
+  bool newline;       ///< A line feed the white space keeps: a forced line break (CSS Text 3, 5.1), with no glyph and no room.
+  bool tab;           ///< A tab the white space keeps: room up to the next tab stop (CSS Text 3, 4.1.2), and nothing drawn even where the face's space has an outline.
+  bool line_start;    ///< The first character of a line after a forced break, in text that is not wrapped: a new chunk (gvec_lw_text_lines()).
+  double css_x, css_y; ///< Where CSS puts the character, in the frame the text is laid out in (gvec_lw_text_lines()): what `x` and `y` move it from.
+  double tab_advance, tab_trail; ///< Of a tab: how far it is to its stop on the whole line, which a chunk that begins inside the line cannot tell, and the spacing after it.
   uint32_t tpath;     ///< One more than the textPath the character is in, or 0.
   double x, y, dx, dy;
   double rotate; ///< Degrees, about the glyph's origin.
@@ -266,6 +271,8 @@ typedef struct tctx {
   bool wrapped;
   size_t * line_glyph_end;
   size_t wrapped_line_count;
+  /** Text that is not wrapped and has a kept tab or line feed: `css_x`, `css_y`, `line_start` and `tab_advance` of its characters are set. */
+  bool lined;
 } tctx;
 
 #define TEXT_DEPTH_MAX 64
@@ -308,6 +315,11 @@ static inline bool same_coords(const tglyph * a, const tglyph * b) {
 
 /** A length of a text's style (a spacing, a line height) in user units: `normal` is 0; a percentage is of the font size when `percent_of_font`, else of the viewport's width. False when it is in a unit this does not read. */
 GVEC_INTERNAL_API bool gvec_lw_text_spacing_of(const GVEC_Svg_Instance * inst, const GVEC_Svg_Style_Value * v, double font_size, bool percent_of_font, double * out);
+
+/** Lay text that is not wrapped out as CSS does, one line for each forced break, when it has a tab or a line feed that the white space keeps (nothing is done when it
+ * has none). It says where each character stands before `x`, `y`, `dx` and `dy` move it (the "CSS_positions" of SVG 2, 11.5), which characters begin a line, and how long
+ * each tab is. A `textLength` whose content has a forced break is dropped, as 11.5 says. */
+GVEC_INTERNAL_API GVEC_Result gvec_lw_text_lines(tctx * t, const GVEC_Svg_Instance * inst);
 
 /** What the layout of a wrapped text asks of the paragraph layout besides the text: the properties of the text element that bear on its lines, already in the layout's terms. */
 typedef struct twrap {

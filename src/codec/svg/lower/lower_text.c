@@ -1169,6 +1169,27 @@ static GVEC_Result span_style(tctx * t, const GVEC_Svg_Instance * inst, const ts
       }
     }
   }
+  /* `tab-size`: a number is of the text element's spaces, a length is itself; what this does not read is the initial value. */
+  r = read_style(ctx, inst, GVEC_SVG_PROP_TAB_SIZE, &v, &ok);
+  if (r != GVEC_OK || !ok) {
+    t->refused = true;
+    return r;
+  }
+  st->tab_size = 8;
+  st->tab_length = false;
+  if (v.kind == GVEC_SVG_STYLE_KEYWORD && v.keyword) {
+    size_t at = 0;
+    double number;
+    if (gvec_svg_scan_number(v.keyword, strlen(v.keyword), &at, &number, NULL) && number >= 0) {
+      if (v.keyword[at] == 0) {
+        st->tab_size = number;
+      }
+      else if (gvec_lw_text_spacing_of(inst, &v, st->size, true, &number)) {
+        st->tab_size = number;
+        st->tab_length = true;
+      }
+    }
+  }
   {
     char dv[32];
     st->rtl = chain_value(inst, "direction", true, true, dv, sizeof dv) && strcmp(dv, "rtl") == 0;
@@ -1449,9 +1470,9 @@ static void add_characters_as_written(tctx * t, const char * text, size_t n, int
       /* a space: collapsed below with the white space about it */
     }
     bool newline = false;
-    const bool unseen = preserve >= 2 && (cp == '\n' || (cp == '\t' && preserve == 2)); /* elsewhere the character is turned into a space (CSS Text 4, 3) */
+    const bool tab = cp == '\t' && preserve == 2; /* elsewhere a tab is turned into a space (CSS Text 4, 3) */
     if (cp == '\n' || cp == '\t' || cp == ' ') {
-      newline = cp == '\n' && preserve >= 2; /* a line break, where the text is wrapped: a space where it is not */
+      newline = cp == '\n' && preserve >= 2; /* a forced line break; elsewhere a line feed is a space, as `xml:space="preserve"` has it (SVG 2, 11.10.3.2) */
       cp = ' ';
       if (preserve == 0 && (t->last_space || t->count == 0)) {
         continue; /* The leading white space of the text, and each run after a space (a preserved one too), are dropped. */
@@ -1474,7 +1495,9 @@ static void add_characters_as_written(tctx * t, const char * text, size_t n, int
     }
     t->chars[t->count].cp = cp;
     t->chars[t->count].newline = newline;
-    t->chars[t->count].unseen = unseen;
+    t->chars[t->count].tab = tab;
+    t->chars[t->count].line_start = false;
+    t->chars[t->count].css_x = t->chars[t->count].css_y = t->chars[t->count].tab_advance = t->chars[t->count].tab_trail = 0;
     t->chars[t->count].style = style;
     t->chars[t->count].has_x = t->chars[t->count].has_y = t->chars[t->count].has_dy = t->chars[t->count].has_rotate = false;
     t->chars[t->count].x = t->chars[t->count].y = t->chars[t->count].dx = t->chars[t->count].dy = t->chars[t->count].rotate = 0;
@@ -2505,6 +2528,10 @@ static GVEC_Result emphasis_marks(gvec_lw_ctx * ctx, tctx * t, const GVEC_Svg_El
       }
       ch_end = k < base_count ? glyphs[k].ch : t->count;
     }
+    /* A line feed that ends the line has no glyph and is not of the cluster before it. */
+    while (ch_end > gl->ch + 1 && t->chars[ch_end - 1].newline) {
+      ch_end--;
+    }
     size_t units = 0;
     for (size_t c = gl->ch; c < ch_end; c++) {
       units += unit_start[c] || c == gl->ch;
@@ -2900,10 +2927,22 @@ static GVEC_Result text_layout(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst
       return GVEC_OK;
     }
   }
+  if (!t.wrapped) {
+    r = gvec_lw_text_lines(&t, inst);
+    if (r != GVEC_OK || t.refused) {
+      return r;
+    }
+  }
   drect * rects = NULL;
   size_t rect_count = 0, rect_capacity = 0;
   size_t glyph_count = 0;
   double pen_x = 0, pen_y = 0;
+  /* Text with forced breaks: how far the positions and offsets so far have moved the characters from where CSS puts them (the `shift` of SVG 2, 11.5), which the
+   * lines that follow keep. */
+  double moved_x = 0, moved_y = 0;
+  double path_moved_x = 0, path_moved_y = 0; /* ...and on a path, whose text begins at its offset wherever CSS has it on the line */
+  uint32_t path_open = 0;                    /* the textPath of the chunk before, */
+  double path_first_y = 0;                   /* and the baseline CSS has its first character on: the other lines are beside the path */
   size_t chunk_first_glyph = 0, wrapped_line = 0;
   /* A textLength over several text chunks is shared out over all of them, so the whole content's natural width is measured first: the first
    * pass lays the text out without those, the second with them. The characters' own offsets are used up by a layout, so they are kept. */
@@ -2928,13 +2967,15 @@ static GVEC_Result text_layout(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst
     glyph_count = 0;
     rect_count = 0;
     pen_x = pen_y = 0;
+    moved_x = moved_y = 0;
+    path_open = 0;
     chunk_first_glyph = 0;
   }
   for (size_t i = 0; r == GVEC_OK && i < t.count;) {
-    /* A text chunk begins at an absolute x or y (and at the start of the text). */
+    /* A text chunk begins at an absolute x or y, at the start of a line and at the start of the text. */
     size_t j = i + 1;
     const uint32_t tp_index = t.chars[i].tpath;
-    while (j < t.count && t.chars[j].tpath == tp_index && !t.chars[j].chunk_start && !t.chars[j].has_x && (tp_index || !t.chars[j].has_y)) {
+    while (j < t.count && t.chars[j].tpath == tp_index && !t.chars[j].chunk_start && !t.chars[j].line_start && !t.chars[j].has_x && (tp_index || !t.chars[j].has_y)) {
       j++;
     }
     if (tp_index) {
@@ -2944,13 +2985,49 @@ static GVEC_Result text_layout(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst
       /* An absolute x is a distance along the path from that offset (SVG 2, 11.5: `mid` is x + advance / 2 + offset); a y has no place on it. */
       pen_x = (tpp->percent ? tpp->offset * length : tpp->offset) + (t.chars[i].has_x ? t.chars[i].x : 0);
       pen_y = 0;
+      if (t.lined) {
+        const tchar * c = &t.chars[i];
+        if (path_open != tp_index) {
+          path_moved_x = path_moved_y = 0;
+          path_first_y = c->css_y;
+        }
+        if (c->has_x) {
+          path_moved_x = c->x - c->css_x;
+        }
+        else if (c->line_start) {
+          pen_x += c->css_x + path_moved_x;
+        }
+        pen_y = c->css_y - path_first_y + path_moved_y;
+      }
     }
     else {
       if (t.chars[i].has_x) {
         pen_x = t.chars[i].x;
       }
+      else if (t.chars[i].line_start) {
+        pen_x = t.chars[i].css_x + moved_x;
+      }
       if (t.chars[i].has_y) {
         pen_y = t.chars[i].y;
+      }
+      else if (t.chars[i].line_start) {
+        pen_y = t.chars[i].css_y + moved_y;
+      }
+    }
+    path_open = tp_index;
+    if (t.lined) {
+      if (i == 0 || t.chars[i].has_x) {
+        moved_x = (t.chars[i].has_x ? t.chars[i].x : 0) - t.chars[i].css_x;
+      }
+      const bool has_y = t.chars[i].has_y && !tp_index; /* "ignored for horizontal text on a path" (SVG 2, 11.5) */
+      if (i == 0 || has_y) {
+        moved_y = (has_y ? t.chars[i].y : 0) - t.chars[i].css_y;
+      }
+      for (size_t k = i; k < j; k++) {
+        moved_x += t.chars[k].dx;
+        moved_y += t.chars[k].dy;
+        path_moved_x += t.chars[k].dx;
+        path_moved_y += t.chars[k].dy;
       }
     }
     double start_x = pen_x;

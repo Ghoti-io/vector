@@ -28,6 +28,9 @@
  * layout's terms, puts the area where the first character's `x` and `y` say (the first baseline is `y`), reads each line's glyphs back as one text chunk, and applies
  * `text-anchor` (the paragraph layout knows `text-align`, which wins when it says more than `start`).
  *
+ * Text that is not wrapped and has a tab or a line feed that `white-space` keeps ("Multi-line text via 'white-space'", SVG 2, 11.6.1) is laid out here too, for where its
+ * lines and its tabs are; its glyphs are made chunk by chunk by `lower_text.c`, for `x`, `y`, `dx`, `dy` and `rotate` do apply to it (gvec_lw_text_lines()).
+ *
  * What is dropped from the lines, as CSS Text 3 drops it: the spaces at a line's end (they hang), and a line feed that the white space keeps as a break; and, in a shape,
  * the text that does not fit (it is not drawn). What the spec says of wrapped text is applied: the `dx`, `dy`, `rotate`, `textLength` and the other absolute positions are ignored.
  */
@@ -523,4 +526,112 @@ GVEC_Result gvec_lw_text_flow(tctx * t, const GVEC_Svg_Instance * inst, tglyph *
   gvec_lw_text_para_free(&para);
   gvec_lw_text_area_free(area);
   return r;
+}
+
+GVEC_Result gvec_lw_text_lines(tctx * t, const GVEC_Svg_Instance * inst) {
+  gvec_lw_ctx * ctx = t->lw;
+  const GVEC_Svg_Element * e = gvec_svg_instance_element(inst);
+  const size_t n = t->count;
+  bool kept = false;
+  for (size_t i = 0; i < n; i++) {
+    kept = kept || t->chars[i].tab || t->chars[i].newline;
+  }
+  if (!kept) {
+    return GVEC_OK;
+  }
+  /* "No adjustments due to 'textLength' are made to a node with a forced line break" (SVG 2, 11.5). */
+  size_t lengths = 0;
+  for (size_t k = 0; k < t->length_count; k++) {
+    bool breaks = false;
+    for (size_t i = t->lengths[k].start; i < t->lengths[k].end && i < n; i++) {
+      breaks = breaks || t->chars[i].newline;
+    }
+    if (!breaks) {
+      t->lengths[lengths++] = t->lengths[k];
+    }
+  }
+  t->length_count = lengths;
+  wrap_props props;
+  memset(&props, 0, sizeof props);
+  twrap wrap;
+  GVEC_Result r = read_flow(t, inst, &props, &wrap);
+  if (r != GVEC_OK || t->refused) {
+    return r;
+  }
+  /* The properties that break and align lines do not apply (SVG 2, 11.6); the indent, the line height and the tab stops do. */
+  const GLAYINLINE_ParagraphOptions asked = wrap.options;
+  memset(&wrap.options, 0, sizeof wrap.options);
+  wrap.options.white_space_collapse = GLAYINLINE_WHITE_SPACE_COLLAPSE_PRESERVE;
+  wrap.options.no_wrap = true;
+  wrap.options.justify = GLAYINLINE_JUSTIFY_NONE;
+  wrap.options.text_indent = asked.text_indent;
+  wrap.options.hanging_indent = asked.hanging_indent;
+  wrap.options.indent_each_line = asked.indent_each_line;
+  tpara para;
+  bool empty;
+  r = gvec_lw_text_para_make(t, 0, n, &wrap, &para, &empty);
+  if (r != GVEC_OK || t->refused || empty) {
+    return r;
+  }
+  GLAYINLINE_Error error;
+  glayinline_error_clear(&error);
+  GLAYINLINE_Layout layout;
+  memset(&layout, 0, sizeof layout);
+  /* The box is as wide as the longest line, so the lines of a right-to-left text end at one edge. */
+  GLAYINLINE_Result lr = glayinline_paragraph_layout(para.paragraph, GLAYINLINE_UNBOUNDED, &layout, &error);
+  if (lr != GLAYINLINE_OK) {
+    gvec_lw_text_para_free(&para);
+    return gvec_lw_text_layout_failure(t, e, &error);
+  }
+  bool * placed = gvec_arena_array(&ctx->arena, n + 1, sizeof *placed, 1);
+  if (!placed) {
+    glayinline_layout_free(&layout);
+    gvec_lw_text_para_free(&para);
+    return GVEC_ERR_OOM;
+  }
+  memset(placed, 0, (n + 1) * sizeof *placed);
+  for (size_t li = 0; li < layout.line_count; li++) {
+    const GLAYINLINE_Line * line = &layout.lines[li];
+    if (line->start >= para.length) {
+      continue; /* the empty line after a last line feed */
+    }
+    const size_t first = para.char_at[line->start];
+    const double across = frame_across(t, &layout, line->baseline);
+    t->chars[first].line_start = li > 0;
+    /* Where the line begins, for a line of nothing but its line feed. */
+    t->chars[first].css_x = t->styles[0].rtl ? line->offset + line->extent : line->offset;
+    t->chars[first].css_y = across;
+    placed[first] = true;
+    size_t met = SIZE_MAX;
+    for (size_t k = 0; k < line->run_count; k++) {
+      const GLAYINLINE_LineRun * run = &line->runs[k];
+      for (size_t g = 0; g < run->glyph_count; g++) {
+        const GLAYINLINE_PlacedGlyph * pg = &run->glyphs[g];
+        tchar * c = &t->chars[para.char_at[pg->cluster]];
+        const double along = t->vertical ? pg->pen_y : pg->pen_x;
+        /* The start of a character is the side its text is read from; of one with several glyphs, the outermost of them. */
+        if (para.char_at[pg->cluster] != met || (run->level & 1)) {
+          c->css_x = run->level & 1 ? along + pg->advance : along;
+        }
+        met = para.char_at[pg->cluster];
+        c->css_y = across;
+        placed[met] = true;
+        if (c->tab) {
+          c->tab_advance = pg->natural_advance;
+          c->tab_trail = pg->advance - pg->natural_advance;
+        }
+      }
+    }
+  }
+  /* A character with no glyph of its own (the second of a ligature, one of size 0) is where the one before it is. */
+  for (size_t i = 1; i < n; i++) {
+    if (!placed[i]) {
+      t->chars[i].css_x = t->chars[i - 1].css_x;
+      t->chars[i].css_y = t->chars[i - 1].css_y;
+    }
+  }
+  glayinline_layout_free(&layout);
+  gvec_lw_text_para_free(&para);
+  t->lined = true;
+  return GVEC_OK;
 }

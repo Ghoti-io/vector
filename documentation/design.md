@@ -617,9 +617,9 @@ glyph is its character (its cluster), face, size, place in its face's design spa
 the text (`lower_text_shape.c`) and keeps what is SVG's: the `dx` and `dy` of a character, which move the pen the first time the character's glyphs are met in
 the order they are drawn; the baseline a run is set on (`dominant-baseline`, `alignment-baseline` and the shifts, from the run's own face); a glyph's cell; the turn
 of a glyph in vertical text and of a mark with its base; the chunk's `text-anchor`, `textLength`, `textPath`, the decorations, the emphasis marks and the paint. The
-characters the layout would end a line at are given to it as a space (U+000A, U+000D, U+2028, U+2029, and the tab) or as U+FFFE, which every face draws as its
-missing-glyph box (U+000B, U+000C, U+0085: CSS Text 3 shows a control as a glyph), so that the one line stays one. A tab or a line feed that `white-space` keeps
-takes the room of a space and has no glyph (`GFNT_GLYPH_NONE`), so nothing is drawn for it where the face's space has an outline; a space no font given has takes the
+characters the layout would end a line at are given to it as a space (U+000A, U+000D, U+2028, U+2029, and a tab that is not kept) or as U+FFFE, which every face draws as its
+missing-glyph box (U+000B, U+000C, U+0085: CSS Text 3 shows a control as a glyph), so that the one line stays one. A tab that `white-space` keeps
+goes to its stop and a line feed it keeps ends the line ("Kept line feeds and tabs", below); neither has a glyph (`GFNT_GLYPH_NONE`), so nothing is drawn for it where the face's space has an outline; a space no font given has takes the
 advance of the missing-glyph box of the text's face, and the box is not drawn, as in Firefox. Such a character stays in the text's box and under its decorations; a character of size 0 is not in the paragraph, takes no room and draws
 nothing; a span none of whose faces has its characters, or that needs more than sixteen, is reported and left out. The limits are the lowering's own where it sets them
 (`TEXT_CHARACTERS_MAX` characters of text, four glyphs for each character, checked on what goes in and on what comes out) and the layout's where it does: a
@@ -679,6 +679,19 @@ the glyphs are put back when the layout is done. Which characters stand upright 
 shaped as horizontal text and turned a quarter about its own origin, on the central baseline. A decoration on vertical text is a rectangle laid out
 in the turned frame and turned back with the line (so an underline is on the left of the column), one across the glyphs of upright and sideways scripts
 alike: they are on different baselines of the line, which is not a reason to cut the decoration. A stretched `textLength` is refused.
+
+**Kept line feeds and tabs.** "Multi-line pre-formatted text may be created by using the white-space values pre or pre-line. In these cases, a line-feed or carriage return is preserved
+as a forced line break which creates a new line box. The line boxes are stacked following the rules of CSS" (SVG 2, 11.6.1). So a line feed that `white-space` keeps (`pre`, `pre-line`,
+`pre-wrap`, `break-spaces`) ends the line in text that is not wrapped too, and a kept tab goes to the next multiple of `tab-size` from the start of its line, or the one after when that is
+nearer than half a digit's width (CSS Text 3, 4.1.2 and 4.2): a number is of the spaces of the `text` element, with its letter- and word-spacing, a length is itself, 0 draws no tab, and
+the property is each element's own. `gvec_lw_text_lines` (`lower_text_flow.c`) lays the whole text out as CSS does and keeps where that puts each character and how long each tab is;
+the chunks are then made as ever, by SVG 2's algorithm (11.5): a line starts a chunk of its own, anchored by itself, at the place CSS gives it plus all that `x`, `y`, `dx` and `dy` have moved the
+characters before it (so an `x` in the first line moves the second too, and `text-indent` moves the later lines the other way when the first character has an `x`); a tab's stops are those of the
+line CSS laid out, wherever its characters have been moved to; the line feed has its place in the lists of `x`, `y`, `dx`, `dy` and `rotate`; a `textLength` whose characters include a forced break
+is not applied; and on a path the later lines are beside it, each from the path's start. `text-align`, `line-break` and the other properties that break and align lines do not apply (11.6).
+Firefox 162 gives the same places, except that it applies such a `textLength`, reads it on `text` only, moves the text after a path by the width of the text on it, and measures the stops of vertical
+text in ems (here they are of the space, as in the text of CSS). Chromium 159 draws a kept line feed and a kept tab as one space. `xml:space="preserve"` is the one case where SVG 2 keeps the rule of SVG 1.1: "It will
+convert all newline and tab characters into space characters" (11.10.3.2), so there each is a space, as in Firefox.
 
 **H28 Text on a path.** A `textPath` that is a child of the `text` and names a `path` starts a chunk of its own, and so does the text after it.
 The chunk is laid out as a straight line (its glyphs, kerning, spacing, anchor and `textLength` as any chunk's) that starts at the
@@ -1109,7 +1122,7 @@ first line out) takes room from the edge the direction starts at, which the layo
 break) is aligned by `text-align-last` (`auto` is `start` when the text is justified). `justify` shares what a line has left over among the places the layout's `text-justify` names (a word separator,
 the no-break space included; between two characters of a script written without spaces; every character for `inter-character`; none for `none`); a line with no such place is left as it
 is, and so is one that overflows. The room is the glyph's `trail`, the spacing after it. Not done: `hyphens: auto` (it needs a dictionary of hyphenation patterns for each language, and the suite has none: a
-decision about data, so it is `manual` until then). `tab-size` has no effect, as in Chromium, where a tab in SVG text is one space whatever the property says (probed; Firefox 162 advances it to a stop).
+decision about data, so it is `manual` until then). A kept tab goes to a stop of `tab-size`, as in text that is not wrapped.
 
 **Not done, and why.** `audio`, `video`, `canvas` and `iframe` as SVG-namespace elements are not drawn by browsers either: in Chromium each is an unknown `SVGElement` with a 0 by 0 box that paints nothing, whatever its `x`, `y`, `width`, `height` or `poster`; the lowering matches that (it draws nothing and reports the element as embedded content that is not rendered). The HTML elements of those names inside a `foreignObject` are the callback's.
 `text-overflow` has no effect on SVG text.

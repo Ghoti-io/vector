@@ -249,6 +249,7 @@
 #define gvec_lw_text_flow GHOTIIO_VECTOR(gvec_lw_text_flow)
 #define gvec_lw_text_layout GHOTIIO_VECTOR(gvec_lw_text_layout)
 #define gvec_lw_text_layout_failure GHOTIIO_VECTOR(gvec_lw_text_layout_failure)
+#define gvec_lw_text_lines GHOTIIO_VECTOR(gvec_lw_text_lines)
 #define gvec_lw_text_para_free GHOTIIO_VECTOR(gvec_lw_text_para_free)
 #define gvec_lw_text_para_glyphs GHOTIIO_VECTOR(gvec_lw_text_para_glyphs)
 #define gvec_lw_text_para_make GHOTIIO_VECTOR(gvec_lw_text_para_make)

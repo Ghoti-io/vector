@@ -67,11 +67,11 @@ static bool combining(uint32_t cp) {
 
 /* The character the paragraph layout is given for `cp`. The layout ends a line at LF, CR, VT, FF, NEL, LS and PS, and advances a tab to a stop, and this text
  * is one line. So LF, CR, LS and PS (the segment breaks and line separators, which CSS Text 3 sets as a space in text that is not wrapped: "Carriage returns
- * ... are treated identically to spaces") and the tab are a space; VT, FF and NEL are controls, which CSS Text 3 says are shown as a visible glyph, so they are
+ * ... are treated identically to spaces") and a tab the white space does not keep are a space; VT, FF and NEL are controls, which CSS Text 3 says are shown as a visible glyph, so they are
  * U+FFFE, a noncharacter that every face draws as its missing-glyph box. A character that cannot be written in UTF-8 is U+FFFD. */
 static uint32_t layout_character(uint32_t cp, bool newline) {
   if (newline) {
-    return 0x0A; /* a line feed the white space keeps as a break, in text that is wrapped: the layout ends the line there */
+    return 0x0A; /* a line feed the white space keeps: the layout ends the line there */
   }
   if (cp == 0x09 || cp == 0x0A || cp == 0x0D || cp == 0x2028 || cp == 0x2029) {
     return ' ';
@@ -83,6 +83,11 @@ static uint32_t layout_character(uint32_t cp, bool newline) {
     return 0xFFFD;
   }
   return cp;
+}
+
+/* The character the paragraph has for one of the text: a kept line feed and a kept tab are themselves, which the layout breaks the line at and takes to a stop. */
+static uint32_t paragraph_character(const tchar * c) {
+  return c->tab ? 0x09 : layout_character(c->cp, c->newline);
 }
 
 static size_t utf8_length(uint32_t cp) {
@@ -494,6 +499,49 @@ void gvec_lw_text_para_free(tpara * p) {
   }
 }
 
+/* The stops of a kept tab (CSS Text 3, `tab-size`): a number is of the spaces of the block, which is the text element, with its letter- and word-spacing; a length
+ * is itself. A size of 0 draws no tab: the layout takes 0 for its own default, so it gets the least it can tell from nothing. */
+#define TAB_WIDTH_MAX 1e6
+static double tab_width_of(const tstyle * st, double space) {
+  const double width = st->tab_length ? st->tab_size : st->tab_size * space;
+  return !(width > 1.0 / 1024) ? 1.0 / 1024 : width > TAB_WIDTH_MAX ? TAB_WIDTH_MAX : width;
+}
+
+/* The advance of the text element's space, its letter- and word-spacing with it. */
+static GVEC_Result space_of(tctx * t, const GVEC_Svg_Element * e, double * out) {
+  *out = 0;
+  if (!(t->styles[0].size > 0) || t->styles[0].size - t->styles[0].size != 0) {
+    return GVEC_OK;
+  }
+  GLAYINLINE_TextSpan span;
+  memset(&span, 0, sizeof span);
+  span.length = 1;
+  bool kept = false;
+  GVEC_Result r = span_of(t, e, 0, 0, &t->styles[0], false, false, ' ', &span.style, &kept);
+  if (r != GVEC_OK || !kept) {
+    return r;
+  }
+  span.style.text_combine_upright = GLAYINLINE_TEXT_COMBINE_NONE;
+  GLAYINLINE_ParagraphOptions opts;
+  memset(&opts, 0, sizeof opts);
+  opts.no_wrap = true;
+  GLAYINLINE_Error error;
+  glayinline_error_clear(&error);
+  GLAYINLINE_Paragraph * paragraph = NULL;
+  GLAYINLINE_Layout layout;
+  memset(&layout, 0, sizeof layout);
+  GLAYINLINE_Result lr = glayinline_paragraph_create(" ", 1, &span, 1, &opts, t->lw->arena.allocator, &paragraph, &error);
+  if (lr == GLAYINLINE_OK) {
+    lr = glayinline_paragraph_layout(paragraph, GLAYINLINE_UNBOUNDED, &layout, &error);
+  }
+  if (lr == GLAYINLINE_OK && layout.line_count && layout.lines[0].run_count && layout.lines[0].runs[0].glyph_count) {
+    *out = layout.lines[0].runs[0].glyphs[0].advance;
+  }
+  glayinline_layout_free(&layout);
+  glayinline_paragraph_free(paragraph);
+  return lr == GLAYINLINE_OK ? GVEC_OK : gvec_lw_text_layout_failure(t, e, &error);
+}
+
 GVEC_Result gvec_lw_text_para_make(tctx * t, size_t from, size_t to, const twrap * wrap, tpara * out, bool * empty) {
   gvec_lw_ctx * ctx = t->lw;
   const GVEC_Svg_Element * e = gvec_svg_instance_element(t->styles[t->chars[from].style].inst);
@@ -506,7 +554,7 @@ GVEC_Result gvec_lw_text_para_make(tctx * t, size_t from, size_t to, const twrap
   size_t candidates = 0;
   for (size_t i = from; i < to; i++) {
     const double size = t->styles[t->chars[i].style].size;
-    candidates += (size > 0 || (zero_counts && size == 0)) && size - size == 0;
+    candidates += (size > 0 || (zero_counts && size == 0)) && size - size == 0 && (wrap || !t->chars[i].newline);
   }
   if (candidates == 0) {
     return GVEC_OK;
@@ -521,7 +569,8 @@ GVEC_Result gvec_lw_text_para_make(tctx * t, size_t from, size_t to, const twrap
   size_t spans = 0, open_style = SIZE_MAX;
   for (size_t i = from; i < to; i++) {
     const tstyle * st = &t->styles[t->chars[i].style];
-    if (!(st->size > 0 || (zero_counts && st->size == 0)) || st->size - st->size != 0) {
+    /* A line of text that is not wrapped is a paragraph of its own, and the line feed that ends it is not in it. */
+    if (!(st->size > 0 || (zero_counts && st->size == 0)) || st->size - st->size != 0 || (!wrap && t->chars[i].newline)) {
       open_style = SIZE_MAX;
       continue;
     }
@@ -555,9 +604,11 @@ GVEC_Result gvec_lw_text_para_make(tctx * t, size_t from, size_t to, const twrap
   }
   /* The text of the spans that are kept. */
   size_t bytes = 0, characters = 0;
+  bool tabs = false;
   for (size_t k = 0; k < spans; k++) {
     for (size_t i = range[2 * k]; kept[k] && i < range[2 * k + 1]; i++) {
-      bytes += utf8_length(layout_character(t->chars[i].cp, wrap && t->chars[i].newline));
+      bytes += utf8_length(paragraph_character(&t->chars[i]));
+      tabs = tabs || t->chars[i].tab;
       characters++;
     }
   }
@@ -584,7 +635,7 @@ GVEC_Result gvec_lw_text_para_make(tctx * t, size_t from, size_t to, const twrap
     before = st;
     const size_t start = p->length;
     for (size_t i = range[2 * k]; i < range[2 * k + 1]; i++) {
-      const size_t n = utf8_write(layout_character(t->chars[i].cp, wrap && t->chars[i].newline), p->text + p->length);
+      const size_t n = utf8_write(paragraph_character(&t->chars[i]), p->text + p->length);
       for (size_t b = 0; b < n; b++) {
         p->char_at[p->length + b] = i;
       }
@@ -713,6 +764,49 @@ GVEC_Result gvec_lw_text_para_make(tctx * t, size_t from, size_t to, const twrap
       }
     }
   }
+  if (tabs) {
+    double space = 0;
+    GVEC_Result r = space_of(t, e, &space);
+    if (r != GVEC_OK) {
+      return r;
+    }
+    opts.tab_width = tab_width_of(&t->styles[0], space);
+    /* `tab-size` is each element's own: a span whose tabs have other stops is an inline box with the paragraph's rules and those stops. */
+    GLAYINLINE_InlineBox * boxes = gvec_arena_array(&ctx->arena, p->span_count, sizeof *boxes, sizeof(void *));
+    GLAYINLINE_TextRules * rules = gvec_arena_array(&ctx->arena, p->span_count, sizeof *rules, sizeof(void *));
+    if (!boxes || !rules) {
+      return GVEC_ERR_OOM;
+    }
+    size_t box_count = 0;
+    for (size_t k = 0, start = 0; k < p->span_count; start += p->spans[k].length, k++) {
+      const double width = tab_width_of(&t->styles[t->chars[p->char_at[start]].style], space);
+      if (width == opts.tab_width || !memchr(p->text + start, 0x09, p->spans[k].length)) {
+        continue;
+      }
+      GLAYINLINE_TextRules * rule = &rules[box_count];
+      memset(rule, 0, sizeof *rule);
+      rule->line_break = opts.line_break;
+      rule->word_break = opts.word_break;
+      rule->overflow_wrap = opts.overflow_wrap;
+      rule->hyphens = opts.hyphens;
+      rule->hyphenate_limit_word = opts.hyphenate_limit_word;
+      rule->hyphenate_limit_before = opts.hyphenate_limit_before;
+      rule->hyphenate_limit_after = opts.hyphenate_limit_after;
+      rule->hanging_punctuation = opts.hanging_punctuation;
+      rule->justify = opts.justify;
+      rule->tab_width = width;
+      GLAYINLINE_InlineBox * box = &boxes[box_count++];
+      memset(box, 0, sizeof *box);
+      box->start = start;
+      box->end = start + p->spans[k].length;
+      box->style = p->spans[k].style;
+      box->style.unicode_bidi = GLAYINLINE_UNICODE_BIDI_NORMAL; /* the span itself has it */
+      box->no_strut = true;
+      box->text_rules = rule;
+    }
+    opts.boxes = boxes;
+    opts.box_count = box_count;
+  }
   GLAYINLINE_Error error;
   glayinline_error_clear(&error);
   GLAYINLINE_Result lr = glayinline_paragraph_create(p->text, p->length, p->spans, p->span_count, &opts, ctx->arena.allocator, &p->paragraph, &error);
@@ -784,8 +878,8 @@ GVEC_Result gvec_lw_text_para_glyphs(tctx * t, const tpara * p, const GLAYINLINE
         out->face = run->face;
         out->coords = coords;
         out->coord_count = coord_count;
-        /* A kept tab or line feed is an advance and not a glyph (CSS Text 3, 4.1.2), and a space is never drawn as the box of a missing glyph. */
-        out->id = t->chars[ch].unseen || (pg->glyph == 0 && layout_character(t->chars[ch].cp, false) == ' ') ? GFNT_GLYPH_NONE : pg->glyph;
+        /* A kept tab is an advance and not a glyph (CSS Text 3, 4.1.2), a line feed a break, and a space is never drawn as the box of a missing glyph. */
+        out->id = t->chars[ch].tab || t->chars[ch].newline || (pg->glyph == 0 && layout_character(t->chars[ch].cp, false) == ' ') ? GFNT_GLYPH_NONE : pg->glyph;
         out->style = t->chars[ch].style;
         out->ch = ch;
         if (run->combined) {
@@ -853,6 +947,13 @@ GVEC_Result gvec_lw_text_para_glyphs(tctx * t, const tpara * p, const GLAYINLINE
         out->advance = pg->natural_advance;
         out->trail = pg->advance - pg->natural_advance;
         out->cell_x1 = pen_along + pg->advance;
+        if (t->lined && t->chars[ch].tab) {
+          /* The tab's stop is on the whole line, of which this may be a part: it is as long as it is there, and what follows it moves with it. */
+          out->advance = t->chars[ch].tab_advance;
+          out->trail = t->chars[ch].tab_trail;
+          out->cell_x1 = pen_along + out->advance + out->trail;
+          ox += out->advance + out->trail - pg->advance;
+        }
         out->cell_y0 = cy0;
         out->cell_y1 = cy1;
         out->base = start_y + oy + down;
