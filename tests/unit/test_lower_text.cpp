@@ -1067,6 +1067,22 @@ TEST(LowerText, StartOffsetMovesTheTextAlongThePathAndAGlyphPastTheEndIsNotDrawn
   EXPECT_EQ(past.Items(), (size_t) 1);  // only the path
 }
 
+TEST(LowerText, AnAbsoluteXOnAPathIsAddedToItsStartOffset) {
+  // SVG 2, 11.5: `mid` is x + advance / 2 + offset. The path starts at 10, so 10 + 20 + 15; and the `y` of its first character is ignored.
+  Fonts f;
+  Lowered l;
+  GSHSCENE_Glyph_Run run;
+  GVEC_Lower_Options options;
+  memset(&options, 0, sizeof options);
+  options.fonts = f.fonts;
+  LowerSvg(Svg("width=\"400\" height=\"200\" font-size=\"100\" font-family=\"sans-serif\"",
+               "<text x=\"15\" y=\"99\"><textPath path=\"M 10 50 L 310 50\" startOffset=\"20\">A</textPath></text>"),
+      l, 0, 0, &options);
+  ASSERT_TRUE(ReadRun(l, 0, run));
+  EXPECT_NEAR(run.glyphs[0].x, 45.0, 1e-9);
+  EXPECT_NEAR(run.glyphs[0].y, 50.0, 1e-9);
+}
+
 TEST(LowerText, ThePathATextPathNamesKeepsItsTransformWhosePercentagesAreOfItsOwnBox) {
   Fonts f;
   Lowered moved;

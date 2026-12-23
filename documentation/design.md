@@ -682,7 +682,7 @@ alike: they are on different baselines of the line, which is not a reason to cut
 
 **H28 Text on a path.** A `textPath` that is a child of the `text` and names a `path` starts a chunk of its own, and so does the text after it.
 The chunk is laid out as a straight line (its glyphs, kerning, spacing, anchor and `textLength` as any chunk's) that starts at the
-`startOffset` along the path, or at an absolute `x` of its first character, which is a distance along the path too (a `y` has no place on it,
+`startOffset` along the path, with an absolute `x` of its first character added to it (SVG 2, 11.5, and both browsers; a `y` has no place on it,
 and a `textPath` has no positions of its own). The path is measured (shape-geometry's measured path, so a curve's length is the arc length,
 and the subpaths run one after the other). Each glyph is then put with the middle of its advance at the distance of that middle along the
 line, turned to the direction of the path there, with its baseline on the path (a `dy`, a baseline shift and the dominant baseline move it

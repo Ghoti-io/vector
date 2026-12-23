@@ -2941,8 +2941,8 @@ static GVEC_Result text_layout(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst
       /* On a path the text starts at its offset along it, on the path (the positions of the characters are not read). */
       const ttpath * tpp = &t.tpaths[tp_index - 1];
       double length = tpp->measured ? gshgeom_measured_length(tpp->measured) : 0;
-      /* An absolute x is a distance along the path (a y has no place on it). */
-      pen_x = t.chars[i].has_x ? t.chars[i].x : tpp->percent ? tpp->offset * length : tpp->offset;
+      /* An absolute x is a distance along the path from that offset (SVG 2, 11.5: `mid` is x + advance / 2 + offset); a y has no place on it. */
+      pen_x = (tpp->percent ? tpp->offset * length : tpp->offset) + (t.chars[i].has_x ? t.chars[i].x : 0);
       pen_y = 0;
     }
     else {

@@ -1275,6 +1275,7 @@ PLANTS += [
     ('BL2', 'src/codec/svg/lower/lower_text.c', "    const bool unseen = preserve >= 2 && (cp == '\\n' || (cp == '\\t' && preserve == 2));", "    const bool unseen = preserve != 0 && (cp == '\\n' || cp == '\\t');", 'a tab that is turned into a space does not draw the outline of the space'),
     ('BL3', 'src/codec/svg/lower/lower_text_shape.c', "        out->id = t->chars[ch].unseen || (pg->glyph == 0 && layout_character(t->chars[ch].cp, false) == ' ')", '        out->id = t->chars[ch].unseen', 'a space no font has is drawn as the box of a missing glyph'),
     ('BL4', 'src/codec/svg/lower/lower_text_shape.c', '    for (size_t away = 0; blank && face_count == 0 && away < NEIGHBOR_REACH; away++) {', '    for (size_t away = NEIGHBOR_REACH; blank && face_count == 0 && away < NEIGHBOR_REACH; away++) {', 'a span of spaces that no font has is refused, and its room is lost'),
+    ('BL5', 'src/codec/svg/lower/lower_text.c', 'tpp->offset) + (t.chars[i].has_x ? t.chars[i].x : 0);', 'tpp->offset) * (t.chars[i].has_x ? 0 : 1) + (t.chars[i].has_x ? t.chars[i].x : 0);', 'an x on a path replaces its startOffset'),
 ]
 
 
