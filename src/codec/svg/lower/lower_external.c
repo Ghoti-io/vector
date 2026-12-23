@@ -38,6 +38,7 @@
 #include <ghoti.io/cutil/safemath.h>
 
 #include "../style/svg_style.h"
+#include "../style/svg_used.h"
 #include "lower_internal.h"
 
 static GVEC_Result missing(gvec_lw_ctx * ctx, const GVEC_Svg_Element * use, const char * message) {
@@ -133,9 +134,6 @@ GVEC_Result gvec_lw_external_target(gvec_lw_ctx * ctx, const GVEC_Svg_Element * 
   *target = NULL;
   size_t before = 0;
   const char * fragment = gvec_res_fragment(reference, &before);
-  if (!fragment || !fragment[0]) {
-    return missing(ctx, use, "the use names a document and no element of it (no #id): nothing is drawn");
-  }
   if (before == 0) {
     return missing(ctx, use, "the use names no document before the #id");
   }
@@ -173,6 +171,18 @@ GVEC_Result gvec_lw_external_target(gvec_lw_ctx * ctx, const GVEC_Svg_Element * 
       return gvec_lw_refuse(ctx, use, GVEC_LOWER_EXTERNAL_REFERENCE, "the use closes a cycle of documents that name one another");
     }
   }
+  {
+    size_t count = 0;
+    bool refused = false;
+    const GVEC_Link_Parameter * passed = NULL;
+    r = gvec_lw_link_parameters(ctx, use, fragment, &passed, &count, &refused);
+    if (r != GVEC_OK || refused) {
+      return r;
+    }
+    if (count) {
+      return gvec_lw_refuse(ctx, use, GVEC_LOWER_EXTERNAL_REFERENCE, "the link parameters of a use are not passed to the document it names");
+    }
+  }
   if (!entry->document && !entry->document_tried) {
     entry->document_tried = true;
     GVEC_Doc * doc = NULL;
@@ -192,13 +202,19 @@ GVEC_Result gvec_lw_external_target(gvec_lw_ctx * ctx, const GVEC_Svg_Element * 
   if (!svg) {
     return missing(ctx, use, "the document the use names is not an SVG document the library reads: nothing is drawn");
   }
-  bool oom = false;
-  char * id = fragment_id(ctx->allocator, fragment, &oom);
-  if (oom) {
-    return GVEC_ERR_OOM;
+  const GVEC_Svg_Element * found = NULL;
+  if (!fragment || !fragment[0]) {
+    found = gvec_svg_root(svg); /* A URL with no fragment names the document, whose root element is what is used (SVG 2, 5.6). */
   }
-  const GVEC_Svg_Element * found = id ? gvec_svg_find_by_id(svg, id) : NULL;
-  gvec_free(ctx->allocator, id);
+  else {
+    bool oom = false;
+    char * id = fragment_id(ctx->allocator, fragment, &oom);
+    if (oom) {
+      return GVEC_ERR_OOM;
+    }
+    found = id ? gvec_svg_find_by_id(svg, id) : NULL;
+    gvec_free(ctx->allocator, id);
+  }
   if (!found) {
     return missing(ctx, use, "the document the use names has no element with the id of the reference: nothing is drawn");
   }
@@ -318,20 +334,21 @@ GVEC_Result gvec_lw_external_property(void * user, const char * reference, const
   if (!found) {
     return GVEC_OK;
   }
-  gvec_lw_ctx * root = ctx;
+  gvec_lw_ctx * root = ctx, * held;
   while (root->parent) {
     root = root->parent;
   }
-  if (!held_context(root, doc)) {
+  if (!(held = held_context(root, doc))) {
     if (res->instantiations >= res->max_instances) {
       return GVEC_OK;
     }
-    gvec_lw_ctx * n = NULL;
-    r = make_context(ctx, root, doc, entry->url, NULL, &n);
+    r = make_context(ctx, root, doc, entry->url, NULL, &held);
     if (r != GVEC_OK) {
       return r;
     }
   }
-  *target = found;
-  return GVEC_OK;
+  bool available = false;
+  r = gvec_svg_available(held->style, found, &available);
+  *target = available ? found : NULL;
+  return r;
 }

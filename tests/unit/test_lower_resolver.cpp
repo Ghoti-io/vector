@@ -279,7 +279,8 @@ TEST(LowerResolverDefault, WithoutAResolverAllFourKindsOfReferenceAreRefusedAndN
   LowerSvg(Doc(UseOf("other.svg#p")), use, 0, 0, &o);
   EXPECT_NE(use.Refusal(GVEC_LOWER_EXTERNAL_REFERENCE), nullptr);
   LowerSvg(Doc(UseOf("data:image/svg+xml,%3Csvg%2F%3E#p")), use_doc, 0, 0, &o);
-  EXPECT_NE(use_doc.Refusal(GVEC_LOWER_EXTERNAL_REFERENCE), nullptr);
+  EXPECT_EQ(use_doc.Refusals(), (size_t) 0) << "a data: URL is no document a use may name: nothing is drawn, as in both browsers";
+  EXPECT_EQ(use_doc.loaded.Count(GVEC_DIAG_REFERENCE_MISSING) + (size_t) (Diag(use_doc, GVEC_DIAG_REFERENCE_MISSING) != nullptr), (size_t) 1);
 }
 
 TEST(LowerResolverDefault, AskingWithoutAResolverIsAnAnswerNotACall) {
@@ -974,7 +975,7 @@ TEST(LowerResolverUse, WhatIsNotThereDrawsNothingAndSaysSoWithoutRefusing) {
   fake.Put("text.svg", "this is not xml");
   fake.Status("gone.svg", GVEC_RESOURCE_NOT_FOUND);
   fake.Status("fail.svg", GVEC_RESOURCE_FAILED);
-  for (const Row & row : {Row{"o.svg#nothing", "an id the document lacks"}, Row{"o.svg", "no id"}, Row{"o.svg#", "an empty id"},
+  for (const Row & row : {Row{"o.svg#nothing", "an id the document lacks"},
            Row{"text.svg#p", "a document that is not SVG"}, Row{"gone.svg#p", "not found"}, Row{"fail.svg#p", "a failed resolver"},
            Row{"o.svg#%zz", "a bad escape"}, Row{"#p", "a fragment alone is the document's own (nothing named p)"}}) {
     Lowered l;
@@ -1642,4 +1643,43 @@ TEST(LowerResolverProperty, DocumentsThatNameEachOtherThroughClipsEndAndAreRefus
 int main(int argc, char ** argv) {
   ::testing::InitGoogleTest(&argc, argv);
   return RUN_ALL_TESTS();
+}
+
+TEST(LowerResolverUse, AReferenceWithNoFragmentIsToTheRootOfTheDocument) {
+  Fake fake;
+  fake.Put("http://h/root.svg", Svg("id=\"r\" width=\"8\" height=\"8\"", Shape("fill=\"red\"")));
+  GVEC_Lower_Options o = GVEC_Lower_Options();
+  o.base_uri = "http://h/doc.svg";
+  Lowered whole, named;
+  Lower(Doc(UseOf("root.svg")), whole, fake, o);
+  Lower(Doc(UseOf("root.svg#r")), named, fake, o);
+  EXPECT_EQ(whole.Refusals(), (size_t) 0);
+  EXPECT_GT(whole.Items(), (size_t) 0);
+  EXPECT_EQ(gshscene_list_hash(whole.list), gshscene_list_hash(named.list));
+}
+
+TEST(LowerResolverUse, TheCloneOfTheElementTheReferenceNamesIsTheTarget) {
+  Fake fake;
+  const std::string shape = "<path id=\"a\" d=\"M0 0H4V4H0Z\" ";
+  fake.Put("http://h/t.svg", Svg("", Style("#a { fill: red } #a:target { fill: lime }") + shape + "/>"));
+  fake.Put("http://h/plain.svg", Svg("", Style("#a { fill: lime }") + shape + "/>"));
+  GVEC_Lower_Options o = GVEC_Lower_Options();
+  o.base_uri = "http://h/doc.svg";
+  Lowered target, plain;
+  Lower(Doc(UseOf("t.svg#a")), target, fake, o);
+  Lower(Doc(UseOf("plain.svg#a")), plain, fake, o);
+  EXPECT_EQ(target.Refusals(), (size_t) 0);
+  EXPECT_EQ(gshscene_list_hash(target.list), gshscene_list_hash(plain.list));
+}
+
+TEST(LowerResolverUse, LinkParametersAreRefusedAndNotLeftOut) {
+  Fake fake;
+  fake.Put("http://h/a.svg", Svg("", Shape("fill=\"env(--c, red)\"")));
+  GVEC_Lower_Options o = GVEC_Lower_Options();
+  o.base_uri = "http://h/doc.svg";
+  Lowered with, without;
+  Lower(Doc(UseOf("a.svg#a", "style=\"link-parameters: param(--c: lime)\"")), with, fake, o);
+  Lower(Doc(UseOf("a.svg#a")), without, fake, o);
+  EXPECT_NE(with.Refusal(GVEC_LOWER_EXTERNAL_REFERENCE), nullptr);
+  EXPECT_EQ(without.Refusals(), (size_t) 0);
 }

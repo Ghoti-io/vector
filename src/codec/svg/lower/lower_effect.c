@@ -32,6 +32,7 @@
 #include <math.h>
 #include <string.h>
 
+#include "../style/svg_used.h"
 #include "../svg_internal.h"
 #include "lower_internal.h"
 
@@ -149,13 +150,18 @@ static GVEC_Result retain(gvec_lw_ctx * ctx, const GSHSCENE_Resource * resource,
 static GVEC_Result lower_one(gvec_lw_ctx * ctx, const GVEC_Effect_Request * q, GVEC_Effect * out) {
   const GVEC_Svg_Element * target = gvec_svg_find_by_id(ctx->document, q->id);
   static const GVEC_Svg_Kind wanted[] = {GVEC_SVG_KIND_UNKNOWN, GVEC_SVG_KIND_FILTER, GVEC_SVG_KIND_CLIP_PATH, GVEC_SVG_KIND_MASK};
-  if (!target || gvec_svg_element_kind(target) != wanted[q->kind]) {
+  bool available = false;
+  GVEC_Result r = target ? gvec_svg_available(ctx->style, target, &available) : GVEC_OK;
+  if (r != GVEC_OK) {
+    return r;
+  }
+  if (!available || gvec_svg_element_kind(target) != wanted[q->kind]) {
     out->state = GVEC_EFFECT_NONE;
     return GVEC_OK;
   }
   /* The referenced element stands in for the box: its instance is the subject, so that what is reported is reported at it. */
   const GVEC_Svg_Instance * subject;
-  GVEC_Result r = gvec_lw_instance_of(ctx, target, &subject);
+  r = gvec_lw_instance_of(ctx, target, &subject);
   if (r != GVEC_OK) {
     return r;
   }

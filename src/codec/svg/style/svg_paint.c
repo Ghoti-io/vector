@@ -45,17 +45,127 @@ static int hex_value(char c) {
   return -1;
 }
 
+bool gvec_svg_in_place(const GVEC_Svg_Element * e) {
+  switch (e->kind) {
+  case GVEC_SVG_KIND_LINEAR_GRADIENT:
+  case GVEC_SVG_KIND_RADIAL_GRADIENT:
+  case GVEC_SVG_KIND_PATTERN:
+  case GVEC_SVG_KIND_CLIP_PATH:
+  case GVEC_SVG_KIND_MASK:
+  case GVEC_SVG_KIND_MARKER:
+  case GVEC_SVG_KIND_FILTER:
+    break;
+  default:
+    return true;
+  }
+  for (const GVEC_Svg_Element * child = e, * p = e->node.parent; p; child = p, p = p->node.parent) {
+    switch (p->kind) {
+    case GVEC_SVG_KIND_SVG:
+    case GVEC_SVG_KIND_G:
+    case GVEC_SVG_KIND_A:
+    case GVEC_SVG_KIND_DEFS:
+    case GVEC_SVG_KIND_SWITCH:
+    case GVEC_SVG_KIND_SYMBOL:
+    case GVEC_SVG_KIND_CLIP_PATH:
+    case GVEC_SVG_KIND_MASK:
+    case GVEC_SVG_KIND_MARKER:
+    case GVEC_SVG_KIND_PATTERN:
+    case GVEC_SVG_KIND_UNKNOWN: /* drawn as a `g` (SVG 2, 5.2) */
+      break;
+    case GVEC_SVG_KIND_LINEAR_GRADIENT:
+    case GVEC_SVG_KIND_RADIAL_GRADIENT:
+      if (child->kind != GVEC_SVG_KIND_LINEAR_GRADIENT && child->kind != GVEC_SVG_KIND_RADIAL_GRADIENT && child->kind != GVEC_SVG_KIND_PATTERN) {
+        return false;
+      }
+      break;
+    case GVEC_SVG_KIND_FOREIGN_OBJECT:
+    case GVEC_SVG_KIND_FOREIGN:
+      if (child->kind != GVEC_SVG_KIND_SVG && child->kind != GVEC_SVG_KIND_FOREIGN) {
+        return false;
+      }
+      break;
+    default:
+      return false;
+    }
+  }
+  return true;
+}
+
+/* An element's instance in the document, made with those above it. */
+static GVEC_Result instance_in_document(GVEC_Svg_Style_Context * context, const GVEC_Svg_Element * e, const GVEC_Svg_Instance ** out) {
+  const GVEC_Svg_Element * parent = gvec_svg_element_parent(e);
+  const GVEC_Svg_Instance * above;
+  if (!parent) {
+    *out = gvec_svg_instance_root(context);
+    return *out ? GVEC_OK : GVEC_ERR_OOM;
+  }
+  GVEC_Result r = instance_in_document(context, parent, &above);
+  return r == GVEC_OK ? gvec_svg_instance_child(context, above, e, out) : r;
+}
+
+GVEC_Result gvec_svg_available(GVEC_Svg_Style_Context * context, const GVEC_Svg_Element * e, bool * out) {
+  *out = gvec_svg_in_place(e);
+  bool effect = false, own = true;
+  switch (e->kind) {
+  case GVEC_SVG_KIND_CLIP_PATH:
+  case GVEC_SVG_KIND_MASK:
+  case GVEC_SVG_KIND_FILTER:
+    effect = true;
+    break;
+  case GVEC_SVG_KIND_MARKER:
+    own = false;
+    break;
+  case GVEC_SVG_KIND_LINEAR_GRADIENT:
+  case GVEC_SVG_KIND_RADIAL_GRADIENT:
+  case GVEC_SVG_KIND_PATTERN:
+    break;
+  default:
+    return GVEC_OK;
+  }
+  for (const GVEC_Svg_Element * p = own ? e : gvec_svg_element_parent(e); *out && p; p = gvec_svg_element_parent(p)) {
+    if (p->kind == GVEC_SVG_KIND_SYMBOL || (p->kind == GVEC_SVG_KIND_G && !effect)) {
+      continue; /* a symbol's `none` is the user agent's; what a `g` holds stays available */
+    }
+    const GVEC_Svg_Instance * instance;
+    GVEC_Svg_Style_Value display;
+    GVEC_Result r = instance_in_document(context, p, &instance);
+    if (r == GVEC_OK) {
+      r = gvec_svg_get(context, instance, GVEC_SVG_PROP_DISPLAY, &display);
+    }
+    if (r == GVEC_ERR_UNSUPPORTED) {
+      continue; /* reported where the element is drawn */
+    }
+    if (r != GVEC_OK) {
+      return r;
+    }
+    if (display.kind == GVEC_SVG_STYLE_KEYWORD && display.keyword && strcmp(display.keyword, "none") == 0) {
+      *out = false;
+    }
+  }
+  return GVEC_OK;
+}
+
 /*
  * The element a `url()` names: a fragment, `#id`, with its percent-escapes decoded (RFC 3986). Anything else (another document, an
  * empty fragment) names nothing here.
  *
  * @param out_id Receives the decoded id, in the context's memory, when the url is a fragment (even if no element has that id).
  */
-GVEC_Result gvec_svg_resolve_url(GVEC_Svg_Style_Context * context, const GMARK_CSS_String * url, bool * out_local, const char ** out_id,
+GVEC_Result gvec_svg_resolve_url(GVEC_Svg_Style_Context * context, const GMARK_CSS_String * given, bool * out_local, const char ** out_id,
     const GVEC_Svg_Element ** out_target) {
   *out_local = false;
   *out_id = NULL;
   *out_target = NULL;
+  /* A URL is read without the C0 controls and spaces around it (URL, "basic URL parser", step 1). */
+  GMARK_CSS_String trimmed = *given;
+  const GMARK_CSS_String * url = &trimmed;
+  while (trimmed.length && (unsigned char) trimmed.data[0] <= ' ') {
+    trimmed.data++;
+    trimmed.length--;
+  }
+  while (trimmed.length && (unsigned char) trimmed.data[trimmed.length - 1] <= ' ') {
+    trimmed.length--;
+  }
   if (url->length < 2 || url->data[0] != '#') {
     /* An element of another document, when the caller's resolver supplies it: the reference is then as local as any (its element is in the context
      * of its own document, which an instance of it is read through). */
@@ -99,8 +209,11 @@ GVEC_Result gvec_svg_resolve_url(GVEC_Svg_Style_Context * context, const GMARK_C
   id[n] = 0;
   *out_local = true;
   *out_id = id;
-  *out_target = gvec_svg_find_by_id(context->document, id);
-  return GVEC_OK;
+  const GVEC_Svg_Element * found = gvec_svg_find_by_id(context->document, id);
+  bool available = false;
+  GVEC_Result r = found ? gvec_svg_available(context, found, &available) : GVEC_OK;
+  *out_target = available ? found : NULL;
+  return r;
 }
 
 static bool is_paint_server(const GVEC_Svg_Element * e) {

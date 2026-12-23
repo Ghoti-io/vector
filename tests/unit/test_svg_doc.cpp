@@ -299,11 +299,12 @@ TEST(Document, DuplicateIdsKeepTheFirstAndSayWhereTheLaterOneIs) {
   EXPECT_EQ(d.loaded.Count(GVEC_DIAG_DUPLICATE_ID), 1u);
 }
 
-TEST(Document, AnEmptyOrSpacedIdIsInvalid) {
+TEST(Document, AnEmptyIdIsInvalidAndASpacedOneNamesItsElement) {
   Doc d(Svg("", "<rect id=\"\"/><rect id=\"a b\"/><rect id=\"ok\"/>"));
   ASSERT_EQ(d.loaded.result, GVEC_OK);
-  EXPECT_EQ(d.loaded.Count(GVEC_DIAG_ATTRIBUTE_INVALID), 2u);
+  EXPECT_EQ(d.loaded.Count(GVEC_DIAG_ATTRIBUTE_INVALID), 1u);
   EXPECT_NE(d.Id("ok"), nullptr);
+  EXPECT_EQ(d.Id("a b"), Doc::Child(d.Root(), 1)) << "DOM: an element's ID is any value but the empty string";
   EXPECT_EQ(gvec_svg_element_id(Doc::Child(d.Root(), 0)), nullptr);
 }
 

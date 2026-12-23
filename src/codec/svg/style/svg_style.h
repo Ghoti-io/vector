@@ -186,6 +186,7 @@ struct GVEC_Svg_Style_Context {
   GVEC_Color_Scheme color_scheme;
   size_t instances;                 ///< Made so far, for the bound.
   uint8_t * once[GVEC_ONCE_COUNT];  ///< One bit for each element of the document and each kind of thing reported once for it.
+  gvec_svg_shadow ** shadows;       ///< By element order, the shadow tree of the `use`s of the element; NULL until a `use` is made in a document with rules.
   const GVEC_Svg_Instance ** document_instances; ///< Made by gvec_svg_document_instances().
   uint32_t * component;             ///< After gvec_svg_style_resolve_references(): for each element, the number of the reference cycle it is on (from 1), else 0.
   bool references_resolved;

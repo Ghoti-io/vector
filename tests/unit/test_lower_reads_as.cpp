@@ -91,6 +91,116 @@ TEST(LowerReadsAs, APathThatGoesOnFromTheEndOfAnArc) {
   EXPECT_NEAR(e.curve.p[1].y, 40, 1e-9);
 }
 
+TEST(LowerReadsAs, AServerWithNoAreaIsItsFallback) {
+  const char * servers[] = {
+      "<linearGradient id='s' gradientTransform='scale(0)'>",
+      "<radialGradient id='s' gradientTransform='scale(0 1)'>",
+      "<linearGradient id='s' gradientUnits='userSpaceOnUse' gradientTransform='matrix(1 1 1 1 0 0)'>",
+  };
+  for (const char * server : servers) {
+    const std::string body = server + kStops + (server[1] == 'l' ? "</linearGradient>" : "</radialGradient>");
+    ReadsAs(body + Painted("url(#s) lime"), Painted("lime"));
+    ReadsAs(body + Painted("url(#s)"), "");
+    ReadsAs(body + Painted("url(#s) none"), "");
+  }
+  const char * patterns[] = {
+      "width='5' height='5' patternTransform='scale(0)'",
+      "width='0' height='5'",
+      "width='-1' height='5'",
+      "width='5' height='5' viewBox='0 0 0 5'",
+  };
+  for (const char * pattern : patterns) {
+    const std::string body = std::string("<pattern id='s' patternUnits='userSpaceOnUse' ") + pattern + "><rect width='3' height='3'/></pattern>";
+    ReadsAs(body + Painted("url(#s) lime"), Painted("lime"));
+    ReadsAs(body + Painted("url(#s)"), "");
+  }
+}
+
+TEST(LowerReadsAs, ATransformThatIsNoTransformIsTheTemplates) {
+  const std::string base = "<linearGradient id='b' gradientTransform='rotate(90)'>" + kStops + "</linearGradient>";
+  const std::string plain = "<linearGradient id='s' gradientTransform='rotate(90)'>" + kStops + "</linearGradient>";
+  for (const char * transform : {"", "none", "foo", "rotate(4"}) {
+    ReadsAs(base + "<linearGradient id='s' href='#b' gradientTransform='" + transform + "'/>" + Painted("url(#s)"), plain + Painted("url(#s)"));
+  }
+}
+
+TEST(LowerReadsAs, ANegativeRadiusIsNotGiven) {
+  const std::string open = "<radialGradient id='s' ";
+  const std::string rest = ">" + kStops + "</radialGradient>" + Painted("url(#s)");
+  ReadsAs(open + "r='-1'" + rest, open + rest);
+  ReadsAs(open + "fr='-10%'" + rest, open + rest);
+  ReadsAs("<radialGradient id='b' r='20%' fr='10%'/>" + open + "href='#b' r='-1' fr='-1'" + rest, open + "r='20%' fr='10%'" + rest);
+}
+
+TEST(LowerReadsAs, ASelectorDoesNotSeeOutOfAUse) {
+  const std::string use = "<g class='o'><use href='#r'/></g>";
+  const std::string plain = "<defs><rect id='r' width='9' height='9' fill='lime'/></defs>" + use;
+  ReadsAs("<style>.o rect { fill: red } #r { fill: lime }</style><defs><rect id='r' width='9' height='9'/></defs>" + use, plain);
+  // Inside the clone the relations are the referenced tree's own, whatever is around the original.
+  ReadsAs("<style>defs rect { fill: red } #r { fill: lime }</style><defs><rect id='r' width='9' height='9'/></defs>" + use, plain);
+}
+
+TEST(LowerReadsAs, AReferenceWithEncodedAndPaddedText) {
+  const std::string target = "<defs><rect id='a b' width='9' height='9' fill='lime'/></defs>";
+  ReadsAs(target + "<use href='#a%20b'/>", target + "<use href='#a b'/>");
+  const std::string server = "<linearGradient id='s'>" + kStops + "</linearGradient>";
+  ReadsAs(server + Painted("url(\" #s \")"), server + Painted("url(#s)"));
+}
+
+TEST(LowerReadsAs, AReferencedElementThatIsNotDisplayed) {
+  struct {
+    std::string open, close, use;
+    bool own, group;  // whether `display: none` of its own, and of a `g` above it, turns it off
+  } rows[] = {
+      {"<linearGradient id='s'", ">" + kStops + "</linearGradient>", Painted("url(#s) lime"), true, false},
+      {"<pattern id='s' width='1' height='1'", "><rect width='3' height='3'/></pattern>", Painted("url(#s) lime"), true, false},
+      {"<clipPath id='s'", "><rect width='3' height='3'/></clipPath>", "<rect width='9' height='9' clip-path='url(#s)'/>", true, true},
+      {"<mask id='s'", "><rect width='3' height='3' fill='#fff'/></mask>", "<rect width='9' height='9' mask='url(#s)'/>", true, true},
+      {"<filter id='s'", "><feFlood/></filter>", "<rect width='9' height='9' filter='url(#s)'/>", true, true},
+      {"<marker id='s' overflow='visible'", "><rect width='3' height='3'/></marker>", "<path d='M9 9H50' fill='none' marker-start='url(#s)'/>", false, false},
+  };
+  for (const auto & row : rows) {
+    const std::string on = row.open + row.close + row.use, off = row.use;
+    ReadsAs(row.open + " display='none'" + row.close + row.use, row.own ? off : on);
+    ReadsAs("<g style='display: none'>" + row.open + row.close + "</g>" + row.use, row.group ? off : on);
+    ReadsAs("<g visibility='hidden'><defs>" + row.open + " visibility='visible'" + row.close + "</defs></g>" + row.use, on);
+    ReadsAs("<defs display='none'>" + row.open + row.close + "</defs>" + row.use, off);
+    ReadsAs("<style>svg svg { display: none }</style><svg>" + row.open + row.close + "</svg>" + row.use, off);
+  }
+}
+
+TEST(LowerReadsAs, ASymbolThatIsNotDisplayed) {
+  const std::string rest = "<rect width='9' height='9'/></symbol><use href='#s'/>";
+  ReadsAs("<symbol id='s' display='none'>" + rest, "");
+}
+
+// SVG 2, 3.8: `auto` is `hidden` on an `svg` that is not the root and on a `symbol`.
+TEST(LowerReadsAs, AnAutomaticOverflowOfAnInnerViewport) {
+  const auto inner = [](const char * overflow) { return "<svg width='20' height='20' " + std::string(overflow) + "><rect width='40' height='40'/></svg>"; };
+  ReadsAs(inner("overflow='auto'"), inner("overflow='hidden'"));
+  const auto symbol = [](const char * overflow) {
+    return "<symbol id='s' " + std::string(overflow) + "><rect width='40' height='40'/></symbol><use href='#s' width='20' height='20'/>";
+  };
+  ReadsAs(symbol("overflow='auto'"), symbol("overflow='hidden'"));
+}
+
+// Both pinned browsers: a server where the content model has none is as one that is not there.
+TEST(LowerReadsAs, AReferenceToAnElementThatStandsNowhere) {
+  const auto server = [](const std::string & open, const std::string & close) { return open + "<linearGradient id='s'>" + kStops + "</linearGradient>" + close; };
+  const std::string found = server("", "");
+  for (const char * e : {"g", "a", "switch", "clipPath", "defs", "foo", "linearGradient"}) {
+    ReadsAs(server("<" + std::string(e) + ">", "</" + std::string(e) + ">") + Painted("url(#s) lime"), found + Painted("url(#s) lime"));
+  }
+  for (const char * e : {"text", "rect", "title", "image", "filter", "foreignObject"}) {
+    const size_t unread = std::string(e) == "text" || std::string(e) == "foreignObject"; /* no fonts and no host here: refused, with the server or without it */
+    const std::string gone = server("<" + std::string(e) + ">", "</" + std::string(e) + ">");
+    ReadsAs(gone + Painted("url(#s) lime"), Painted("lime"), nullptr, unread);
+    ReadsAs(gone + "<linearGradient id='t' href='#s'/>" + Painted("url(#t) lime"), "<linearGradient id='t'/>" + Painted("url(#t) lime"), nullptr, unread);
+  }
+  ReadsAs(server("<text><a>", "</a></text>") + Painted("url(#s) lime"), Painted("lime"), nullptr, 1);
+  ReadsAs("<text><clipPath id='c'><rect width='2' height='2'/></clipPath></text><rect width='10' height='10' clip-path='url(#c)'/>", "<rect width='10' height='10'/>", nullptr, 1);
+}
+
 int main(int argc, char ** argv) {
   ::testing::InitGoogleTest(&argc, argv);
   return RUN_ALL_TESTS();

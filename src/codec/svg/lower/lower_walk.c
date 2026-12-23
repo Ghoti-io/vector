@@ -1975,7 +1975,10 @@ static GVEC_Result lw_viewport(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst
   if (r != GVEC_OK || !usable) {
     return r;
   }
-  bool clips = !(gvec_lw_keyword_is(&overflow, "visible") || gvec_lw_keyword_is(&overflow, "auto"));
+  /* `auto` clips a viewport inside another one (SVG 2, 3.8); the outermost has no scrolling mechanism here, and is not clipped. */
+  const GVEC_Svg_Instance * above = gvec_svg_instance_parent(inst);
+  const bool outermost = !above || gvec_svg_element_kind(gvec_svg_instance_element(above)) == GVEC_SVG_KIND_FOREIGN_OBJECT;
+  bool clips = !(gvec_lw_keyword_is(&overflow, "visible") || (outermost && gvec_lw_keyword_is(&overflow, "auto")));
   gvec_lw_node * clip = NULL;
   if (clips) {
     gvec_lw_geometry geometry;
@@ -2073,7 +2076,12 @@ static GVEC_Result lw_use(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, con
     GVEC_Svg_Reference ref;
     if (href && gvec_svg_attribute_class(href) == GVEC_SVG_ATTR_TYPED && gvec_svg_attribute_reference(href, &ref) &&
         (ref.kind == GVEC_SVG_REF_EXTERNAL || ref.kind == GVEC_SVG_REF_DATA)) {
-      if (ref.kind != GVEC_SVG_REF_EXTERNAL || !gvec_res_enabled(ctx->res)) {
+      if (ref.kind == GVEC_SVG_REF_DATA) {
+        /* A `data:` URL is of no origin, and the document a use names has to be of its own document's. */
+        return gvec_diag_add(ctx->diagnostics, GVEC_DIAG_WARNING, GVEC_DIAG_REFERENCE_MISSING, 0, e->node.line, e->node.column, e->node.offset, e->name,
+            "a use names no element of a data: URL: nothing is drawn");
+      }
+      if (!gvec_res_enabled(ctx->res)) {
         return gvec_lw_refuse(ctx, e, GVEC_LOWER_EXTERNAL_REFERENCE, "the use refers to something outside the document, which is never fetched");
       }
       /* An element of another document, asked of the resolver: it is lowered by a context of that document's own. */

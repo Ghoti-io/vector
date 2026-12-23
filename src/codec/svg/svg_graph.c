@@ -371,13 +371,58 @@ static GVEC_Result resolve_uses(GVEC_Svg_Document * doc, const GVEC_Limits * lim
   return GVEC_OK;
 }
 
+static int hex_value(char c) {
+  return c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1;
+}
+
+/* strcmp() of an id with a fragment whose percent-escapes are read as the bytes they stand for. */
+static int compare_decoded(const char * id, const char * fragment) {
+  for (;; id++, fragment++) {
+    unsigned char c = (unsigned char) *fragment;
+    if (c == '%' && hex_value(fragment[1]) >= 0 && hex_value(fragment[2]) >= 0) {
+      c = (unsigned char) (hex_value(fragment[1]) * 16 + hex_value(fragment[2]));
+      fragment += 2;
+      if (c == 0) {
+        return 1; /* An id cannot hold a NUL. */
+      }
+    }
+    if ((unsigned char) *id != c) {
+      return (unsigned char) *id < c ? -1 : 1;
+    }
+    if (c == 0) {
+      return 0;
+    }
+  }
+}
+
+const GVEC_Svg_Element * gvec_svg_find_by_fragment(const GVEC_Svg_Document * doc, const char * fragment) {
+  const GVEC_Svg_Element * found = find_id(doc, fragment);
+  if (found || !strchr(fragment, '%')) {
+    return found;
+  }
+  for (size_t lo = 0, hi = doc->id_count; lo < hi;) {
+    const size_t mid = lo + (hi - lo) / 2;
+    const int c = compare_decoded(doc->ids[mid].id, fragment);
+    if (c == 0) {
+      return doc->ids[mid].element;
+    }
+    if (c < 0) {
+      lo = mid + 1;
+    }
+    else {
+      hi = mid;
+    }
+  }
+  return NULL;
+}
+
 GVEC_Result gvec_svg_resolve(GVEC_Svg_Document * doc, const GVEC_Limits * limits, GVEC_Diagnostics * diag) {
   for (size_t i = 0; i < doc->element_count; i++) {
     GVEC_Svg_Element * e = doc->elements[i];
     if (!e->href || e->href->value.reference.kind != GVEC_SVG_REF_INTERNAL) {
       continue;
     }
-    const GVEC_Svg_Element * target = find_id(doc, e->href->value.reference.fragment);
+    const GVEC_Svg_Element * target = gvec_svg_find_by_fragment(doc, e->href->value.reference.fragment);
     if (!target) {
       if (reports_missing(e->kind)) {
         gvec_diag_add(diag, GVEC_DIAG_WARNING, GVEC_DIAG_REFERENCE_MISSING, 0, e->href->line, e->href->column,

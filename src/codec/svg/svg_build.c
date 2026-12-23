@@ -151,18 +151,11 @@ static gvec_svg_parse_status parse_typed(gvec_svg_parse_context * parse, GVEC_Sv
   }
   switch (g) {
   case GVEC_SVG_GRAMMAR_ID: {
-    size_t i = 0;
+    /* An id with white space in it is an author's error and an id all the same (DOM, "ID": any value but the empty string). */
     if (n == 0) {
       err->offset = 0;
       err->reason = "an id may not be empty";
       return GVEC_SVG_PARSE_INVALID;
-    }
-    for (; i < n; i++) {
-      if (gvec_svg_is_wsp((unsigned char) s[i])) {
-        err->offset = i;
-        err->reason = "an id may not contain white space";
-        return GVEC_SVG_PARSE_INVALID;
-      }
     }
     v->string = a->raw;
     a->value_kind = GVEC_SVG_VALUE_STRING;

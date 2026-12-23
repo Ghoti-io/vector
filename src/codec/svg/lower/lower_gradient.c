@@ -36,6 +36,7 @@
 
 #include "../animate/anim_internal.h"
 #include "../svg_internal.h"
+#include "../style/svg_used.h"
 #include "lower_internal.h"
 
 /* A reference chain is followed for this many gradients and no further: a loop repeats elements, so cutting it anywhere uses what
@@ -58,7 +59,14 @@ typedef struct gradient_cache {
 
 static bool is_gradient(const GVEC_Svg_Element * e) {
   GVEC_Svg_Kind kind = e ? gvec_svg_element_kind(e) : GVEC_SVG_KIND_COUNT;
-  return kind == GVEC_SVG_KIND_LINEAR_GRADIENT || kind == GVEC_SVG_KIND_RADIAL_GRADIENT;
+  return (kind == GVEC_SVG_KIND_LINEAR_GRADIENT || kind == GVEC_SVG_KIND_RADIAL_GRADIENT) && gvec_svg_in_place(e);
+}
+
+/* A negative `r` or `fr` is an error (SVG 2, 13.2.3), and an attribute in error is as one that is not there. */
+static bool negative_radius(const char * name, const GVEC_Svg_Attribute * attribute) {
+  GVEC_Svg_Length length;
+  return (strcmp(name, "r") == 0 || strcmp(name, "fr") == 0) && gvec_svg_attribute_class(attribute) == GVEC_SVG_ATTR_TYPED &&
+      gvec_svg_attribute_length(attribute, &length) && length.value < 0;
 }
 
 /* The gradient of the chain that has the attribute `name`, or NULL: the first one, the start included. A name only one kind has is read
@@ -71,7 +79,7 @@ static const GVEC_Svg_Element * chain_element(const GVEC_Svg_Element * start, co
       continue;
     }
     const GVEC_Svg_Attribute * attribute = gvec_svg_element_find_attribute(e, name);
-    if (attribute && gvec_svg_attribute_class(attribute) != GVEC_SVG_ATTR_RAW) {
+    if (attribute && gvec_svg_attribute_class(attribute) != GVEC_SVG_ATTR_RAW && !negative_radius(name, attribute)) {
       return e;
     }
   }
@@ -270,6 +278,9 @@ static gradient_cache * cache_of(gvec_lw_ctx * ctx, const GVEC_Svg_Element * ser
       *result = gvec_lw_refuse(ctx, server, GVEC_LOWER_TRANSFORM_BOX, "a gradient transform of a bounding box is not lowered yet");
       return c;
     }
+    if (v.transform.op_count == 0) {
+      continue; /* an attribute that gives no transform (empty, or one that is not valid) leaves the question to the next gradient */
+    }
     c->transform = v.transform.map;
     break;
   }
@@ -310,17 +321,32 @@ static bool coordinate(gvec_lw_ctx * ctx, const GVEC_Svg_Element * owner, const 
   return *error == GVEC_OK && usable;
 }
 
-static GVEC_Result not_rendered(gvec_lw_ctx * ctx, const GVEC_Svg_Element * e, const char * message, gvec_lw_paint_decision * decision) {
-  *decision = GVEC_LW_PAINT_NONE;
-  return gvec_diag_add(
-      ctx->diagnostics, GVEC_DIAG_NOTICE, GVEC_DIAG_RENDERING_DISABLED, 0, e->node.line, e->node.column, e->node.offset, e->name, message);
-}
-
 /* A paint of the stop of the last offset: what a gradient with nothing to interpolate over is. */
 static void solid_of(const GSHSCENE_Gradient_Stop * stop, double opacity, GSHSCENE_Paint * out, gvec_lw_paint_decision * decision) {
   *out = stop->color;
   out->rgba[3] *= opacity;
   *decision = out->rgba[3] > 0 ? GVEC_LW_PAINT_DRAW : GVEC_LW_PAINT_NONE;
+}
+
+/* The average color of the ramp from 0 to 1, of premultiplied components, in the space of the first stop. */
+static GSHSCENE_Gradient_Stop average(const GSHSCENE_Gradient_Stop * stops, size_t count) {
+  GSHSCENE_Gradient_Stop mean = stops[0];
+  double sum[4] = {0, 0, 0, 0};
+  for (size_t i = 0; i <= count; i++) {
+    const GSHSCENE_Gradient_Stop * a = &stops[i ? i - 1 : 0];
+    const GSHSCENE_Gradient_Stop * b = &stops[i < count ? i : count - 1];
+    const double from = i ? a->offset : 0, to = i < count ? b->offset : 1;
+    for (int k = 0; k < 4; k++) {
+      const double x = k < 3 ? a->color.rgba[k] * a->color.rgba[3] : a->color.rgba[3];
+      const double y = k < 3 ? b->color.rgba[k] * b->color.rgba[3] : b->color.rgba[3];
+      sum[k] += (to - from) * (x + y) / 2;
+    }
+  }
+  for (int k = 0; k < 3; k++) {
+    mean.color.rgba[k] = sum[3] > 0 ? sum[k] / sum[3] : 0;
+  }
+  mean.color.rgba[3] = sum[3];
+  return mean;
 }
 
 GVEC_Result gvec_lw_gradient_paint(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, const GVEC_Svg_Paint * paint, double opacity,
@@ -339,7 +365,7 @@ GVEC_Result gvec_lw_gradient_paint_in(gvec_lw_ctx * ctx, const GVEC_Svg_Instance
     return r != GVEC_OK ? r : gvec_lw_refuse(ctx, shape, GVEC_LOWER_GRADIENT, "a gradient whose stops or transform cannot be used");
   }
   if (cache->singular) {
-    return not_rendered(ctx, server, "a gradientTransform with no inverse disables the paint server", decision);
+    return gvec_lw_paint_fallback(ctx, inst, paint, opacity, "a gradientTransform with no inverse disables the paint server", out, decision);
   }
   if (cache->stop_count == 0) {
     if (paint->has_fallback && ctx->options && (ctx->options->flags & GVEC_LOWER_GRADIENT_NO_STOPS_USES_FALLBACK)) {
@@ -381,15 +407,7 @@ GVEC_Result gvec_lw_gradient_paint_in(gvec_lw_ctx * ctx, const GVEC_Svg_Instance
       }
     }
     if (box.empty || !(box.max.x > box.min.x) || !(box.max.y > box.min.y)) {
-      if (paint->has_fallback) {
-        /* A box with no area cannot hold the gradient; the paint after the url, when the document gave one, is what is drawn. */
-        GVEC_Svg_Paint fallback;
-        memset(&fallback, 0, sizeof fallback);
-        fallback.kind = paint->fallback_kind;
-        fallback.color = paint->fallback_color;
-        return gvec_lw_paint_of(ctx, inst, &fallback, opacity, out, decision);
-      }
-      return not_rendered(ctx, server, "an element with no width or no height has no bounding box for a gradient to be placed in", decision);
+      return gvec_lw_paint_fallback(ctx, inst, paint, opacity, "an element with no width or no height has no bounding box for a gradient to be placed in", out, decision);
     }
     GSHGEOM_Map shift, scale, placed;
     if (gshgeom_map_translate(2, box.min.x, box.min.y, 0, &shift) != GSHGEOM_OK ||
@@ -403,6 +421,7 @@ GVEC_Result gvec_lw_gradient_paint_in(gvec_lw_ctx * ctx, const GVEC_Svg_Instance
   }
   bool bb = cache->bounding_box;
   GSHSCENE_Gradient g;
+  GSHSCENE_Gradient_Stop edge[3];
   memset(&g, 0, sizeof g);
   g.map = map;
   if (ctx->paint_pre_set && !gvec_lw_compose(&ctx->paint_pre, &g.map, &g.map)) {
@@ -458,12 +477,25 @@ GVEC_Result gvec_lw_gradient_paint_in(gvec_lw_ctx * ctx, const GVEC_Svg_Instance
     else {
       fy = cy;
     }
-    if (rr < 0 || fr < 0) {
-      return not_rendered(ctx, server, "a negative radius is an error that disables the paint server", decision);
-    }
     if (rr == 0) {
       solid_of(&cache->stops[cache->stop_count - 1], opacity, out, decision); /* A radius of zero is the last stop's color. */
       return GVEC_OK;
+    }
+    if (rr == fr && cx == fx && cy == fy) {
+      /* The start and the end circle are one. SVG 2, 13.2.3, has nothing be painted; both pinned browsers paint, and this is Chromium's reading, the
+       * limit of a start circle that grows to the end circle: the first color inside and the last outside, or, repeated, the average. */
+      if (cache->extend != GSHSCENE_EXTEND_PAD) {
+        GSHSCENE_Gradient_Stop mean = average(cache->stops, cache->stop_count);
+        solid_of(&mean, opacity, out, decision);
+        return GVEC_OK;
+      }
+      edge[0] = edge[1] = cache->stops[0];
+      edge[2] = cache->stops[cache->stop_count - 1];
+      edge[0].offset = 0;
+      edge[1].offset = edge[2].offset = 1;
+      g.stops = edge;
+      g.stop_count = 3;
+      fr = 0;
     }
     g.kind = GSHSCENE_GRADIENT_RADIAL;
     g.c0[0] = fx;

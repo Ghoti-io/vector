@@ -103,10 +103,15 @@ TEST(LowerPattern, ASizeOfNothingDisablesThePaint) {
   }
 }
 
-TEST(LowerPattern, APatternWithNoContentPaintsNothing) {
+TEST(LowerPattern, APatternWithNoContentPaintsTheFallbackOrNothing) {
+  const std::string empty = "<pattern id=\"p\" patternUnits=\"userSpaceOnUse\" width=\"10\" height=\"10\"/>";
   Lowered l;
-  EXPECT_FALSE(Lower("<pattern id=\"p\" patternUnits=\"userSpaceOnUse\" width=\"10\" height=\"10\"/>", l));
+  EXPECT_FALSE(Lower(empty, l));
   EXPECT_EQ(l.Refusals(), (size_t) 0);
+  Lowered f;
+  LowerSvg(Svg("width=\"200\" height=\"200\"", empty + "<rect width=\"10\" height=\"10\" fill=\"url(#p) lime\"/>"), f);
+  ASSERT_EQ(f.Items(), (size_t) 1);
+  EXPECT_EQ(f.Item(0).paint.kind, GSHSCENE_PAINT_SOLID);
 }
 
 TEST(LowerPattern, AnHrefChainGivesTheAttributesAndTheContentOfTheFirstThatHasThem) {

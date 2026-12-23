@@ -535,7 +535,7 @@ static const GVEC_Svg_Element * target_of(actx * c, const GVEC_Svg_Element * e, 
     }
     memcpy(id, t.s + 1, t.n - 1);
     id[t.n - 1] = '\0';
-    return gvec_svg_find_by_id(c->doc, id);
+    return gvec_svg_find_by_fragment(c->doc, id);
   }
   return e->node.parent;
 }

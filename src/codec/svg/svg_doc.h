@@ -111,13 +111,23 @@ struct GVEC_Svg_Node {
 #define GVEC_SVG_ELEMENT_TARGET 16u   ///< The element the load's fragment names (`:target`).
 
 /**
- * What the style layer's element interface is handed for an element: the element, and nothing the instance adds. A selector is matched
- * against the document's tree (a clone made by `use` matches as the element it clones, as CSS says of the referenced tree), so the
- * interface needs a handle for every element of the document, whichever instances of it are drawn. An instance carries one of its own.
+ * What the style layer's element interface is handed for an element: the element, and the shadow tree it is a clone in. A selector is matched
+ * against the document's tree, or, for what a `use` made, against the tree of the clone alone (SVG 2, 5.6: the clone is in a shadow tree, and a
+ * selector does not see out of one), so the interface needs a handle for every element of the document and for every element of what a
+ * `use` names, whichever instances of it are drawn. An instance carries one of its own.
  */
 typedef struct gvec_svg_handle {
   const GVEC_Svg_Element * element;
+  const struct gvec_svg_shadow * shadow; ///< NULL in the document's own tree.
 } gvec_svg_handle;
+
+/** The shadow tree of the `use`s of one element. */
+typedef struct gvec_svg_shadow {
+  const GVEC_Svg_Element * root; ///< What the `use` clones: the one element at the top of the tree.
+  const GVEC_Svg_Element * host; ///< A `use` that made it.
+  bool external;                 ///< The `use` is of another document: the root is what the fragment it was asked with names, its `:target`.
+  gvec_svg_handle * handles;     ///< One for each element of the root's subtree, in document order.
+} gvec_svg_shadow;
 
 struct GVEC_Svg_Element {
   GVEC_Svg_Node node;
@@ -259,6 +269,9 @@ GVEC_INTERNAL_API void gvec_anim_state_free(struct gvec_anim_state * state, cons
 
 /** Free a document built by gvec_svg_build(). */
 GVEC_INTERNAL_API void gvec_svg_document_free(GVEC_Svg_Document * document);
+
+/** The element a URL's fragment names (no `#`): the one whose id it is as written, else the one whose id its percent-escapes stand for (HTML, "find a potential indicated element"). */
+GVEC_INTERNAL_API const GVEC_Svg_Element * gvec_svg_find_by_fragment(const GVEC_Svg_Document * document, const char * fragment);
 
 /** References, cycles and expansion (svg_graph.c); run after the elements exist. */
 GVEC_INTERNAL_API GVEC_Result gvec_svg_resolve(GVEC_Svg_Document * document, const GVEC_Limits * limits,

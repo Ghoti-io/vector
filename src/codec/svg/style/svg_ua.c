@@ -35,11 +35,12 @@
  * its rectangle (probed with a block larger than the rectangle). The browsers are what the document is drawn as, so the rule is here.
  *     *:not(svg), *:not(foreignObject) > svg                  { transform-origin: 0 0 }
  *     *[xml|space=preserve]                                   { white-space-collapse: preserve-spaces }
- *     defs, clipPath, mask, marker, desc, title, metadata,
- *     pattern, linearGradient, radialGradient, script, style,
- *     symbol                                                  { display: none !important }
+ *     desc, title, metadata, script, style, symbol            { display: none !important }
  *     :host(use) > symbol                                     { display: inline !important }
  *     :link, :visited                                         { cursor: pointer }
+ *
+ * SVG 2 has `defs`, `clipPath`, `mask`, `marker`, `pattern` and the gradients in the last `none` rule but one. They are not here: they draw nothing by
+ * what they are, and their own `display` is read, because one that says `none` turns the element off (design.md H1).
  *
  * The root `svg` keeps the initial `transform-origin`, the center, as the sheet says. `:link` is an `a` with an `href`.
  */
@@ -89,23 +90,17 @@ size_t gvec_svg_ua_declarations(const GVEC_Svg_Document * document, const GVEC_S
     }
   }
   switch (e->kind) {
-  case GVEC_SVG_KIND_DEFS:
-  case GVEC_SVG_KIND_CLIP_PATH:
-  case GVEC_SVG_KIND_MASK:
-  case GVEC_SVG_KIND_MARKER:
   case GVEC_SVG_KIND_DESC:
   case GVEC_SVG_KIND_TITLE:
   case GVEC_SVG_KIND_METADATA:
-  case GVEC_SVG_KIND_PATTERN:
-  case GVEC_SVG_KIND_LINEAR_GRADIENT:
-  case GVEC_SVG_KIND_RADIAL_GRADIENT:
   case GVEC_SVG_KIND_SCRIPT:
   case GVEC_SVG_KIND_STYLE:
     out[n++] = "display:none!important";
     break;
   case GVEC_SVG_KIND_SYMBOL:
-    /* The shadow tree of a use holds the symbol it instantiates, and that one is drawn. */
-    out[n++] = instance->use && instance->parent == instance->use ? "display:inline!important" : "display:none!important";
+    /* The shadow tree of a use holds the symbol it instantiates, and that one is drawn, unless its own `display` says otherwise: SVG 2 has the
+     * declaration be important, and both pinned browsers do not draw a symbol of `display="none"`. */
+    out[n++] = instance->use && instance->parent == instance->use ? "display:inline" : "display:none!important";
     break;
   case GVEC_SVG_KIND_A:
     if (gvec_svg_element_find_attribute(e, "href") || gvec_svg_element_find_attribute(e, "xlink:href")) {

@@ -36,6 +36,21 @@
 
 #include "lower_internal.h"
 
+GVEC_Result gvec_lw_paint_fallback(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, const GVEC_Svg_Paint * paint, double opacity,
+    const char * message, GSHSCENE_Paint * out, gvec_lw_paint_decision * decision) {
+  const GVEC_Svg_Element * e = paint->server;
+  if (paint->has_fallback) {
+    GVEC_Svg_Paint fallback;
+    memset(&fallback, 0, sizeof fallback);
+    fallback.kind = paint->fallback_kind;
+    fallback.color = paint->fallback_color;
+    return gvec_lw_paint_of(ctx, inst, &fallback, opacity, out, decision);
+  }
+  *decision = GVEC_LW_PAINT_NONE;
+  return gvec_diag_add(
+      ctx->diagnostics, GVEC_DIAG_NOTICE, GVEC_DIAG_RENDERING_DISABLED, 0, e->node.line, e->node.column, e->node.offset, e->name, message);
+}
+
 GVEC_Result gvec_lw_paint_of(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, const GVEC_Svg_Paint * paint, double opacity,
     GSHSCENE_Paint * out, gvec_lw_paint_decision * decision) {
   const GVEC_Svg_Element * element = gvec_svg_instance_element(inst);

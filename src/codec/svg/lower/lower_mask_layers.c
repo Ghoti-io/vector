@@ -2338,7 +2338,11 @@ GVEC_Result gvec_lw_mask_layers(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * mas
       memcpy(id, inner.p + 1, inner.n - 1);
       id[inner.n - 1] = 0;
       const GVEC_Svg_Element * target = gvec_svg_find_by_id(ctx->document, id);
-      if (!target || gvec_svg_element_kind(target) != GVEC_SVG_KIND_MASK || gvec_lw_mask_is_open(ctx, target)) {
+      bool available = false;
+      if (target && (r = gvec_svg_available(ctx->style, target, &available)) != GVEC_OK) {
+        return r;
+      }
+      if (!available || gvec_svg_element_kind(target) != GVEC_SVG_KIND_MASK || gvec_lw_mask_is_open(ctx, target)) {
         continue; /* names nothing a mask can be made of, or a mask that is being made (a loop): the layer is not there */
       }
       gvec_lw_mask_state inner_state;

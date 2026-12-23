@@ -341,6 +341,13 @@ GVEC_INTERNAL_API GVEC_Result gvec_lw_paint_of(gvec_lw_ctx * ctx, const GVEC_Svg
     double opacity, GSHSCENE_Paint * out, gvec_lw_paint_decision * decision);
 
 /**
+ * What is painted where the paint server of `paint` cannot be: the paint after the `url()`, when the document gave one, else nothing, `message`
+ * being the notice that says why.
+ */
+GVEC_INTERNAL_API GVEC_Result gvec_lw_paint_fallback(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, const GVEC_Svg_Paint * paint, double opacity,
+    const char * message, GSHSCENE_Paint * out, gvec_lw_paint_decision * decision);
+
+/**
  * A `pattern` paint for the element of `inst` (lower_pattern.c): the pattern resource, its tile a picture of the pattern's content
  * made while the element is walked. A pattern that is not rendered (no size, a transform with no inverse, a box of no area, a pattern
  * that paints its own content with itself) is `NONE` with a notice; one with no content is `NONE`.

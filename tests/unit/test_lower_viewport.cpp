@@ -272,7 +272,7 @@ TEST(LowerViewport, OverflowDecidesTheClipForEachValue) {
   struct Case {
     const char * overflow;
     bool clipped;
-  } cases[] = {{"visible", false}, {"auto", false}, {"hidden", true}, {"scroll", true}, {"clip", true}};
+  } cases[] = {{"visible", false}, {"auto", true}, {"hidden", true}, {"scroll", true}, {"clip", true}};
   for (const Case & c : cases) {
     Lowered l;
     LowerSvg(Svg("width=\"100\" height=\"100\"", std::string("<svg x=\"10\" y=\"20\" width=\"30\" height=\"40\" overflow=\"") + c.overflow +

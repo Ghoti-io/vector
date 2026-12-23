@@ -87,15 +87,44 @@ static bool cb_attribute(void * user, GMARK_CSS_Element_Handle handle, const GMA
   return false;
 }
 
-/* The tree callbacks below walk the document's tree, not the instance's: a selector sees an element where the document has it, and a clone
- * made by `use` is matched as the element it clones. */
-static GMARK_CSS_Element_Handle element_handle(const GVEC_Svg_Element * e) {
-  return e ? (GMARK_CSS_Element_Handle) &e->handle : NULL;
+/* The tree callbacks below walk the document's tree, not the instance's: a selector sees an element where the document has it. The clone a `use`
+ * made is matched as the element it clones, in a tree that ends at what the `use` names. */
+static const gvec_svg_shadow * shadow_of(GMARK_CSS_Element_Handle handle) {
+  return ((const gvec_svg_handle *) handle)->shadow;
+}
+
+/* The parent, in the tree `handle` is in. */
+static const GVEC_Svg_Element * parent_of(GMARK_CSS_Element_Handle handle) {
+  const gvec_svg_shadow * shadow = shadow_of(handle);
+  const GVEC_Svg_Element * e = element_of(handle);
+  return shadow && shadow->root == e ? NULL : e->node.parent;
+}
+
+/* The handle of `e`, an element of the tree `from` is in. */
+static GMARK_CSS_Element_Handle element_handle(GMARK_CSS_Element_Handle from, const GVEC_Svg_Element * e) {
+  const gvec_svg_shadow * shadow = shadow_of(from);
+  if (!e) {
+    return NULL;
+  }
+  return shadow ? (GMARK_CSS_Element_Handle) &shadow->handles[e->order - shadow->root->order] : (GMARK_CSS_Element_Handle) &e->handle;
+}
+
+static GMARK_CSS_Element_Handle cb_containing_host(void * user, GMARK_CSS_Element_Handle handle) {
+  (void) user;
+  const gvec_svg_shadow * shadow = shadow_of(handle);
+  return shadow ? (GMARK_CSS_Element_Handle) &shadow->host->handle : NULL;
+}
+
+/* The sheets of the document reach the tree of a `use` (SVG 2, 5.6.1): they are looked up in it as in the document. */
+static const void * cb_tree_scope(void * user, GMARK_CSS_Element_Handle handle) {
+  (void) user;
+  (void) handle;
+  return NULL;
 }
 
 static GMARK_CSS_Element_Handle cb_parent(void * user, GMARK_CSS_Element_Handle handle) {
   (void) user;
-  return element_handle(element_of(handle)->node.parent);
+  return element_handle(handle, parent_of(handle));
 }
 
 static bool cb_id(void * user, GMARK_CSS_Element_Handle handle, GMARK_CSS_String * out) {
@@ -181,12 +210,12 @@ static const GVEC_Svg_Element * next_element_node(const GVEC_Svg_Node * n) {
 
 static GMARK_CSS_Element_Handle cb_next_sibling(void * user, GMARK_CSS_Element_Handle handle) {
   (void) user;
-  return element_handle(next_element_node(element_of(handle)->node.next));
+  return parent_of(handle) ? element_handle(handle, next_element_node(element_of(handle)->node.next)) : NULL;
 }
 
 static GMARK_CSS_Element_Handle cb_first_child(void * user, GMARK_CSS_Element_Handle handle) {
   (void) user;
-  return element_handle(next_element_node(element_of(handle)->first_node));
+  return element_handle(handle, next_element_node(element_of(handle)->first_node));
 }
 
 static GMARK_CSS_Element_Handle cb_last_child(void * user, GMARK_CSS_Element_Handle handle) {
@@ -195,26 +224,26 @@ static GMARK_CSS_Element_Handle cb_last_child(void * user, GMARK_CSS_Element_Han
   for (const GVEC_Svg_Element * c = next_element_node(element_of(handle)->first_node); c; c = next_element_node(c->node.next)) {
     last = c;
   }
-  return element_handle(last);
+  return element_handle(handle, last);
 }
 
 static GMARK_CSS_Element_Handle cb_previous_sibling(void * user, GMARK_CSS_Element_Handle handle) {
   (void) user;
   const GVEC_Svg_Element * e = element_of(handle);
-  if (!e->node.parent) {
+  if (!parent_of(handle)) {
     return NULL;
   }
   const GVEC_Svg_Element * previous = NULL;
   for (const GVEC_Svg_Element * c = next_element_node(e->node.parent->first_node); c && c != e; c = next_element_node(c->node.next)) {
     previous = c;
   }
-  return element_handle(previous);
+  return element_handle(handle, previous);
 }
 
 static size_t cb_sibling_index(void * user, GMARK_CSS_Element_Handle handle) {
   (void) user;
   const GVEC_Svg_Element * e = element_of(handle);
-  if (!e->node.parent) {
+  if (!parent_of(handle)) {
     return 1;
   }
   size_t index = 1;
@@ -227,7 +256,7 @@ static size_t cb_sibling_index(void * user, GMARK_CSS_Element_Handle handle) {
 static size_t cb_sibling_count(void * user, GMARK_CSS_Element_Handle handle) {
   (void) user;
   const GVEC_Svg_Element * e = element_of(handle);
-  if (!e->node.parent) {
+  if (!parent_of(handle)) {
     return 1;
   }
   size_t count = 0;
@@ -266,6 +295,10 @@ static uint32_t cb_child_content(void * user, GMARK_CSS_Element_Handle handle) {
 /* `:target` is the element the load's fragment named. */
 static uint64_t cb_state(void * user, GMARK_CSS_Element_Handle handle) {
   (void) user;
+  const gvec_svg_shadow * shadow = shadow_of(handle);
+  if (shadow && shadow->external) {
+    return shadow->root == element_of(handle) ? GMARK_CSS_STATE_TARGET : 0;
+  }
   return (element_of(handle)->flags & GVEC_SVG_ELEMENT_TARGET) ? GMARK_CSS_STATE_TARGET : 0;
 }
 
@@ -289,6 +322,8 @@ void gvec_svg_element_interface(GMARK_CSS_Element_Interface * table, void * user
   table->last_child = cb_last_child;
   table->child_content = cb_child_content;
   table->state = cb_state;
+  table->containing_host = cb_containing_host;
+  table->tree_scope = cb_tree_scope;
 }
 
 //-----------------------------------------------------------------------------
@@ -573,9 +608,46 @@ GVEC_Result gvec_svg_instance_child(GVEC_Svg_Style_Context * context, const GVEC
   GVEC_Svg_Instance * made = NULL;
   r = make_instance(context, element, parent, parent->use, w, h, &made);
   if (r == GVEC_OK) {
+    made->handle.shadow = parent->handle.shadow;
     *out_instance = made;
   }
   return r;
+}
+
+/* The shadow tree of the `use`s of `target`, made once: only a style sheet asks for it. */
+static GVEC_Result shadow_for(GVEC_Svg_Style_Context * context, const GVEC_Svg_Element * target, const GVEC_Svg_Element * host, bool external, const gvec_svg_shadow ** out) {
+  const GVEC_Svg_Document * doc = context->document;
+  *out = NULL;
+  GVEC_Result r = gvec_svg_style_sheets(context);
+  if (r != GVEC_OK || !context->rules) {
+    return r == GVEC_ERR_OOM ? r : GVEC_OK; /* What is wrong with a sheet is said where a style is computed. */
+  }
+  if (!context->shadows) {
+    context->shadows = gvec_arena_array(&context->arena, doc->element_count, sizeof(gvec_svg_shadow *), sizeof(void *));
+    if (!context->shadows) {
+      return GVEC_ERR_OOM;
+    }
+    memset(context->shadows, 0, doc->element_count * sizeof(gvec_svg_shadow *));
+  }
+  gvec_svg_shadow * shadow = context->shadows[target->order];
+  if (!shadow) {
+    shadow = gvec_arena_alloc(&context->arena, sizeof *shadow, sizeof(void *));
+    gvec_svg_handle * handles = gvec_arena_array(&context->arena, target->subtree_size, sizeof *handles, sizeof(void *));
+    if (!shadow || !handles) {
+      return GVEC_ERR_OOM;
+    }
+    for (size_t i = 0; i < target->subtree_size; i++) {
+      handles[i].element = doc->elements[target->order + i];
+      handles[i].shadow = shadow;
+    }
+    shadow->root = target;
+    shadow->host = host;
+    shadow->external = external;
+    shadow->handles = handles;
+    context->shadows[target->order] = shadow;
+  }
+  *out = shadow;
+  return GVEC_OK;
 }
 
 GVEC_Result gvec_svg_instance_use_in(GVEC_Svg_Style_Context * context, GVEC_Svg_Style_Context * use_context,
@@ -591,6 +663,10 @@ GVEC_Result gvec_svg_instance_use_in(GVEC_Svg_Style_Context * context, GVEC_Svg_
   GVEC_Svg_Instance * clone = NULL;
   GVEC_Result r = make_instance(
       context, target, use_instance, use_instance, use_instance->viewport_width, use_instance->viewport_height, &clone);
+  if (r != GVEC_OK) {
+    return r;
+  }
+  r = shadow_for(context, target, use_instance->element, context != use_context, &clone->handle.shadow);
   if (r != GVEC_OK) {
     return r;
   }

@@ -1820,7 +1820,7 @@ static const GVEC_Svg_Element * tref_target(const gvec_lw_ctx * ctx, const GVEC_
   if (!a || !a->raw || a->raw[0] != '#') {
     return NULL;
   }
-  return gvec_svg_find_by_id(ctx->document, a->raw + 1);
+  return gvec_svg_find_by_fragment(ctx->document, a->raw + 1);
 }
 
 /* The character data of a text element and of the spans in it, and, for a tref in it, of the text that names: appended to `buffer` (`*length`

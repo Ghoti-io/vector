@@ -1341,18 +1341,19 @@ TEST(SvgStyleUserAgent, TheSheetOfSvg2IsApplied) {
   Styled s(Svg("", "<defs id=\"d\" style=\"display: block\"><rect id=\"in\"/></defs><symbol id=\"sym\"><rect id=\"sr\"/></symbol>"
                    "<svg id=\"nested\"><rect id=\"nr\"/></svg><marker id=\"m\"/><pattern id=\"p\"/><image id=\"i\"/><rect id=\"r\"/>"
                    "<a id=\"a\" href=\"#r\"><rect id=\"ar\"/></a><a id=\"b\"/><use id=\"u\" href=\"#sym\"/>"
-                   "<text id=\"pre\" xml:space=\"preserve\">x</text><text id=\"collapse\">x</text><linearGradient id=\"lg\"/><title id=\"t\"/>"));
+                   "<text id=\"pre\" xml:space=\"preserve\">x</text><text id=\"collapse\">x</text><linearGradient id=\"lg\"/><title id=\"t\" style=\"display: block\"/>"));
   auto keyword = [&](GVEC_Svg_Style_Context * context, const GVEC_Svg_Instance * instance, GVEC_Svg_Property property) {
     GVEC_Svg_Style_Value v;
     EXPECT_EQ(gvec_svg_get(context, instance, property, &v), GVEC_OK);
     return std::string(v.keyword ? v.keyword : "");
   };
-  /* Never rendered, whatever the author says; the children are not affected. */
-  EXPECT_EQ(keyword(s.context, s.Of("d"), GVEC_SVG_PROP_DISPLAY), "none");
+  /* What draws nothing by what it is keeps its own `display`, which says whether a reference finds it; the children are not affected. */
+  EXPECT_EQ(keyword(s.context, s.Of("d"), GVEC_SVG_PROP_DISPLAY), "block");
   EXPECT_EQ(keyword(s.context, s.Of("in"), GVEC_SVG_PROP_DISPLAY), "inline");
-  EXPECT_EQ(keyword(s.context, s.Of("m"), GVEC_SVG_PROP_DISPLAY), "none");
-  EXPECT_EQ(keyword(s.context, s.Of("p"), GVEC_SVG_PROP_DISPLAY), "none");
-  EXPECT_EQ(keyword(s.context, s.Of("lg"), GVEC_SVG_PROP_DISPLAY), "none");
+  EXPECT_EQ(keyword(s.context, s.Of("m"), GVEC_SVG_PROP_DISPLAY), "inline");
+  EXPECT_EQ(keyword(s.context, s.Of("p"), GVEC_SVG_PROP_DISPLAY), "inline");
+  EXPECT_EQ(keyword(s.context, s.Of("lg"), GVEC_SVG_PROP_DISPLAY), "inline");
+  /* Never rendered, whatever the author says. */
   EXPECT_EQ(keyword(s.context, s.Of("t"), GVEC_SVG_PROP_DISPLAY), "none");
   EXPECT_EQ(keyword(s.context, s.Of("r"), GVEC_SVG_PROP_DISPLAY), "inline");
   /* A symbol is drawn when a use instantiates it. */
@@ -1361,7 +1362,7 @@ TEST(SvgStyleUserAgent, TheSheetOfSvg2IsApplied) {
   ASSERT_EQ(gvec_svg_instance_use(s.context, s.Of("u"), &clone), GVEC_OK);
   EXPECT_EQ(keyword(s.context, clone, GVEC_SVG_PROP_DISPLAY), "inline");
   GVEC_Svg_Style_Specified spec;
-  ASSERT_EQ(gvec_svg_get_specified(s.context, s.Of("d"), GVEC_SVG_PROP_DISPLAY, &spec), GVEC_OK);
+  ASSERT_EQ(gvec_svg_get_specified(s.context, s.Of("t"), GVEC_SVG_PROP_DISPLAY, &spec), GVEC_OK);
   EXPECT_EQ(spec.source, GVEC_SVG_STYLE_FROM_USER_AGENT);
   EXPECT_TRUE(spec.important);
   /* They clip, except the root. */

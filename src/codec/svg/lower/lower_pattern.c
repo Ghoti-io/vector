@@ -43,13 +43,14 @@
 #include <ghoti.io/shape-scene/pattern.h>
 
 #include "../animate/anim_internal.h"
+#include "../style/svg_used.h"
 #include "lower_internal.h"
 
 /* A reference chain is followed for this many patterns and no further, as a gradient's is. */
 #define CHAIN_LIMIT 32
 
 static bool is_pattern(const GVEC_Svg_Element * e) {
-  return e && gvec_svg_element_kind(e) == GVEC_SVG_KIND_PATTERN;
+  return e && gvec_svg_element_kind(e) == GVEC_SVG_KIND_PATTERN && gvec_svg_in_place(e);
 }
 
 /* The first attribute `name` that a pattern of the chain has, or NULL. */
@@ -180,12 +181,15 @@ GVEC_Result gvec_lw_pattern_paint_in(gvec_lw_ctx * ctx, const GVEC_Svg_Instance 
     if (v.transform.depends_on_box) {
       return gvec_lw_refuse(ctx, server, GVEC_LOWER_TRANSFORM_BOX, "a pattern transform of a bounding box is not lowered yet");
     }
+    if (v.transform.op_count == 0) {
+      continue; /* an attribute that gives no transform (empty, or one that is not valid) leaves the question to the next pattern */
+    }
     transform = v.transform.map;
     break;
   }
   double det = transform.m[0][0] * transform.m[1][1] - transform.m[0][1] * transform.m[1][0];
   if (!(det != 0) || det - det != 0) {
-    return not_rendered(ctx, server, "a patternTransform with no inverse disables the paint server", decision);
+    return gvec_lw_paint_fallback(ctx, inst, paint, opacity, "a patternTransform with no inverse disables the paint server", out, decision);
   }
 
   /* The box of the element: the fraction and the scale of the box units. */
@@ -211,14 +215,7 @@ GVEC_Result gvec_lw_pattern_paint_in(gvec_lw_ctx * ctx, const GVEC_Svg_Instance 
       }
     }
     if (box.empty || !(box.max.x > box.min.x) || !(box.max.y > box.min.y)) {
-      if (paint->has_fallback) {
-        GVEC_Svg_Paint fallback;
-        memset(&fallback, 0, sizeof fallback);
-        fallback.kind = paint->fallback_kind;
-        fallback.color = paint->fallback_color;
-        return gvec_lw_paint_of(ctx, inst, &fallback, opacity, out, decision);
-      }
-      return not_rendered(ctx, server, "an element with no width or no height has no bounding box for a pattern to be placed in", decision);
+      return gvec_lw_paint_fallback(ctx, inst, paint, opacity, "an element with no width or no height has no bounding box for a pattern to be placed in", out, decision);
     }
   }
   double bw = box.empty ? 1 : box.max.x - box.min.x;
@@ -241,7 +238,7 @@ GVEC_Result gvec_lw_pattern_paint_in(gvec_lw_ctx * ctx, const GVEC_Svg_Instance 
     h *= bh;
   }
   if (!(w > 0) || !(h > 0)) {
-    return not_rendered(ctx, server, "a pattern with no width or no height disables the paint server", decision);
+    return gvec_lw_paint_fallback(ctx, inst, paint, opacity, "a pattern with no width or no height disables the paint server", out, decision);
   }
   if (x - x != 0 || y - y != 0 || w - w != 0 || h - h != 0) {
     return gvec_lw_refuse(ctx, shape, GVEC_LOWER_LIMIT, "the pattern's cell is past the range the waist can carry");
@@ -257,7 +254,7 @@ GVEC_Result gvec_lw_pattern_paint_in(gvec_lw_ctx * ctx, const GVEC_Svg_Instance 
   }
   if (has_view_box) {
     if (!(vb.width > 0) || !(vb.height > 0)) {
-      return not_rendered(ctx, server, "a pattern viewBox of no size disables the paint server", decision);
+      return gvec_lw_paint_fallback(ctx, inst, paint, opacity, "a pattern viewBox of no size disables the paint server", out, decision);
     }
     GVEC_Svg_Preserve_Aspect_Ratio par = {GVEC_SVG_ALIGN_X_MID_Y_MID, 0, 0};
     const GVEC_Svg_Attribute * p = chain_attribute(server, "preserveAspectRatio");
@@ -283,8 +280,7 @@ GVEC_Result gvec_lw_pattern_paint_in(gvec_lw_ctx * ctx, const GVEC_Svg_Instance 
 
   const GVEC_Svg_Element * source = content_source(server);
   if (!source) {
-    *decision = GVEC_LW_PAINT_NONE; /* No content: nothing is painted. */
-    return GVEC_OK;
+    return gvec_lw_paint_fallback(ctx, inst, paint, opacity, "a pattern with no content disables the paint server", out, decision);
   }
   const GVEC_Svg_Instance * source_inst;
   r = gvec_lw_instance_of(ctx, source, &source_inst);

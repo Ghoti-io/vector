@@ -161,7 +161,7 @@ first in document order and is diagnosed.
 
 **T10 Cycles and expansion.** A `use` is on a cycle when it is in a strongly connected component of the graph in which a
 `use` points at every `use` inside its referent's subtree, or is itself inside its referent; every member is marked,
-diagnosed once, and its reference cut. Gradient, pattern and filter `href` chains are cut the same way. The number of
+diagnosed once, and its reference cut. Gradient and pattern `href` chains are cut the same way (a `filter` has no `href`: Filter Effects 1 took it out, and Chromium with it). The number of
 elements each `use` instantiates is computed bottom-up without expanding anything, in O(n log n) however large the
 ranges are, and compared with `max_reference_expansion` per `use` and for the uses no other `use` contains; a
 `use` over a bound is marked and not instantiated, and the document still loads.
@@ -340,7 +340,7 @@ or the viewport of it, `svgView(...)` gives a `viewBox`, a `preserveAspectRatio`
 of the picture and the time of the animations. One that is not well formed asks for nothing.
 
 **P4 Nested viewports.** A nested `svg`, and a `symbol` or `svg` drawn by a `use`, is a viewport at `x`, `y`, `width` and
-`height` (the `use`'s own size overrides the referent's). `overflow` decides the clip: `visible` and `auto` do not clip, any
+`height` (the `use`'s own size overrides the referent's). `overflow` decides the clip: `visible` does not clip, nor `auto` on the outermost `svg`, any
 other value clips to the viewport rectangle, which is a four-line path (exact for an axis-aligned rectangle) placed in the
 parent's space, outside the viewBox map.
 An `svg` that a `symbol` or a `use` places with no size is 100% of its viewport, and only the outermost `svg` and those inside a `foreignObject` take
@@ -370,6 +370,10 @@ foreground of the list or the edit); `fill: none` and an alpha of zero emit noth
 content, so equal drawings share one) and is one instance with the map `transform` then `translate(x, y)`. In an edit the
 picture is a hidden group beside the instance node that draws it. A `use` that is on a cycle, that expands past the limit or
 that names another document is refused (`external-reference`) unless the caller gave a resolver (the Resources section); one that names nothing draws nothing.
+The clone is in a tree of its own that ends at the referent (SVG 2, 5.6.2): a selector of the document's sheets does not match across the `use`, and a
+sheet sees the clone's root as a root with no parent. A `use` of another document with no fragment is a `use` of its root element, and `:target` in it
+is that root or the element the fragment names. A `symbol` whose `display` is `none` by an attribute or a style is not drawn, though the user agent
+sheet of SVG 2 has it always displayed: both browsers leave it out.
 
 **P9 Keys, and the trace.** An edit's nodes are keyed in one domain of this library, by the element's key, the chain of `use`
 elements above it and the node's role, so a lowering again finds its nodes: it sets each to the properties it has (which
@@ -475,9 +479,15 @@ one handle however many shapes it paints), with a map from gradient space to the
 units, the default, the map is the box of the element's fill geometry (the stroke left out, from the geometry library's bounds;
 a line's is its extent) composed with `gradientTransform`, and a coordinate is a fraction of the box; with `userSpaceOnUse` the
 map is `gradientTransform` and a percentage is of the viewport (of its normalized diagonal for a radius). A box with no width or no
-height takes the paint after the `url()` when the document gave one (a color, or `none`), and is `none` with a notice when it did not; a
-`gradientTransform` with no inverse and a negative radius make the paint `none` with a notice, as SVG 2 says a paint server
-that cannot be rendered is not. `spreadMethod` is the waist's extend mode.
+height takes the paint after the `url()` when the document gave one (a color, or `none`), and is `none` with a notice when it did not; so is a
+`gradientTransform` or a `patternTransform` with no inverse. An empty transform list is the identity, and a negative `r` or `fr` is an attribute in error, which is as one
+that is not there. `spreadMethod` is the waist's extend mode. A paint server, a `clipPath`, a `mask`, a `marker` or a `filter` that stands where the content model has
+no such element (in a `text`, a shape, an `image`, a `title`, a `filter`, or straight in a `foreignObject`) is not in the rendering tree: a reference to it, a
+template's `href` among them, finds nothing. A `clipPath`, a `mask` or a `filter` of `display: none`, or under anything that is, is off, and the element is
+drawn as though it were not named (the SVG Working Group's resolution of 2019-09-30 on fxtf-drafts issue 245, against the texts' "available for
+referencing"). The texts say the same of gradients and patterns, and both pinned browsers do not paint with one that is `none` itself, or under a `defs`
+or an `svg` that is, so such a one is not found either; under a `g` that is `none` it is, as the text says and Chromium does. A `marker` is as
+those, except that its own `display` means nothing. For the property to say this the user agent sheet does not set it on these elements.
 
 **H2 Stops and inheritance.** The stops are the `stop` children of the first gradient of an `href` chain that has any; each
 offset is clamped to `[0, 1]` and never goes below the one before it. A stop's color is its `stop-color` with `stop-opacity`
@@ -497,6 +507,9 @@ property on a gradient and walk sRGB; this follows the property). A gradient nam
 of the context element, not the element drawn (H13). Colors are
 interpolated straight, as the waist's `premultiplied` field says. A gradient with more stops than `max_gradient_stops` (65,535,
 the most the scene carries) is refused with `limit`; the option can lower it.
+Where the start and the end circle are one and the same, SVG 2 has nothing be painted. The browsers paint, Firefox the last stop's color everywhere, and
+this library, as Chromium, takes the limit of a start circle that grows to the end circle: the first stop's color inside it and the last's outside, or
+with a repeated ramp its average color.
 
 **H9 Clips.** `clip-path` naming a `clipPath` is a clip of the waist around what the element draws (never an alpha mask): one clip
 push, then the element's fill, stroke, markers and opacity group inside it, then the pop. The clip's map is the element's own space
@@ -570,15 +583,15 @@ axes repeat, and `patternTransform` is the map from pattern space to the user sp
 (the default) the cell is a fraction of the element's box, a percentage being that over 100; in `userSpaceOnUse` a percentage is of the viewport. The
 tile is a picture of the content of the first pattern in the chain that has a child element, walked as the content of a picture, under the move to the
 cell's corner and then the viewBox's map into the cell, or the scale of the box when `patternContentUnits` is `objectBoundingBox` and there is no viewBox. A
-pattern of no width or height, of a transform with no inverse, or of a box with no area (with no fallback) is not rendered, with a notice, and paints
-nothing; a pattern with no content paints nothing and no notice. A pattern whose content paints with the pattern itself, at any depth, is a reference cycle: the style layer cuts the reference that closes it (a notice) and
+pattern of no width or height, of a transform with no inverse, of a box with no area, or with no content is not rendered, with a notice: the paint is its
+fallback, and with none nothing is painted. A pattern whose content paints with the pattern itself, at any depth, is a reference cycle: the style layer cuts the reference that closes it (a notice) and
 the paint reads as its fallback or none; the lowering also refuses to nest a pattern in its own tile, and patterns nest to eight deep and to the scene's picture depth. `overflow` of `visible` or `auto` asks the scene for the unclipped tile (SVG 2),
 which no reference engine draws; no case of the suite has content outside its cell, so none tells the two apart. A `context-fill` or `context-stroke` that names a pattern is the pattern of the context element, placed in that element's box (as a gradient is). The pattern's items are not traced: a refusal inside a tile is reported for the element that has it.
 
 **H18 Style sheets.** The `style` elements of the document (of type `text/css` or of none, in document order, the text and CDATA of each) are parsed and
 compiled by `markup` and held, once for the document, in one frozen rule index; the rules are matched against the document's own tree through the element
-interface (the parent, siblings, `id`, the words of `class`, attributes, order), so a clone made by `use` is matched as the element it clones, and
-`defs > path` matches the path whichever way it is drawn. The cascade is `markup`'s: a rule beats a presentation attribute, the `style` attribute beats a
+interface (the parent, siblings, `id`, the words of `class`, attributes, order), so a clone made by `use` is matched as the element it clones, in
+a tree that ends at what the `use` names (P8): `defs > path` matches the path where it stands and not its clone. The cascade is `markup`'s: a rule beats a presentation attribute, the `style` attribute beats a
 rule, and importance, specificity and order of appearance decide between rules. A rule or declaration that is not valid is dropped and reported as a
 warning at its `style` element. A sheet that cannot be applied whole is not applied, and the lowering refuses its `style` element (GVEC_LOWER_STYLESHEET)
 so that the document is not drawn half styled: an `@import` the caller's resolver does not supply (the Resources section; the library never fetches), or an imported sheet
@@ -1006,7 +1019,9 @@ of its own `#inner`), the style sheets of that document and their selectors are 
 for a `use` of the same document (the clone's parent is the `use`, whose own style is computed first, by its context, and only read; the clone and what is under it are
 styled and walked by the other document's context). The `use`'s `context-fill` and `context-stroke` are its colors; a paint server in the `use`'s `fill` or `stroke` is an element of the using
 document, so the element is refused (`context-paint`). A document that does not load, is not SVG, or has no such id draws nothing and says so
-(`GVEC_DIAG_REFERENCE_MISSING`); a reference with no id names no element and draws nothing.
+(`GVEC_DIAG_REFERENCE_MISSING`), and so does a `data:` URL, which both browsers take for no document a `use` may name; a reference with no id names no element and draws nothing.
+A document is loaded once for
+all that name it, so a `use` with link parameters (R3) is refused (`external-reference`) rather than drawn without them.
 
 **S8 Cycles.** A `use` that is instantiated inside its own instantiation is a cycle across documents (found by the `use` elements the nested contexts were made for, so a
 document that names itself through others is found at the second visit, not the depth limit) and is refused (`external-reference`); what lies outside the cycle is drawn.

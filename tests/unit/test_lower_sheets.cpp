@@ -129,14 +129,14 @@ TEST(LowerSheets, AStyleElementOfAnotherTypeIsNotASheet) {
 
 TEST(LowerSheets, ACloneMadeByUseIsStyledAsTheElementItClones) {
   Lowered l;
-  LowerSvg(Svg("width=\"20\" height=\"20\"", Style("defs > path { fill: green }") + "<defs>" + Shape() + "</defs><use href=\"#a\"/>"), l);
+  LowerSvg(Svg("width=\"20\" height=\"20\"", Style("path { fill: green } defs > path { fill: red }") + "<defs>" + Shape() + "</defs><use href=\"#a\"/>"), l);
   ASSERT_EQ(l.Items(), (size_t) 1);
   const GSHSCENE_List * picture = gshscene_resource_picture(l.Item(0).resource);
   ASSERT_NE(picture, nullptr);
   ASSERT_EQ(gshscene_list_count(picture), (size_t) 1);
   const GSHSCENE_Item * fill = nullptr;
   ASSERT_EQ(gshscene_list_item(picture, 0, &fill), GSHSCENE_OK);
-  EXPECT_EQ(fill->paint.rgba[0], 0.0);
+  EXPECT_EQ(fill->paint.rgba[0], 0.0) << "the clone is the child of the use, not of the defs (SVG 2, 5.6)";
   EXPECT_GT(fill->paint.rgba[1], 0.4);
 }
 

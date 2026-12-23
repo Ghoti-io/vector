@@ -238,7 +238,7 @@ TEST(LowerGradient, ARadialGradientHasTwoCirclesWhoseFocalPointDefaultsToTheCent
   EXPECT_EQ(f.g.r1, 0.4);
 }
 
-TEST(LowerGradient, AZeroRadiusIsTheLastStopAndANegativeOneIsNoPaint) {
+TEST(LowerGradient, AZeroRadiusIsTheLastStopAndANegativeOneIsNotGiven) {
   Lowered zero;
   ASSERT_TRUE(Lower(std::string("<radialGradient id=\"g\" r=\"0\">") + kStops + "</radialGradient>", zero));
   EXPECT_EQ(zero.Item(0).paint.kind, GSHSCENE_PAINT_SOLID);
@@ -248,8 +248,11 @@ TEST(LowerGradient, AZeroRadiusIsTheLastStopAndANegativeOneIsNoPaint) {
                std::string("<defs><radialGradient id=\"g\" r=\"-1\">") + kStops +
                    "</radialGradient></defs><rect width=\"10\" height=\"10\" fill=\"url(#g)\"/>"),
       negative);
-  EXPECT_EQ(negative.Items(), (size_t) 0);
   EXPECT_EQ(negative.Refusals(), (size_t) 0);
+  ASSERT_EQ(negative.Items(), (size_t) 1);
+  Gradient n;
+  ASSERT_TRUE(Read(negative, n));
+  EXPECT_EQ(n.g.r1, 0.5) << "a value outside the range is no value: the radius is the initial one";
 }
 
 TEST(LowerGradient, AGradientOfNoExtentIsTheLastStop) {
