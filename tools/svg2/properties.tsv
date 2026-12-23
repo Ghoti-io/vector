@@ -22,7 +22,15 @@
 # An override is reported: gvec_svg_style_context_override_at() lists them, and documentation/properties.md quotes the note.
 alignment-baseline	KEYWORD	-		G				
 background	SHORTHAND	-		G				
+background-blend-mode	KEYWORD	-		G				
+background-clip	KEYWORD	-		G				
 background-color	COLOR	-		G				
+background-image	KEYWORD	-		G				
+background-origin	KEYWORD	-		G				
+background-position-x	KEYWORD	-		G				
+background-position-y	KEYWORD	-		G				
+background-repeat	KEYWORD	-		G				
+background-size	KEYWORD	-		G				
 baseline-shift	KEYWORD	-		G				
 clip-path	REFS	-		G				
 clip-rule	KEYWORD	-		G				
@@ -100,6 +108,7 @@ opacity	NUMBER	-		G
 overflow	KEYWORD	-	overflow-x	G				
 overflow-wrap	KEYWORD	-		G				
 paint-order	KEYWORD	-		G				
+path-length	LENGTH	-		G				
 pointer-events	KEYWORD	-		G				
 r	LENGTH	D		G				
 rotate	KEYWORD	-		G				
@@ -158,6 +167,7 @@ visibility	KEYWORD	-		G
 white-space	KEYWORD	-		G				
 white-space-collapse	KEYWORD	-		G				
 width	LENGTH	W		G				
+will-change	KEYWORD	-		G				
 word-break	KEYWORD	-		G				
 word-spacing	KEYWORD	-		G				
 word-wrap	KEYWORD	-	overflow-wrap	G				

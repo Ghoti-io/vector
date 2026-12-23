@@ -32,9 +32,17 @@
 
 #include "svg_style.h"
 
-/* The presentation attributes of the CR's list (chapter 6.6) that the table of `markup`, which follows the served draft, does not
- * have. Each sets the property of the same name on every element in the SVG namespace. */
-static const char * const k_added_attributes[] = {"color-rendering", "glyph-orientation-horizontal"};
+/* The presentation attributes that the table of `markup` does not have, on elements in the SVG namespace: those of the CR's list (chapter 6.6) that the
+ * served draft dropped, and `pathLength`, which the draft makes the attribute of the property `path-length` (9.6.2). */
+static const struct {
+  const char * attribute;
+  const char * property;
+  const char * elements; /* NULL: every element */
+} k_added_attributes[] = {
+    {"color-rendering", "color-rendering", NULL},
+    {"glyph-orientation-horizontal", "glyph-orientation-horizontal", NULL},
+    {"pathLength", "path-length", "path,circle,ellipse,line,polygon,polyline,rect"},
+};
 #define ADDED_COUNT (sizeof k_added_attributes / sizeof k_added_attributes[0])
 
 static GVEC_Result translate(GMARK_CSS_Status status) {
@@ -59,10 +67,10 @@ static GVEC_Result build_table(const GVEC_Allocator * allocator, gvec_svg_regist
   for (size_t i = 0; i < ADDED_COUNT; i++) {
     GMARK_CSS_Presentation_Row * row = &rows[base->count + i];
     memset(row, 0, sizeof *row);
-    row->attribute = k_added_attributes[i];
-    row->property = k_added_attributes[i];
+    row->attribute = k_added_attributes[i].attribute;
+    row->property = k_added_attributes[i].property;
     row->svg_namespace_only = true;
-    row->elements = NULL;
+    row->elements = k_added_attributes[i].elements;
     row->syntax = GMARK_CSS_PRESENTATION_CSS;
   }
   out->rows = rows;
