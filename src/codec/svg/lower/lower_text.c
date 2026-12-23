@@ -2107,6 +2107,46 @@ static GVEC_Result walk(tctx * t, const GVEC_Svg_Instance * inst, int inherited_
   return GVEC_OK;
 }
 
+/* The characters that begin a typographic character (a grapheme cluster), and the code points of the text; NULL when out of memory. */
+static const bool * typographic_starts(tctx * t, const uint32_t ** code_points) {
+  bool * starts = gvec_arena_array(&t->lw->arena, t->count + 1, sizeof *starts, sizeof(void *));
+  uint32_t * cps = gvec_arena_array(&t->lw->arena, t->count, sizeof *cps, sizeof *cps);
+  if (!starts || !cps) {
+    return NULL;
+  }
+  for (size_t i = 0; i < t->count; i++) {
+    cps[i] = t->chars[i].cp;
+  }
+  GUNI_BreakIter it;
+  guni_break_iter_init_codepoints(&it, NULL, cps, t->count);
+  size_t at = 0;
+  while (guni_break_iter_next(&it, &at)) {
+    starts[at] = true;
+  }
+  *code_points = cps;
+  return starts;
+}
+
+/* A character inside a typographic character (a mark on its base) is neither placed nor turned apart from it, though a value of each list is its. */
+static GVEC_Result keep_typographic_characters(tctx * t) {
+  if (t->list_count == 0 || t->count == 0) {
+    return GVEC_OK;
+  }
+  const uint32_t * cps;
+  const bool * starts = typographic_starts(t, &cps);
+  if (!starts) {
+    return GVEC_ERR_OOM;
+  }
+  for (size_t i = 1; i < t->count; i++) {
+    if (!starts[i]) {
+      t->chars[i].has_x = t->chars[i].has_y = false;
+      t->chars[i].has_rotate = t->chars[i - 1].has_rotate;
+      t->chars[i].rotate = t->chars[i - 1].rotate;
+    }
+  }
+  return GVEC_OK;
+}
+
 static GVEC_Result apply_lists(tctx * t) {
   for (size_t i = 0; i < t->list_count; i++) {
     const tlist * l = &t->lists[i];
@@ -2158,7 +2198,7 @@ static GVEC_Result apply_lists(tctx * t) {
       }
     }
   }
-  return GVEC_OK;
+  return keep_typographic_characters(t);
 }
 
 //-----------------------------------------------------------------------------
@@ -2476,19 +2516,10 @@ static GVEC_Result emphasis_marks(gvec_lw_ctx * ctx, tctx * t, const GVEC_Svg_El
     return GVEC_OK;
   }
   /* The characters that begin a grapheme cluster. */
-  bool * unit_start = gvec_arena_array(&ctx->arena, t->count + 1, sizeof *unit_start, sizeof(void *));
-  uint32_t * cps = gvec_arena_array(&ctx->arena, t->count, sizeof *cps, sizeof *cps);
-  if (!unit_start || !cps) {
+  const uint32_t * cps;
+  const bool * unit_start = typographic_starts(t, &cps);
+  if (!unit_start) {
     return GVEC_ERR_OOM;
-  }
-  for (size_t i = 0; i < t->count; i++) {
-    cps[i] = t->chars[i].cp;
-  }
-  GUNI_BreakIter it;
-  guni_break_iter_init_codepoints(&it, NULL, cps, t->count);
-  size_t at = 0;
-  while (guni_break_iter_next(&it, &at)) {
-    unit_start[at] = true;
   }
   for (size_t g = 0; g < base_count; g++) {
     const tglyph * gl = &glyphs[g];
@@ -3342,6 +3373,9 @@ static GVEC_Result text_layout(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst
           size_t gb0 = cut ? ga0 + 1 : sb;
           if (tp_index && glyphs[ga0].hidden) {
             continue;
+          }
+          if (glyphs[ga0].cell_x0 == glyphs[gb0 - 1].cell_x1) {
+            continue; /* a line of no width under a zero width space: not even a stroke of it is drawn */
           }
           drect line_template;
           drect * dr = &line_template;

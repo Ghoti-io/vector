@@ -325,6 +325,25 @@ TEST(LowerText, TheOpacityOfASpanIsAGroupAroundItsRuns) {
   EXPECT_EQ(l.Item(2).kind, GSHSCENE_ITEM_FILL);
 }
 
+// An element's opacity applies to it with all it holds, at once: a span inside the span is in its group and may be a group itself.
+TEST(LowerText, TheOpacityOfASpanHoldsTheSpansInsideIt) {
+  Fonts f;
+  Lowered l;
+  LowerText(f, "", "<tspan opacity=\"0.5\">A<tspan fill=\"red\">B</tspan><tspan opacity=\"0.25\">C</tspan></tspan>", l);
+  ASSERT_EQ(l.Items(), (size_t) 7);
+  EXPECT_EQ(l.Item(0).kind, GSHSCENE_ITEM_GROUP_PUSH);
+  EXPECT_EQ(l.Item(0).group.opacity, 0.5);
+  EXPECT_EQ(l.Item(1).kind, GSHSCENE_ITEM_FILL);
+  EXPECT_EQ(l.Item(2).kind, GSHSCENE_ITEM_FILL);
+  EXPECT_EQ(l.Item(3).kind, GSHSCENE_ITEM_GROUP_PUSH);
+  EXPECT_EQ(l.Item(3).group.opacity, 0.25);
+  EXPECT_EQ(l.Item(4).kind, GSHSCENE_ITEM_FILL);
+  Lowered line;
+  LowerText(f, "", "<tspan opacity=\"0.5\" text-decoration=\"underline\">A</tspan>", line);
+  ASSERT_EQ(line.Items(), (size_t) 4);
+  EXPECT_EQ(line.Item(0).kind, GSHSCENE_ITEM_GROUP_PUSH);
+}
+
 TEST(LowerText, OptimizeSpeedAsksForNoAntialiasing) {
   Fonts f;
   Lowered crisp, plain;
@@ -384,6 +403,47 @@ TEST(LowerText, ListsOfPositionsApplyToTheCharactersInOrderAndAnInnerListWins) {
   EXPECT_EQ(run.glyphs[0].x, 0.0);
   ASSERT_TRUE(ReadRun(inner, 1, run));
   EXPECT_EQ(run.glyphs[0].x, 400.0);  // the span's list gives the second character x 400, not the text's 50
+}
+
+// A mark counts as a character in the lists, and is not parted from its base by the value that is its own.
+TEST(LowerText, AMarkIsNotPlacedOrTurnedApartFromItsBase) {
+  Fonts f;
+  Lowered listed, plain;
+  GSHSCENE_Glyph_Run a, b;
+  ASSERT_TRUE(LowerText(f, "x=\"10 60 110\" y=\"50 90 50\" rotate=\"0 45 0\"", "A\xCC\x81" "B", listed));
+  ASSERT_TRUE(LowerText(f, "x=\"10\" y=\"50\"", "A\xCC\x81<tspan x=\"110\">B</tspan>", plain));
+  std::vector<double> want, got;
+  for (size_t i = 0; ReadRun(plain, i, b); i++) {
+    for (size_t k = 0; k < b.glyph_count; k++) {
+      want.push_back(b.glyphs[k].x);
+      want.push_back(b.glyphs[k].y);
+    }
+  }
+  for (size_t i = 0; ReadRun(listed, i, a); i++) {
+    EXPECT_EQ(listed.Item(i).map.m[0][1], 0.0);
+    for (size_t k = 0; k < a.glyph_count; k++) {
+      got.push_back(a.glyphs[k].x);
+      got.push_back(a.glyphs[k].y);
+    }
+  }
+  ASSERT_GE(got.size(), (size_t) 4);
+  EXPECT_EQ(got, want);
+}
+
+TEST(LowerText, ADecorationOfNoWidthIsNotStroked) {
+  Fonts f;
+  Lowered one, two;
+  LowerText(f, "x=\"10\" y=\"50\" fill=\"none\" stroke=\"black\" text-decoration=\"underline\"", "A", one);
+  LowerText(f, "x=\"10\" y=\"50\" fill=\"none\" stroke=\"black\" text-decoration=\"underline\"", "A<tspan x=\"90\">\xE2\x80\x8B</tspan>", two);
+  auto paths = [](const Lowered & l) {
+    size_t n = 0;
+    for (size_t i = 0; i < l.Items(); i++) {
+      n += l.Item(i).resource && gshscene_resource_path(l.Item(i).resource) ? 1 : 0;
+    }
+    return n;
+  };
+  EXPECT_EQ(paths(one), (size_t) 1);
+  EXPECT_EQ(paths(two), (size_t) 1);
 }
 
 TEST(LowerText, DxAndDyMoveThePenForTheCharactersAfterThem) {

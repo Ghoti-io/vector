@@ -664,7 +664,8 @@ shape, hand them over, and read each line's glyphs back as one chunk. This libra
 advances, spacing and faces as any other, because they are the same paragraph.
 
 **H22 Paint on text.** Each run is filled and stroked with the paint of the span it is of, in that span's `paint-order` (the scene strokes a glyph run's
-centerline, so a stroke is an item over the same run); the opacity of a span other than the text element is a group around that span's runs; and
+centerline, so a stroke is an item over the same run); the opacity of a span other than the text element is one group around all that is inside
+it, the runs of the spans it holds and the decorations declared there included, and groups nest as the spans do; and
 a gradient or a pattern in the units of the bounding box is placed in the box of the whole text, whichever span is painted: the union of its
 glyphs' cells, each an advance wide and the face's ascent and descent high (the references measure a text's height by the font, not by the
 outlines). `text-rendering: optimizeSpeed` on the text element asks for no antialiasing; `shape-rendering` does not affect text, and
@@ -686,9 +687,11 @@ descent, `before-edge` the ascent. `sub` and `super` lift by the face's OS/2 off
 none. The shift of the `text` element itself is ignored; the values of SVG 1.1 that the cascade drops are read from the attribute.
 
 **H25 Rotation and decoration.** A `rotate` list turns each character about the origin of its glyph; a mark turns about the base of its
-cluster, so that it keeps its place on it. `text-decoration` is drawn for each span from the face of the element that declared it: an
+cluster, so that it keeps its place on it. A character that is not the first of its typographic character (a grapheme cluster) takes a value of
+each list, but its `x`, `y` and `rotate` are of no use: it stays on its base, also when its glyph is of another face. `text-decoration` is drawn for each span from the face of the element that declared it: an
 underline at the face's underline position, a line-through at its strikeout position, an overline at the ascent, each as wide as the span's
-glyphs and as thick as the face says. An element outside the text that declares one draws it with its own fill and stroke, as SVG 2 says (the references paint it with the text's; Chromium and Firefox with the declaring element's). A decoration over
+glyphs and as thick as the face says. A line of no width
+(under a lone zero width space) is not drawn, though it had a stroke. An element outside the text that declares one draws it with its own fill and stroke, as SVG 2 says (the references paint it with the text's; Chromium and Firefox with the declaring element's). A decoration over
 glyphs that are rotated, or whose baseline moves with `dy` or `y`, is refused.
 
 **H26 Direction.** `direction` of the first character of a chunk is the base direction of the paragraph the bidirectional algorithm is run over, and the algorithm runs over
@@ -1117,7 +1120,7 @@ No browser draws a mask border. A `mask` element's own `mask` (a list, an image 
 **S17 Wrapped text.** A `text` with an `inline-size` (SVG 2, 11.4.1) is laid out in a rectangle that wide (that tall, in vertical text) and as tall as it needs. `inline-size` is a
 property, set by a `style` or a sheet: it has no presentation attribute, and a number with no unit is not a length in CSS, so `inline-size: 300` is not read. A percentage is of the
 viewport's width (its height in vertical text), and `0` and `auto` turn the area off. The first character's `x` and `y` put the area: `x` is its left edge (its right edge in a
-right-to-left text) and `y` the first baseline; the `dx`, `dy`, `rotate` and the other characters' positions are ignored, and so is `textLength` (SVG 2, 11.2.1 and 11.2.2). Text on a path is not
+right-to-left text), its middle or its other edge as the text's `text-anchor` says, and `y` the first baseline; the `dx`, `dy`, `rotate` and the other characters' positions are ignored, and so is `textLength` (SVG 2, 11.2.1 and 11.2.2). Text on a path is not
 wrapped. **The lowering has no line breaker of its own:** the text of the element is one paragraph of the paragraph layout (`layout-inline`, the one that shapes every text, H21), made once
 with the properties below, and the layout breaks it: UAX 14 as CSS Text 3 tailors it with `line-break` (`loose`, `normal`, `strict`, `anywhere`; `auto` is `normal`), `word-break`
 (`break-all`, `keep-all`, `break-word`), `overflow-wrap` and `word-wrap` (`break-word` and `anywhere` break a word that is wider than the line, by a cluster, so a stretch narrower than a

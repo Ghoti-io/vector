@@ -1316,11 +1316,12 @@ static GVEC_Result lw_image(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, c
 // `foreignObject`
 //-----------------------------------------------------------------------------
 
-/* The caller's picture of the content, at the element's rectangle, clipped to it unless `overflow` says otherwise (design F1). */
+/* The caller's picture of the content, at the element's rectangle, clipped to it unless `overflow` says otherwise (design F1). A hidden element
+ * is no exception: what is in it may say `visibility: visible`, which the caller's styles know. */
 static GVEC_Result lw_foreign_object(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, const GSHGEOM_Map * frame, gvec_lw_node * parent) {
   const GVEC_Svg_Element * e = gvec_svg_instance_element(inst);
   common c;
-  GVEC_Result r = prepare(ctx, inst, frame, true, &c);
+  GVEC_Result r = prepare(ctx, inst, frame, false, &c);
   if (r != GVEC_OK || !c.draw) {
     return r;
   }
@@ -1352,10 +1353,9 @@ static GVEC_Result lw_foreign_object(gvec_lw_ctx * ctx, const GVEC_Svg_Instance 
 //-----------------------------------------------------------------------------
 
 /* The pieces i0..i1 of a laid-out text as nodes, appended to `sequence` at `*n`: each filled and stroked with the paint of the span it is of, in
- * the span's paint order, under the span's opacity (except the opacity of `filtered_span`, which the group of its filter carries). The pieces
- * are placed under `local`, the map of the text's space. */
-static GVEC_Result text_pieces(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, const gvec_lw_text * text_in, const common * c,
-    const GSHGEOM_Map * local, const GVEC_Svg_Element * filtered_span, size_t i0, size_t i1, gvec_lw_node ** sequence, size_t * count) {
+ * the span's paint order. The pieces are placed under `local`, the map of the text's space. */
+static GVEC_Result text_pieces(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, const gvec_lw_text * text_in,
+    const GSHGEOM_Map * local, size_t i0, size_t i1, gvec_lw_node ** sequence, size_t * count) {
   const gvec_lw_text text = *text_in;
   const GVEC_Svg_Element * e = gvec_svg_instance_element(inst);
   GVEC_Result r = GVEC_OK;
@@ -1367,7 +1367,6 @@ static GVEC_Result text_pieces(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst
     if (!gvec_lw_compose(local, &text.pieces[i].map, &piece_map)) {
       return gvec_lw_refuse(ctx, e, GVEC_LOWER_LIMIT, "the text's stretch is past the range the waist can carry");
     }
-    const GVEC_Svg_Element * se = gvec_svg_instance_element(span);
     GVEC_Svg_Style_Value v;
     gvec_lw_node * fill_node = NULL;
     gvec_lw_node * stroke_node = NULL;
@@ -1543,37 +1542,6 @@ static GVEC_Result text_pieces(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst
         }
       }
     }
-    /* The opacity of a span other than the text itself is a group of its own around what the span paints. */
-    double span_opacity = 1;
-    if (se != e && se != filtered_span && !text.pieces[i].decoration) {
-      r = gvec_lw_read_property(ctx, span, GVEC_SVG_PROP_OPACITY, GVEC_LOWER_STYLE, &v, &usable);
-      if (r != GVEC_OK || !usable) {
-        return r;
-      }
-      span_opacity = v.kind == GVEC_SVG_STYLE_NUMBER ? v.number : 1;
-    }
-    if (span_opacity < 1) {
-      if (!(span_opacity > 0)) {
-        continue;
-      }
-      common cc = *c;
-      cc.opacity = span_opacity;
-      cc.composite = 0;
-      cc.isolate = false;
-      gvec_lw_node * group;
-      bool skip;
-      r = opacity_group(ctx, se, &cc, &group, &skip);
-      if (r != GVEC_OK || skip) {
-        return r;
-      }
-      r = gvec_lw_append_all(ctx, group, pair, parts);
-      gvec_lw_wrap_leave(ctx);
-      if (r != GVEC_OK) {
-        return r;
-      }
-      sequence[n++] = group;
-      continue;
-    }
     for (size_t k = 0; k < parts; k++) {
       sequence[n++] = pair[k];
     }
@@ -1582,55 +1550,83 @@ static GVEC_Result text_pieces(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst
   return GVEC_OK;
 }
 
-/* The span that filters the pieces of `span` (itself or the nearest of its ancestors inside the text that has a `filter`), or NULL.
- * A filter on a span inside a span that has one is not lowered: `*abandon` is set and the text is refused whole. */
-static const GVEC_Svg_Instance * filtered_owner(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * text_inst, const GVEC_Svg_Instance * span,
-    GVEC_Result * r, bool * abandon) {
-  const GVEC_Svg_Instance * found = NULL;
-  *r = GVEC_OK;
-  for (const GVEC_Svg_Instance * s = span; s && s != text_inst; s = gvec_svg_instance_parent(s)) {
-    GVEC_Svg_Style_Value v;
+/* What makes a span a group of its own around all it holds. */
+typedef struct span_group {
+  const GVEC_Svg_Instance * span; /* the outermost such span between the owner and the piece; NULL when there is none */
+  bool filtered;
+  double opacity;
+} span_group;
+
+/* The outermost of the spans that hold a piece of `piece`, itself included and `owner` excluded, that has a `filter` or an opacity below one. */
+static GVEC_Result group_of_span(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * owner, const GVEC_Svg_Instance * piece, span_group * out, bool * abandon) {
+  memset(out, 0, sizeof *out);
+  for (const GVEC_Svg_Instance * s = piece; s && s != owner; s = gvec_svg_instance_parent(s)) {
+    GVEC_Svg_Style_Value filter, opacity;
     bool usable;
-    *r = gvec_lw_read_property(ctx, s, GVEC_SVG_PROP_FILTER, GVEC_LOWER_STYLE, &v, &usable);
-    if (*r != GVEC_OK) {
-      return NULL;
+    GVEC_Result r = gvec_lw_read_property(ctx, s, GVEC_SVG_PROP_FILTER, GVEC_LOWER_STYLE, &filter, &usable);
+    if (r == GVEC_OK && usable) {
+      r = gvec_lw_read_property(ctx, s, GVEC_SVG_PROP_OPACITY, GVEC_LOWER_STYLE, &opacity, &usable);
     }
-    if (!usable) {
-      *abandon = true;
-      return NULL;
+    if (r != GVEC_OK || !usable) {
+      *abandon = !usable;
+      return r;
     }
-    if (v.reference_count == 0) {
-      continue;
+    const double alpha = opacity.kind == GVEC_SVG_STYLE_NUMBER ? (opacity.number < 0 ? 0 : (opacity.number > 1 ? 1 : opacity.number)) : 1;
+    if (filter.reference_count != 0 || alpha < 1) {
+      out->span = s;
+      out->filtered = filter.reference_count != 0;
+      out->opacity = alpha;
     }
-    if (found) {
-      *abandon = true;
-      *r = gvec_lw_refuse(ctx, gvec_svg_instance_element(found), GVEC_LOWER_FILTER, "a filter on a span inside a span that has a filter is not lowered");
-      return NULL;
-    }
-    found = s;
   }
-  return found;
+  return GVEC_OK;
+}
+
+static GVEC_Result text_level(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * text_inst, const GVEC_Svg_Instance * owner, bool filtered,
+    const gvec_lw_text * text, const common * c, const GSHGEOM_Map * local, size_t i0, size_t i1, gvec_lw_node ** sequence, size_t * n, bool * abandon);
+
+/* The pieces i0..i1 of a text, all inside the span `owner`, as one group that is faded by `alpha`. */
+static GVEC_Result text_span_opacity(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * text_inst, const GVEC_Svg_Instance * owner, bool filtered, double alpha,
+    const gvec_lw_text * text, const common * c, const GSHGEOM_Map * local, size_t i0, size_t i1, gvec_lw_node ** sequence, size_t * n, bool * abandon) {
+  if (!(alpha > 0)) {
+    return GVEC_OK; /* opacity zero draws nothing, whatever is inside */
+  }
+  if (!(alpha < 1)) {
+    return text_level(ctx, text_inst, owner, filtered, text, c, local, i0, i1, sequence, n, abandon);
+  }
+  common cc = *c;
+  cc.opacity = alpha;
+  cc.composite = 0;
+  cc.isolate = false;
+  gvec_lw_node * group;
+  bool skip;
+  size_t m = 0;
+  GVEC_Result r = opacity_group(ctx, gvec_svg_instance_element(owner), &cc, &group, &skip);
+  if (r != GVEC_OK || skip) {
+    return r;
+  }
+  gvec_lw_node ** inner = gvec_arena_alloc(&ctx->arena, 2 * (i1 - i0) * sizeof *inner, sizeof(void *));
+  r = inner ? text_level(ctx, text_inst, owner, filtered, text, c, local, i0, i1, inner, &m, abandon) : GVEC_ERR_OOM;
+  if (r == GVEC_OK) {
+    r = gvec_lw_append_all(ctx, group, inner, m);
+  }
+  gvec_lw_wrap_leave(ctx);
+  if (r == GVEC_OK && group->content) {
+    sequence[(*n)++] = group;
+  }
+  return r;
 }
 
 /* The pieces i0..i1 of a text, all of the span `owner`'s, under the groups its `filter` makes: the filter's region is the box of the cells of the
  * span (a filter on a span is applied to the span's own glyphs, and what the text draws around them is not in it). */
 static GVEC_Result text_span_filter(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * text_inst, const GVEC_Svg_Instance * owner, const gvec_lw_text * text,
-    const common * c, size_t i0, size_t i1, gvec_lw_node ** sequence, size_t * n, bool * abandon) {
+    const common * c, double alpha, size_t i0, size_t i1, gvec_lw_node ** sequence, size_t * n, bool * abandon) {
   const GVEC_Svg_Element * fe = gvec_svg_instance_element(owner);
-  GVEC_Svg_Style_Value opacity;
-  bool usable;
-  GVEC_Result r = gvec_lw_read_property(ctx, owner, GVEC_SVG_PROP_OPACITY, GVEC_LOWER_STYLE, &opacity, &usable);
-  if (r != GVEC_OK || !usable) {
-    *abandon = !usable;
-    return r;
-  }
-  const double alpha = opacity.kind == GVEC_SVG_STYLE_NUMBER ? (opacity.number < 0 ? 0 : (opacity.number > 1 ? 1 : opacity.number)) : 1;
   if (!(alpha > 0)) {
     return GVEC_OK; /* opacity zero draws nothing, whatever is inside */
   }
   gvec_lw_filter_state state;
   gvec_lw_filter_set set;
-  r = gvec_lw_filter_begin(ctx, owner, &c->local, &state, &set);
+  GVEC_Result r = gvec_lw_filter_begin(ctx, owner, &c->local, &state, &set);
   if (r != GVEC_OK) {
     return r;
   }
@@ -1642,7 +1638,7 @@ static GVEC_Result text_span_filter(gvec_lw_ctx * ctx, const GVEC_Svg_Instance *
     return GVEC_OK;
   }
   if (state == GVEC_LW_FILTER_NONE) {
-    return text_pieces(ctx, text_inst, text, c, &c->local, NULL, i0, i1, sequence, n);
+    return text_span_opacity(ctx, text_inst, owner, false, alpha, text, c, &c->local, i0, i1, sequence, n, abandon);
   }
   set.groups[0]->opacity = alpha; /* the opacity applies to the filtered result */
   gvec_lw_node * chain[GVEC_LW_FILTER_LIST_MAX + 1];
@@ -1686,7 +1682,14 @@ static GVEC_Result text_span_filter(gvec_lw_ctx * ctx, const GVEC_Svg_Instance *
   }
   gvec_lw_node ** inner = gvec_arena_alloc(&ctx->arena, 2 * (i1 - i0) * sizeof *inner, sizeof(void *));
   size_t m = 0;
-  r = inner ? text_pieces(ctx, text_inst, text, c, set.outer ? &identity : &c->local, fe, i0, i1, inner, &m) : GVEC_ERR_OOM;
+  const GSHGEOM_Map saved_host = ctx->to_host;
+  if (set.outer && !gvec_lw_compose(&saved_host, &set.outer->map, &ctx->to_host)) {
+    r = gvec_lw_refuse(ctx, gvec_svg_instance_element(text_inst), GVEC_LOWER_LIMIT, "the filtered text is placed past the range the waist can carry");
+  }
+  else {
+    r = inner ? text_level(ctx, text_inst, owner, true, text, c, set.outer ? &identity : &c->local, i0, i1, inner, &m, abandon) : GVEC_ERR_OOM;
+  }
+  ctx->to_host = saved_host;
   if (r == GVEC_OK) {
     r = gvec_lw_append_all(ctx, set.groups[set.count - 1], inner, m);
   }
@@ -1707,14 +1710,59 @@ static GVEC_Result text_span_filter(gvec_lw_ctx * ctx, const GVEC_Svg_Instance *
   return r;
 }
 
+/* The pieces i0..i1 of a text, all inside `owner` (the text itself or a span): those of one span inside it that is a group are in that group,
+ * together, and the others are drawn as they come. `filtered` says that `owner` is inside a filter: another filter in there is not lowered,
+ * `*abandon` is set and the text is refused whole. */
+static GVEC_Result text_level(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * text_inst, const GVEC_Svg_Instance * owner, bool filtered,
+    const gvec_lw_text * text, const common * c, const GSHGEOM_Map * local, size_t i0, size_t i1, gvec_lw_node ** sequence, size_t * n, bool * abandon) {
+  for (size_t i = i0, j; i < i1; i = j) {
+    span_group group, next;
+    GVEC_Result r = group_of_span(ctx, owner, text->pieces[i].inst, &group, abandon);
+    if (r != GVEC_OK || *abandon) {
+      return r;
+    }
+    for (j = i + 1; j < i1; j++) {
+      r = group_of_span(ctx, owner, text->pieces[j].inst, &next, abandon);
+      if (r != GVEC_OK || *abandon) {
+        return r;
+      }
+      if (next.span != group.span) {
+        break;
+      }
+    }
+    if (!group.span) {
+      r = text_pieces(ctx, text_inst, text, local, i, j, sequence, n);
+    }
+    else if (!group.filtered) {
+      r = text_span_opacity(ctx, text_inst, group.span, filtered, group.opacity, text, c, local, i, j, sequence, n, abandon);
+    }
+    else if (filtered) {
+      *abandon = true;
+      r = gvec_lw_refuse(ctx, gvec_svg_instance_element(group.span), GVEC_LOWER_FILTER, "a filter on a span inside a span that has a filter is not lowered");
+    }
+    else {
+      r = text_span_filter(ctx, text_inst, group.span, text, c, group.opacity, i, j, sequence, n, abandon);
+    }
+    if (r != GVEC_OK || *abandon) {
+      return r;
+    }
+  }
+  return GVEC_OK;
+}
+
 /* `text`: its content as glyph runs, each filled and stroked with the paint of the span it is of, in the span's paint order, under the
- * span's opacity; a gradient or a pattern is placed in the box of the whole text. */
+ * opacity of the spans that hold it; a gradient or a pattern is placed in the box of the whole text. */
 static GVEC_Result lw_text(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, const GSHGEOM_Map * frame, gvec_lw_node * parent) {
   const GVEC_Svg_Element * e = gvec_svg_instance_element(inst);
   common c;
-  GVEC_Result r = prepare(ctx, inst, frame, true, &c);
+  /* A hidden text may hold a span that is not: the layout leaves the hidden glyphs out. */
+  const bool leaf = !gvec_svg_element_first_child(e);
+  GVEC_Result r = prepare(ctx, inst, frame, leaf, &c);
   if (r != GVEC_OK || !c.draw) {
     return r;
+  }
+  if (!c.visible) {
+    mark_rendered(ctx, inst);
   }
   ctx->item_local = c.local;
   ctx->item_crisp = false;
@@ -1730,34 +1778,10 @@ static GVEC_Result lw_text(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, co
     return GVEC_ERR_OOM;
   }
   size_t n = 0;
-  size_t i = 0;
-  while (i < text.count) {
-    bool abandon = false;
-    const GVEC_Svg_Instance * owner = filtered_owner(ctx, inst, text.pieces[i].inst, &r, &abandon);
-    if (r != GVEC_OK || abandon) {
-      return r;
-    }
-    size_t j = i + 1;
-    while (j < text.count) {
-      const GVEC_Svg_Instance * next = filtered_owner(ctx, inst, text.pieces[j].inst, &r, &abandon);
-      if (r != GVEC_OK || abandon) {
-        return r;
-      }
-      if (next != owner) {
-        break;
-      }
-      j++;
-    }
-    if (!owner) {
-      r = text_pieces(ctx, inst, &text, &c, &c.local, NULL, i, j, sequence, &n);
-    }
-    else {
-      r = text_span_filter(ctx, inst, owner, &text, &c, i, j, sequence, &n, &abandon);
-    }
-    if (r != GVEC_OK || abandon) {
-      return r;
-    }
-    i = j;
+  bool abandon = false;
+  r = text_level(ctx, inst, inst, false, &text, &c, &c.local, 0, text.count, sequence, &n, &abandon);
+  if (r != GVEC_OK || abandon) {
+    return r;
   }
   if (n == 0) {
     return GVEC_OK;

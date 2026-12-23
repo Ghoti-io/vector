@@ -423,7 +423,9 @@ GVEC_Result gvec_lw_text_flow(tctx * t, const GVEC_Svg_Instance * inst, tglyph *
   }
   /* A rectangle is put where the first character says: its first baseline is `y`, and the lines below it follow the layout's own spacing. */
   const double ysign = t->vertical_lr ? -1.0 : 1.0;
-  const double rect_left = area ? 0 : t->styles[0].rtl ? x0 - props.size : x0; /* a right-to-left rectangle extends to the left of the place it is put */
+  /* The rectangle is anchored by the text's own `text-anchor` as a line of its width would be (SVG 2, 11.4.1): at its start, its middle or its end. */
+  const double rect_anchor = t->styles[0].rtl ? 1.0 - t->styles[0].anchor : t->styles[0].anchor;
+  const double rect_left = area ? 0 : x0 - rect_anchor * props.size;
   const double shift_block = !area && r == GVEC_OK && line_total ? y0 - frame[0] : 0;
   /* Each line is a chunk of its own, at the place the layout put it; `text-anchor` moves it within its stretch when `text-align` does not say where. */
   size_t line_count = 0, glyph_count = 0, out = 0;

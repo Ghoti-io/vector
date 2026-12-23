@@ -205,6 +205,15 @@ TEST(LowerReadsAs, ASymbolThatIsNotDisplayed) {
   ReadsAs("<symbol id='s' display='none'>" + rest, "");
 }
 
+TEST(LowerReadsAs, HiddenTextWithAVisibleChild) {
+  const std::string font = "font-size='20' y='50'";
+  Lowered hidden, plain;
+  LowerSvg(Svg(kSize, "<text visibility='hidden' " + font + ">ab<tspan visibility='visible'>cd</tspan></text>"), hidden);
+  LowerSvg(Svg(kSize, "<text visibility='hidden' " + font + ">abcd</text>"), plain);
+  EXPECT_EQ(plain.Refusals(), (size_t) 0) << "text that is hidden throughout asks for no fonts";
+  EXPECT_GT(hidden.Refusals() + hidden.Items(), (size_t) 0) << "the visible part is drawn, or its want of fonts is said";
+}
+
 // The draft of SVG 2, 9.6.2.
 TEST(LowerReadsAs, ThePropertyPathLengthAndItsAttribute) {
   const auto rect = [](const char * attributes) {

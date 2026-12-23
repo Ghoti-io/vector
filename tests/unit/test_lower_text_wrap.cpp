@@ -161,9 +161,9 @@ TEST(LowerTextWrap, TextAlignPutsALineInItsStretch) {
   }
   // text-align is stronger than text-anchor only when it says more than start
   auto anchored = Wrapped(f, "inline-size=\"300\" text-anchor=\"end\"", "AA");
-  EXPECT_EQ(anchored[0].x, 180.0);
+  EXPECT_EQ(anchored[0].x, -120.0);
   auto both = Wrapped(f, "inline-size=\"300\" text-anchor=\"end\" style=\"text-align: left\"", "AA");
-  EXPECT_EQ(both[0].x, 0.0);
+  EXPECT_EQ(both[0].x, -300.0);
 }
 
 TEST(LowerTextWrap, JustifyFillsEveryLineButTheLast) {
@@ -182,7 +182,7 @@ TEST(LowerTextWrap, JustifyFillsEveryLineButTheLast) {
   EXPECT_EQ(centered[5].x, 90.0);
   // the last line of justified text is aligned by `start`, which is the initial value that `text-anchor` overrides: with text-anchor end it is at the end of the 300
   auto anchored = Wrapped(f, "inline-size=\"300\" text-anchor=\"end\" style=\"text-align: justify\"", "AA BB CC");
-  EXPECT_EQ(anchored[5].x, 180.0) << "CC ends where the 300 does, 120 wide";
+  EXPECT_EQ(anchored[5].x, -120.0) << "CC ends at the position, 120 wide";
   // text-justify: none leaves the line, inter-character shares the room among the characters
   auto none = Wrapped(f, "inline-size=\"300\" style=\"text-align: justify; text-justify: none\"", "AA BB CC");
   EXPECT_EQ(none[3].x, 150.0);
@@ -219,17 +219,18 @@ TEST(LowerTextWrap, TheAreaIsPutByTheFirstCharactersPosition) {
   EXPECT_EQ(g[5].y, 150.0);
 }
 
-TEST(LowerTextWrap, TextAnchorPutsEachLineWithinTheRectangle) {
+// SVG 2, 11.4.1: the rectangle is anchored at the position, and each line within it, so each line is about the position.
+TEST(LowerTextWrap, TextAnchorPutsTheRectangleAndEachLineWithinIt) {
   Fonts f;
   auto middle = Wrapped(f, "inline-size=\"300\" text-anchor=\"middle\"", "AA BB CC");
   ASSERT_EQ(middle.size(), (size_t) 7);
-  EXPECT_EQ(middle[0].x, 15.0);  // 270 wide, in 300: 15 from the left
-  EXPECT_EQ(middle[5].x, 90.0);  // CC is 120 wide: 90 from the left
+  EXPECT_EQ(middle[0].x, -135.0);  // 270 wide
+  EXPECT_EQ(middle[5].x, -60.0);   // CC is 120 wide
   auto end = Wrapped(f, "inline-size=\"300\" text-anchor=\"end\"", "AA BB CC");
-  EXPECT_EQ(end[0].x, 30.0);
-  EXPECT_EQ(end[5].x, 180.0);
+  EXPECT_EQ(end[0].x, -270.0);
+  EXPECT_EQ(end[5].x, -120.0);
   auto start_anchor = Wrapped(f, "x=\"10\" inline-size=\"300\" text-anchor=\"end\"", "AA BB CC");
-  EXPECT_EQ(start_anchor[5].x, 190.0);  // the rectangle begins at x
+  EXPECT_EQ(start_anchor[5].x, -110.0);  // the rectangle ends at x
 }
 
 TEST(LowerTextWrap, TheLineHeightMakesTheLineBoxesAndTheHalfLeadingIsEven) {
