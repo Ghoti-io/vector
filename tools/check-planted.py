@@ -38,7 +38,7 @@
 #   PLANT_SECONDS               the time limit of one plant (default 300 and three times
 #                               what the programs take unplanted)
 #   PLANT_MEMORY                the address space of one program, in MB (default 2048)
-#   PLANT_ONLY                  a rule prefix: only those plants
+#   PLANT_ONLY                  rule prefixes, with commas between: only those plants
 #   PLANT_FILES                 comma-separated source paths: only the plants that edit one of them
 #   PLANT_BUILD_ONLY            apply and compile each plant, run nothing: to write plants quickly
 #   PLANT_ANCHORS_ONLY          only check that each plant's text is in the source exactly once
@@ -485,8 +485,9 @@ PLANTS = [
      "a use of its own ancestor is not a cycle"),
     ("T-cond", "src/codec/svg/svg_conditional.c", "  return ul == tl || tag[ul] == '-';", "  return 1;",
      "a language tag matches by any prefix"),
-    ("T-cond", "src/codec/svg/svg_conditional.c", "        ok = false; /* no extension is supported, and an empty list is false */", "        ;",
-     "an extension the library does not support evaluates true"),
+    ("T-cond", "src/codec/svg/svg_conditional.c", "    if (e == extension_count) {\n      return false;", "    if (0) {\n      return false;",
+     "an extension the caller does not name evaluates true"),
+    ("T-cond", "src/codec/svg/svg_conditional.c", "      return named > 0;", "      return named < SIZE_MAX;", "an empty requiredExtensions is true"),
     ("T-cond", "src/codec/svg/svg_conditional.c", "      if (is_switch_candidate(c->kind) && !(c->flags & GVEC_SVG_ELEMENT_COND_FALSE)) {",
      "      if (is_switch_candidate(c->kind)) {", "a switch selects a child whose conditions are false"),
     ("T-key", "src/codec/svg/svg_key.c", "  if (!id) {\n    for (int i = 0; i < 4; i++) {", "  if (0) {\n    for (int i = 0; i < 4; i++) {",
@@ -1615,9 +1616,9 @@ def main():
         print("check-planted: all %d plants name text that is in the source exactly once" % len(everything))
         return 0
     cases = list(everything)
-    only = os.environ.get("PLANT_ONLY")  # a rule prefix, to rerun the plants of one rule while writing them
+    only = os.environ.get("PLANT_ONLY")  # rule prefixes with commas between, to rerun the plants of some rules while writing them
     if only:
-        cases = [c for c in cases if c[0].startswith(only)]
+        cases = [c for c in cases if c[0].startswith(tuple(only.split(",")))]
     # A change to some files is held to the plants in those files: a comma-separated list of source paths, as the plants name them.
     files = os.environ.get("PLANT_FILES")
     if files:
