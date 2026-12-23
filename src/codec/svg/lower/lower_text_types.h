@@ -178,6 +178,7 @@ typedef struct tchar {
   bool has_x, has_y, has_dy, has_rotate;
   bool chunk_start;   ///< A textPath begins or ends before the character: a new chunk.
   bool newline;       ///< A line feed the white space keeps as a line break (a space, where the text is not wrapped).
+  bool unseen;        ///< A tab or a line feed the white space keeps: the room of a space, and nothing drawn even where the face's space has an outline.
   uint32_t tpath;     ///< One more than the textPath the character is in, or 0.
   double x, y, dx, dy;
   double rotate; ///< Degrees, about the glyph's origin.

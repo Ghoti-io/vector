@@ -1449,6 +1449,7 @@ static void add_characters_as_written(tctx * t, const char * text, size_t n, int
       /* a space: collapsed below with the white space about it */
     }
     bool newline = false;
+    const bool unseen = preserve >= 2 && (cp == '\n' || (cp == '\t' && preserve == 2)); /* elsewhere the character is turned into a space (CSS Text 4, 3) */
     if (cp == '\n' || cp == '\t' || cp == ' ') {
       newline = cp == '\n' && preserve >= 2; /* a line break, where the text is wrapped: a space where it is not */
       cp = ' ';
@@ -1473,6 +1474,7 @@ static void add_characters_as_written(tctx * t, const char * text, size_t n, int
     }
     t->chars[t->count].cp = cp;
     t->chars[t->count].newline = newline;
+    t->chars[t->count].unseen = unseen;
     t->chars[t->count].style = style;
     t->chars[t->count].has_x = t->chars[t->count].has_y = t->chars[t->count].has_dy = t->chars[t->count].has_rotate = false;
     t->chars[t->count].x = t->chars[t->count].y = t->chars[t->count].dx = t->chars[t->count].dy = t->chars[t->count].rotate = 0;
@@ -3456,7 +3458,7 @@ static GVEC_Result text_layout(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst
       /* FL: a glyph of colour pixels is a piece of its own, an image where the others are an outline run (CBDT) */
       tcolor colour;
       bool is_colour = false;
-      if (glyphs[g].face && !glyphs[g].hidden && t.styles[glyphs[g].style].visible && !glyphs[g].sideways) {
+      if (glyphs[g].face && glyphs[g].id != GFNT_GLYPH_NONE && !glyphs[g].hidden && t.styles[glyphs[g].style].visible && !glyphs[g].sideways) {
         r = color_bitmap_glyph(ctx, e, glyphs[g].face, glyphs[g].id, glyphs[g].size, glyphs[g].x, glyphs[g].y, &colour, &is_colour);
         if (r != GVEC_OK) {
           break;
@@ -3509,11 +3511,19 @@ static GVEC_Result text_layout(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst
       if (!list) {
         return GVEC_ERR_OOM;
       }
+      /* A character with nothing to draw may have no glyph: a space in a face without one, and what the line layout leaves without a glyph of its own. It
+       * stays a cell of the text (its advance, its part of the box and of a decoration), and only the run goes without it: the scene would report an id
+       * the face does not have. */
+      size_t drawn = 0;
       for (size_t k = g; k < h; k++) {
-        list[k - g].id = glyphs[k].id;
-        list[k - g].x = glyphs[k].x;
-        list[k - g].y = glyphs[k].y;
-        list[k - g].outline = NULL;
+        if (glyphs[k].id == GFNT_GLYPH_NONE) {
+          continue;
+        }
+        list[drawn].id = glyphs[k].id;
+        list[drawn].x = glyphs[k].x;
+        list[drawn].y = glyphs[k].y;
+        list[drawn].outline = NULL;
+        drawn++;
       }
       const GSHSCENE_Resource * face_resource = NULL;
       GFNT_Variation variation = {glyphs[g].coords, glyphs[g].coord_count, 0};
@@ -3527,7 +3537,7 @@ static GVEC_Result text_layout(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst
       run.face = face_resource;
       run.size = glyphs[g].size;
       run.hint_mode = GSHSCENE_HINT_NONE;
-      run.glyph_count = h - g;
+      run.glyph_count = drawn;
       run.glyphs = list;
       GSHSCENE_Result gr = gshscene_store_intern_glyph_run(ctx->store, &run, &resource);
       gshscene_resource_release(face_resource);

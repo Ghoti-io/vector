@@ -1270,6 +1270,11 @@ PLANTS += [
     ('LCL12', 'src/codec/svg/lower/lower_text.c', "  size_t k = 0;\n  while (k < n && tag[k] != '-' && tag[k] != '_') {\n    k++;\n  }\n  if (k == 2 && strncasecmp(tag, \"ja\", 2) == 0) {", "  size_t k = 0;\n  while (k < n && tag[k] != '-') {\n    k++;\n  }\n  if (k == 2 && strncasecmp(tag, \"ja\", 2) == 0) {", 'an underscore does not end the primary language subtag'),
     ('LCL13', 'src/codec/svg/lower/lower_text.c', '  return traditional_region ? GLAYINLINE_CONTENT_LANGUAGE_CHINESE_TRADITIONAL : GLAYINLINE_CONTENT_LANGUAGE_CHINESE_SIMPLIFIED;', '  (void) traditional_region;\n  return GLAYINLINE_CONTENT_LANGUAGE_CHINESE_SIMPLIFIED;', 'a Traditional region is read as Simplified Chinese'),
     ('LCL14', 'src/codec/svg/lower/lower_text.c', '    if (len == 4 && strncasecmp(sub, "Hant", 4) == 0) {\n      return GLAYINLINE_CONTENT_LANGUAGE_CHINESE_TRADITIONAL;', '    if (len == 4 && strncasecmp(sub, "Hant", 4) == 0) {\n      return GLAYINLINE_CONTENT_LANGUAGE_CHINESE_SIMPLIFIED;', 'Hant is read as Simplified Chinese'),
+    ('BL1', 'src/codec/svg/lower/lower_text.c', '        if (glyphs[k].id == GFNT_GLYPH_NONE) {', '        if (0) {', 'a glyph the face does not have is handed to the scene'),
+    ('BL2', 'src/codec/svg/lower/lower_text.c', "    const bool unseen = preserve >= 2 && (cp == '\\n' || (cp == '\\t' && preserve == 2));", '    const bool unseen = false;', 'a kept tab and a kept line feed draw the outline of the space'),
+    ('BL2', 'src/codec/svg/lower/lower_text.c', "    const bool unseen = preserve >= 2 && (cp == '\\n' || (cp == '\\t' && preserve == 2));", "    const bool unseen = preserve != 0 && (cp == '\\n' || cp == '\\t');", 'a tab that is turned into a space does not draw the outline of the space'),
+    ('BL3', 'src/codec/svg/lower/lower_text_shape.c', "        out->id = t->chars[ch].unseen || (pg->glyph == 0 && layout_character(t->chars[ch].cp, false) == ' ')", '        out->id = t->chars[ch].unseen', 'a space no font has is drawn as the box of a missing glyph'),
+    ('BL4', 'src/codec/svg/lower/lower_text_shape.c', '    for (size_t away = 0; blank && face_count == 0 && away < NEIGHBOR_REACH; away++) {', '    for (size_t away = NEIGHBOR_REACH; blank && face_count == 0 && away < NEIGHBOR_REACH; away++) {', 'a span of spaces that no font has is refused, and its room is lost'),
 ]
 
 
@@ -1281,7 +1286,7 @@ TEXT_DIFF_PLANTS = [
     ("TF1", TS, "        ox += t->chars[ch].dx;\n        oy += t->chars[ch].dy;\n        t->chars[ch].dx = t->chars[ch].dy = 0;",
      "        ox += t->chars[ch].dx + 0.25;\n        oy += t->chars[ch].dy;\n        t->chars[ch].dx = t->chars[ch].dy = 0;",
      "every glyph of a chunk is a quarter unit to the right of where the pen is"),
-    ("TF1", TX, "        list[k - g].x = glyphs[k].x;", "        list[k - g].x = glyphs[k].x + 0.125;",
+    ("TF1", TX, "        list[drawn].x = glyphs[k].x;", "        list[drawn].x = glyphs[k].x + 0.125;",
      "a glyph is put in the scene an eighth of a unit from where the layout placed it"),
     ("TF2", TS, "        t->chars[ch].dx = t->chars[ch].dy = 0; /* A character shaped into several glyphs moves the pen once. */",
      "        t->chars[ch].dx = t->chars[ch].dy = 0; /* A character shaped into several glyphs moves the pen once. */\n        if (g + 1 == run->glyph_count && run->glyph_count > 3) {\n          (*glyph_count)--;\n          continue;\n        }",
@@ -1524,7 +1529,7 @@ def text_controls(h, limit):
     kept = "".join(l + "\n" for l in real.splitlines() if not (len(l.split("\t")) > 1 and l.split("\t")[1].split(".")[0] in ("pg", "T0/pg")))
     with open(accepted, "w") as f:
         f.write(kept + "*\tpg\tTF\tany\tthe planted scene shift, accepted\t2026-12-01\n")
-    shift = [(TX, "        list[k - g].x = glyphs[k].x;", "        list[k - g].x = glyphs[k].x + 0.125;")]
+    shift = [(TX, "        list[drawn].x = glyphs[k].x;", "        list[drawn].x = glyphs[k].x + 0.125;")]
     wrong = []
     for name, edits, classify, expect_pass, what in (
             ("control", [], None, True, "the unplanted library passes the text-diff gate"),

@@ -617,7 +617,9 @@ the text (`lower_text_shape.c`) and keeps what is SVG's: the `dx` and `dy` of a 
 the order they are drawn; the baseline a run is set on (`dominant-baseline`, `alignment-baseline` and the shifts, from the run's own face); a glyph's cell; the turn
 of a glyph in vertical text and of a mark with its base; the chunk's `text-anchor`, `textLength`, `textPath`, the decorations, the emphasis marks and the paint. The
 characters the layout would end a line at are given to it as a space (U+000A, U+000D, U+2028, U+2029, and the tab) or as U+FFFE, which every face draws as its
-missing-glyph box (U+000B, U+000C, U+0085: CSS Text 3 shows a control as a glyph), so that the one line stays one; a character of size 0 is not in the paragraph, takes no room and draws
+missing-glyph box (U+000B, U+000C, U+0085: CSS Text 3 shows a control as a glyph), so that the one line stays one. A tab or a line feed that `white-space` keeps
+takes the room of a space and has no glyph (`GFNT_GLYPH_NONE`), so nothing is drawn for it where the face's space has an outline; a space no font given has takes the
+advance of the missing-glyph box of the text's face, and the box is not drawn, as in Firefox. Such a character stays in the text's box and under its decorations; a character of size 0 is not in the paragraph, takes no room and draws
 nothing; a span none of whose faces has its characters, or that needs more than sixteen, is reported and left out. The limits are the lowering's own where it sets them
 (`TEXT_CHARACTERS_MAX` characters of text, four glyphs for each character, checked on what goes in and on what comes out) and the layout's where it does: a
 paragraph whose sizes are further apart than the layout's range (a span about 16,384 to 32,768 times smaller than its largest cannot be told from nothing on the layout's grid), or
@@ -1106,7 +1108,7 @@ first line out) takes room from the edge the direction starts at, which the layo
 break) is aligned by `text-align-last` (`auto` is `start` when the text is justified). `justify` shares what a line has left over among the places the layout's `text-justify` names (a word separator,
 the no-break space included; between two characters of a script written without spaces; every character for `inter-character`; none for `none`); a line with no such place is left as it
 is, and so is one that overflows. The room is the glyph's `trail`, the spacing after it. Not done: `hyphens: auto` (it needs a dictionary of hyphenation patterns for each language, and the suite has none: a
-decision about data, so it is `manual` until then). `tab-size` has no effect, as in Chromium, where a tab in SVG text is one space whatever the property says (probed).
+decision about data, so it is `manual` until then). `tab-size` has no effect, as in Chromium, where a tab in SVG text is one space whatever the property says (probed; Firefox 162 advances it to a stop).
 
 **Not done, and why.** `audio`, `video`, `canvas` and `iframe` as SVG-namespace elements are not drawn by browsers either: in Chromium each is an unknown `SVGElement` with a 0 by 0 box that paints nothing, whatever its `x`, `y`, `width`, `height` or `poster`; the lowering matches that (it draws nothing and reports the element as embedded content that is not rendered). The HTML elements of those names inside a `foreignObject` are the callback's.
 `text-overflow` has no effect on SVG text.

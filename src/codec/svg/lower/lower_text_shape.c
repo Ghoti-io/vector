@@ -217,6 +217,9 @@ static void spacing_of(const tstyle * st, GLAYINLINE_TextSpacingValues * out) {
   }
 }
 
+/* How far from a run of spaces its face is looked for, when no font has a space. */
+#define NEIGHBOR_REACH 64
+
 /* The span of the paragraph layout for the characters of one element's style. */
 static GVEC_Result span_of(tctx * t, const GVEC_Svg_Element * e, size_t first, size_t last, const tstyle * st, bool spaced, bool lined, uint32_t only_cp, GLAYINLINE_TextStyle * out, bool * kept) {
   gvec_lw_ctx * ctx = t->lw;
@@ -289,6 +292,32 @@ static GVEC_Result span_of(tctx * t, const GVEC_Svg_Element * e, size_t first, s
     }
     faces[j] = fk;
     ranks[j] = rk;
+  }
+  if (face_count == 0) {
+    /* No font given has a space, and the characters are only that. A space needs no glyph to take its room, and the strut of a line is the text's font
+     * whatever it maps (CSS Inline 3): the face is the one of the nearest other character of the text. */
+    bool blank = true;
+    for (size_t i = first; !only_cp && i < last; i++) {
+      blank = blank && layout_character(t->chars[i].cp, false) == ' ';
+    }
+    blank = blank && (!only_cp || only_cp == ' ');
+    for (size_t away = 0; blank && face_count == 0 && away < NEIGHBOR_REACH; away++) {
+      const size_t beside[2] = {last + away < t->count ? last + away : SIZE_MAX, away < first ? first - 1 - away : SIZE_MAX};
+      for (size_t b = 0; b < 2 && face_count == 0; b++) {
+        if (beside[b] == SIZE_MAX || layout_character(t->chars[beside[b]].cp, false) == ' ') {
+          continue;
+        }
+        const GFNT_Face * face = NULL;
+        bool found;
+        GVEC_Result r = gvec_lw_font_face(ctx, st->families, st->family_count, st->weight, st->italic, st->width, t->chars[beside[b]].cp, st->language, &face, &found, NULL);
+        if (r != GVEC_OK) {
+          return r;
+        }
+        if (found) {
+          faces[face_count++] = face;
+        }
+      }
+    }
   }
   if (face_count == 0) {
     *kept = false;
@@ -755,7 +784,8 @@ GVEC_Result gvec_lw_text_para_glyphs(tctx * t, const tpara * p, const GLAYINLINE
         out->face = run->face;
         out->coords = coords;
         out->coord_count = coord_count;
-        out->id = pg->glyph;
+        /* A kept tab or line feed is an advance and not a glyph (CSS Text 3, 4.1.2), and a space is never drawn as the box of a missing glyph. */
+        out->id = t->chars[ch].unseen || (pg->glyph == 0 && layout_character(t->chars[ch].cp, false) == ' ') ? GFNT_GLYPH_NONE : pg->glyph;
         out->style = t->chars[ch].style;
         out->ch = ch;
         if (run->combined) {
