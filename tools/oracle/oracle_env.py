@@ -66,7 +66,8 @@ def pins():
 
 
 def _have_image(image):
-    return subprocess.run([ENGINE, "image", "exists", image],
+    # `image inspect` is what both podman and docker have; `image exists` is podman's alone.
+    return subprocess.run([ENGINE, "image", "inspect", image],
                           capture_output=True).returncode == 0
 
 
