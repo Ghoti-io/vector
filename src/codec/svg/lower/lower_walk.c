@@ -2610,8 +2610,8 @@ GVEC_Result gvec_lw_sheets(gvec_lw_ctx * ctx) {
 
 /* The `background-color` of the root element is the color of the viewport (CSS Backgrounds 3, 2.11.2: the root's background is the canvas's; the browsers
  * paint a standalone document's so): a fill of the whole viewport, under everything the document draws. Other elements' backgrounds are boxes of CSS
- * layout, which SVG does not have, and `background-image` is not painted. */
-static GVEC_Result lw_background(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * root, const GVEC_Svg_Element * root_element) {
+ * layout, which SVG does not have. */
+static GVEC_Result lw_background_color(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * root, const GVEC_Svg_Element * root_element, double width, double height) {
   GVEC_Svg_Style_Value v;
   bool usable;
   GVEC_Result r = gvec_lw_read_property(ctx, root, GVEC_SVG_PROP_BACKGROUND_COLOR, GVEC_LOWER_STYLE, &v, &usable);
@@ -2630,11 +2630,6 @@ static GVEC_Result lw_background(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * ro
   gvec_lw_paint_decision decision;
   r = gvec_lw_paint_of(ctx, root, &given, 1.0, &paint, &decision);
   if (r != GVEC_OK || decision != GVEC_LW_PAINT_DRAW) {
-    return r;
-  }
-  double width, height;
-  r = gvec_lw_root_size(ctx, &width, &height);
-  if (r != GVEC_OK || !(width > 0) || !(height > 0) || width - width != 0 || height - height != 0) {
     return r;
   }
   gvec_lw_geometry geometry;
@@ -2663,6 +2658,23 @@ static GVEC_Result lw_background(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * ro
     return GVEC_ERR_OOM;
   }
   return gvec_lw_attach(ctx, &ctx->root, node);
+}
+
+/* The root's background: its color, and the images over it, positioned in the viewport. */
+static GVEC_Result lw_background(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * root, const GVEC_Svg_Element * root_element) {
+  double width, height;
+  GVEC_Result r = gvec_lw_root_size(ctx, &width, &height);
+  if (r != GVEC_OK || !(width > 0) || !(height > 0) || width - width != 0 || height - height != 0) {
+    return r;
+  }
+  if ((r = lw_background_color(ctx, root, root_element, width, height)) != GVEC_OK) {
+    return r;
+  }
+  GSHGEOM_Bounds box;
+  memset(&box, 0, sizeof box);
+  box.max.x = width;
+  box.max.y = height;
+  return gvec_lw_background_layers(ctx, root, &box, &ctx->root);
 }
 
 GVEC_Result gvec_lw_walk(gvec_lw_ctx * ctx) {

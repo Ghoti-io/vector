@@ -162,6 +162,7 @@
 #define gvec_lw_append_pair GHOTIIO_VECTOR(gvec_lw_append_pair)
 #define gvec_lw_attach GHOTIIO_VECTOR(gvec_lw_attach)
 #define gvec_lw_author_length GHOTIIO_VECTOR(gvec_lw_author_length)
+#define gvec_lw_background_layers GHOTIIO_VECTOR(gvec_lw_background_layers)
 #define gvec_lw_basic_shape GHOTIIO_VECTOR(gvec_lw_basic_shape)
 #define gvec_lw_begin GHOTIIO_VECTOR(gvec_lw_begin)
 #define gvec_lw_begin_in GHOTIIO_VECTOR(gvec_lw_begin_in)

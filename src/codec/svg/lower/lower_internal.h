@@ -623,6 +623,9 @@ GVEC_INTERNAL_API GVEC_Result gvec_lw_mask_of_element(gvec_lw_ctx * ctx, const G
  */
 GVEC_INTERNAL_API GVEC_Result gvec_lw_mask_layers(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * masked, const GSHGEOM_Map * local, gvec_lw_mask_state * state, const GSHSCENE_Resource ** out);
 
+/** The `background-image` layers of the root element, positioned in `box` and clipped to it, attached to `parent` (lower_mask_layers.c). */
+GVEC_INTERNAL_API GVEC_Result gvec_lw_background_layers(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * root, const GSHGEOM_Bounds * box, gvec_lw_node * parent);
+
 /**
  * The soft mask of an element's `mask` (lower_mask.c): a group of the waist that names the mask, to draw the element under. The mask's
  * picture is the content of the `mask` element in the element's own space (`frame`, the element's transform included) clipped to the

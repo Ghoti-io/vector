@@ -1090,9 +1090,10 @@ primary language subtag `ja` is Japanese and `ko` Korean, and `zh` is Traditiona
 otherwise (the script `Hans`, any other region, none); the subtags are compared without regard to case, `_` is read as `-`, nothing after a singleton is a script or a region, and a tag whose primary
 subtag is any other (`kok`, which begins with the letters of Korean, among them) gives none. Each span has its own, so the two marks of a pair are each classed by the language of the span they are in.
 
-**S15 The root's background.** The `background-color` of the root element (the `background` shorthand sets it; `background-image` is not painted) is a fill of the whole viewport,
+**S15 The root's background.** The `background-color` of the root element (the `background` shorthand sets it) is a fill of the whole viewport,
 the first item of the drawing, in the viewport's own space whatever the `viewBox` says. Browsers paint it for a standalone document, as the canvas's background (CSS Backgrounds 3, 2.11.2);
-a document that says nothing, or `transparent`, adds nothing, so the caller still composites it as it likes. The background of any other element is a box of CSS layout, which SVG does not have.
+a document that says nothing, or `transparent`, adds nothing, so the caller still composites it as it likes. The layers of `background-image` are over it, positioned in the viewport and clipped to it, by the code of the mask layers (S16);
+the root has no border and no padding here, so every `background-origin` and `background-clip` is that box, and a `background-blend-mode` other than `normal` is refused by name. The background of any other element is a box of CSS layout, which SVG does not have.
 
 **S16 `mask` layers.** A `mask` that is not one `url()` of a `mask` element is a list of layers (CSS Masking 1): each is `none`, a `url()` of an image (a raster, or an SVG document, read as an
 `image` is, under the same resource policy), a `url()` of a `mask` element of this document, or a CSS gradient (`linear-gradient`, `radial-gradient` and their `repeating-` forms; stops with

@@ -1,7 +1,7 @@
 /**
  * @file
  *
- * The background of the root element: its `background-color` is the color of the whole viewport, drawn under everything else.
+ * The background of the root element: its `background-color` is the color of the whole viewport and its `background-image` layers are over it, under everything else.
  */
 
 #include <ghoti.io/shape-scene/resource.h>
@@ -70,6 +70,52 @@ TEST(LowerBackground, CurrentColorIsTheForeground) {
   LowerSvg(Doc("style=\"background-color: currentcolor\""), l);
   ASSERT_GE(l.Items(), (size_t) 2);
   EXPECT_EQ(l.Item(0).paint.kind, GSHSCENE_PAINT_FOREGROUND);
+}
+
+namespace {
+/** The boxes of the picture's gradient and image fills, in the order they are drawn: "x,y WxH" each. */
+void Tiles(const Lowered & l, std::string & out) {
+  for (size_t i = 0; i < l.Items(); i++) {
+    const GSHSCENE_Item item = l.Item(i);
+    if (item.kind != GSHSCENE_ITEM_FILL || item.paint.kind == GSHSCENE_PAINT_SOLID) {
+      continue;
+    }
+    GSHGEOM_Bounds box;
+    box.empty = 1;
+    EXPECT_EQ(gshgeom_path_bounds(gshscene_resource_path(item.resource), &box), GSHGEOM_OK);
+    char text[96];
+    std::snprintf(text, sizeof text, "%g,%g %gx%g;", box.min.x, box.min.y, box.max.x - box.min.x, box.max.y - box.min.y);
+    out += text;
+  }
+}
+}  // namespace
+
+// The layers of `background-image` are over the color, the first the topmost, positioned in the viewport and not in the viewBox.
+TEST(LowerBackground, TheImagesOfTheRootAreDrawnOverItsColor) {
+  const std::string png = "url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAACCAIAAADwyuo0AAAAD0lEQVR42mNgYPiPhJA4AF+6B/nwq1KlAAAAAElFTkSuQmCC)", gradient = "linear-gradient(red, blue)";
+  struct Case {
+    std::string style, tiles;
+  } cases[] = {
+      {"background-image: " + gradient, "0,0 100x50;"},
+      {"background: lime " + gradient + " no-repeat 10px 100% / 20px 10px", "10,40 20x10;"},
+      {"background: " + gradient + " repeat-x right 10px top 5px / 50px 10px", "-10,5 50x10;40,5 50x10;90,5 50x10;"},
+      {"background: " + gradient + " no-repeat 1px 2px / 3px 4px, " + gradient + " no-repeat 5px 6px / 7px 8px", "5,6 7x8;1,2 3x4;"},
+      {"background: " + png + " no-repeat 10px 20px", "10,20 4x2;"},
+      {"background: " + png + " no-repeat center / contain", "0,0 100x50;"},
+      {"background: url(#g) lime", ""},
+      {"background: none lime", ""},
+  };
+  for (const Case & c : cases) {
+    Lowered l;
+    LowerSvg(Doc("viewBox=\"0 0 10 5\" style=\"" + c.style + "\""), l);
+    std::string tiles;
+    Tiles(l, tiles);
+    EXPECT_EQ(tiles, c.tiles) << c.style;
+    EXPECT_EQ(l.Refusals(), (size_t) 0) << c.style << (l.by_list.count ? l.by_list.items[0].message : "");
+  }
+  Lowered blended;
+  LowerSvg(Doc("style=\"background: " + gradient + "; background-blend-mode: multiply\""), blended);
+  EXPECT_EQ(blended.Refusals(), (size_t) 1);
 }
 
 int main(int argc, char ** argv) {

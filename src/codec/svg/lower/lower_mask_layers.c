@@ -422,7 +422,7 @@ static GVEC_Result read_stops(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst,
       positions++;
     }
     if (out->count + 1 > STOPS_MAX) {
-      return gvec_lw_refuse(ctx, e, GVEC_LOWER_LIMIT, "a gradient of a mask has more stops than the lowering keeps");
+      return gvec_lw_refuse(ctx, e, GVEC_LOWER_LIMIT, "a gradient of a mask or a background has more stops than the lowering keeps");
     }
     out->stops[out->count].color = paint;
     out->position[out->count] = positions ? fraction_given : 0;
@@ -580,8 +580,23 @@ static bool position_value(const span * t, size_t n, amount out[2]) {
     out[1] = place[1];
     return true;
   }
-  /* three or four values: the cascade writes an offset from a far edge as a `calc()`, so a keyword with an offset does not arrive, and browsers refuse the three-value forms */
-  return false;
+  /* Four values: an offset from an edge for each axis, in either order (the two longhands of `background-position` are computed so). The three-value forms
+   * are refused, as in the browsers; the cascade writes a `mask-position` with an offset from a far edge as a `calc()`. */
+  if (n != 4) {
+    return false;
+  }
+  const int first = kind[0] == LEFT || kind[0] == RIGHT ? 0 : 2;
+  for (int a = 0; a < 2; a++) {
+    const int at = a == 0 ? first : 2 - first;
+    const bool far_edge = kind[at] == (a == 0 ? RIGHT : BOTTOM);
+    if ((!far_edge && kind[at] != (a == 0 ? LEFT : TOP)) || kind[at + 1] != VALUE) {
+      return false;
+    }
+    const amount v = value[at + 1];
+    const amount percent = {3, v.kind == 1 ? 0 : v.v, v.kind == 1 ? v.v : v.len};
+    out[a] = far_edge ? (amount) {3, 100 - percent.v, -percent.len} : v;
+  }
+  return true;
 }
 
 /* A position of a gradient's center, in a box of `w` by `h` (a percentage is of the box). */
@@ -851,7 +866,7 @@ static GVEC_Result make_gradient(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * in
   span args[STOPS_MAX + 2];
   size_t count = split(inner, false, args, STOPS_MAX + 2);
   if (count > STOPS_MAX + 1) {
-    return gvec_lw_refuse(ctx, e, GVEC_LOWER_LIMIT, "a gradient of a mask has more stops than the lowering keeps");
+    return gvec_lw_refuse(ctx, e, GVEC_LOWER_LIMIT, "a gradient of a mask or a background has more stops than the lowering keeps");
   }
   if (count < 2) {
     return GVEC_OK;
@@ -1192,7 +1207,7 @@ static GVEC_Result rect_node(gvec_lw_ctx * ctx, const GVEC_Svg_Element * e, cons
     return r;
   }
   if (geometry != GVEC_LW_GEOMETRY_PATH) {
-    return gvec_lw_refuse(ctx, e, GVEC_LOWER_LIMIT, "a tile of a mask is past the range the waist can carry");
+    return gvec_lw_refuse(ctx, e, GVEC_LOWER_LIMIT, "a tile of a mask or a background is past the range the waist can carry");
   }
   r = new_node(ctx, e, GVEC_LW_FILL, GVEC_LW_ROLE_MASK_TILE, salt, out);
   if (r != GVEC_OK) {
@@ -1289,12 +1304,15 @@ static GVEC_Result load_source(gvec_lw_ctx * ctx, const GVEC_Svg_Element * e, sp
   *state = 1;
   /* url("...") with the quotes the engine's serialisation gives it */
   if (!starts(url, "url(") || url.n < 7 || url.p[url.n - 1] != ')') {
-    return refuse_layer(ctx, e, "a mask image that is not a url, a gradient or none is not lowered");
+    return refuse_layer(ctx, e, "a mask or background image that is not a url, a gradient or none is not lowered");
   }
   span inner = trim((span) {url.p + 4, url.n - 5});
   if (inner.n >= 2 && (inner.p[0] == '"' || inner.p[0] == '\'') && inner.p[inner.n - 1] == inner.p[0]) {
     inner.p++;
     inner.n -= 2;
+  }
+  else if (inner.n && (inner.p[0] == '"' || inner.p[0] == '\'')) {
+    return refuse_layer(ctx, e, "a mask or background image whose url has modifiers is not lowered");
   }
   char * text = gvec_arena_alloc(&ctx->arena, inner.n + 1, 1);
   if (!text) {
@@ -1377,7 +1395,7 @@ static GVEC_Result layer_art(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * masked
     return GVEC_OK;
   }
   if (ax.count > TILES_MAX || ay.count > TILES_MAX || ax.count * ay.count > TILES_MAX) {
-    return gvec_lw_refuse(ctx, e, GVEC_LOWER_LIMIT, "a mask image is repeated more times than the lowering draws");
+    return gvec_lw_refuse(ctx, e, GVEC_LOWER_LIMIT, "a mask or background image is repeated more times than the lowering draws");
   }
   /* The clip to the painting area, around the tiles. */
   gvec_lw_geometry geometry;
@@ -1387,7 +1405,7 @@ static GVEC_Result layer_art(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * masked
     return r;
   }
   if (geometry != GVEC_LW_GEOMETRY_PATH) {
-    return gvec_lw_refuse(ctx, e, GVEC_LOWER_LIMIT, "the box of a mask is past the range the waist can carry");
+    return gvec_lw_refuse(ctx, e, GVEC_LOWER_LIMIT, "the box of a mask or a background is past the range the waist can carry");
   }
   gvec_lw_node * clip;
   r = new_node(ctx, e, GVEC_LW_CLIP, GVEC_LW_ROLE_MASK_LAYER, (uint64_t) index * 2 + 1, &clip);
@@ -1407,7 +1425,7 @@ static GVEC_Result layer_art(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * masked
       return r;
     }
     if (!read) {
-      return refuse_layer(ctx, e, "a gradient of a mask that this does not read (a color it does not know, or a gradient this grammar does not say) is not lowered");
+      return refuse_layer(ctx, e, "a gradient of a mask or a background that this does not read (a color it does not know, or a gradient this grammar does not say) is not lowered");
     }
   }
   uint32_t magnify = 0, minify = 0;
@@ -1428,7 +1446,7 @@ static GVEC_Result layer_art(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * masked
         GSHSCENE_Gradient at = gradient;
         GSHGEOM_Map shift;
         if (gshgeom_map_translate(2, x, y, 0, &shift) != GSHGEOM_OK || !gvec_lw_compose(&shift, &gradient.map, &at.map)) {
-          return gvec_lw_refuse(ctx, e, GVEC_LOWER_LIMIT, "a gradient of a mask is past the range the waist can carry");
+          return gvec_lw_refuse(ctx, e, GVEC_LOWER_LIMIT, "a gradient of a mask or a background is past the range the waist can carry");
         }
         if (gradient.kind == GSHSCENE_GRADIENT_LINEAR || gradient.kind == GSHSCENE_GRADIENT_SWEEP) {
           at.map = shift; /* the line, or the center, is in the tile's own coordinates */
@@ -1439,7 +1457,7 @@ static GVEC_Result layer_art(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * masked
           return GVEC_ERR_OOM;
         }
         if (sr != GSHSCENE_OK) {
-          return gvec_lw_refuse(ctx, e, GVEC_LOWER_LIMIT, "a gradient of a mask is past what the waist can carry");
+          return gvec_lw_refuse(ctx, e, GVEC_LOWER_LIMIT, "a gradient of a mask or a background is past what the waist can carry");
         }
         r = gvec_lw_hold(ctx, resource);
         if (r != GVEC_OK) {
@@ -1455,7 +1473,7 @@ static GVEC_Result layer_art(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * masked
       else if (image.resource) {
         GSHGEOM_Map place, shift, scale, map;
         if (gshgeom_map_translate(2, x, y, 0, &shift) != GSHGEOM_OK || gshgeom_map_scale(2, tw / pixel_w, th / pixel_h, 1, &scale) != GSHGEOM_OK || !gvec_lw_compose(&shift, &scale, &place)) {
-          return gvec_lw_refuse(ctx, e, GVEC_LOWER_LIMIT, "a mask image's map is past the range the waist can carry");
+          return gvec_lw_refuse(ctx, e, GVEC_LOWER_LIMIT, "a mask or background image's map is past the range the waist can carry");
         }
         map = place;
         GSHSCENE_Paint paint;
@@ -1478,7 +1496,7 @@ static GVEC_Result layer_art(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * masked
       else if (image.svg) {
         GSHGEOM_Map shift, scale, placed;
         if (gshgeom_map_translate(2, x, y, 0, &shift) != GSHGEOM_OK || gshgeom_map_scale(2, tw / pixel_w, th / pixel_h, 1, &scale) != GSHGEOM_OK || !gvec_lw_compose(&shift, &scale, &placed)) {
-          return gvec_lw_refuse(ctx, e, GVEC_LOWER_LIMIT, "a mask image's map is past the range the waist can carry");
+          return gvec_lw_refuse(ctx, e, GVEC_LOWER_LIMIT, "a mask or background image's map is past the range the waist can carry");
         }
         r = gvec_lw_svg_image_node(ctx, e, local, &image, &placed, &node);
       }
@@ -2104,37 +2122,32 @@ static GVEC_Result image_function(gvec_lw_ctx * ctx, span text, span * out, doub
   return GVEC_OK;
 }
 
-static GVEC_Result parse_layers(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * masked, layer * layers, size_t * count, bool * ok) {
+/* The properties that say the layers: of a mask, or of the root's background. GVEC_SVG_PROP_COUNT for one there is none of. */
+typedef struct layer_lists {
+  GVEC_Svg_Property image, mode, repeat, position, position_y, size, composite, origin, clip, border;
+} layer_lists;
+
+static const layer_lists mask_lists = {GVEC_SVG_PROP_MASK, GVEC_SVG_PROP_MASK_MODE, GVEC_SVG_PROP_MASK_REPEAT, GVEC_SVG_PROP_MASK_POSITION, GVEC_SVG_PROP_COUNT,
+    GVEC_SVG_PROP_MASK_SIZE, GVEC_SVG_PROP_MASK_COMPOSITE, GVEC_SVG_PROP_MASK_ORIGIN, GVEC_SVG_PROP_MASK_CLIP, GVEC_SVG_PROP_MASK_BORDER_SOURCE};
+static const layer_lists background_lists = {GVEC_SVG_PROP_BACKGROUND_IMAGE, GVEC_SVG_PROP_COUNT, GVEC_SVG_PROP_BACKGROUND_REPEAT,
+    GVEC_SVG_PROP_BACKGROUND_POSITION_X, GVEC_SVG_PROP_BACKGROUND_POSITION_Y, GVEC_SVG_PROP_BACKGROUND_SIZE, GVEC_SVG_PROP_COUNT, GVEC_SVG_PROP_BACKGROUND_ORIGIN,
+    GVEC_SVG_PROP_BACKGROUND_CLIP, GVEC_SVG_PROP_COUNT};
+
+static GVEC_Result parse_layers(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * masked, const layer_lists * lists, layer * layers, size_t * count, bool * ok) {
   const GVEC_Svg_Element * e = gvec_svg_instance_element(masked);
   *ok = false;
-  span images, modes, repeats, positions, sizes, composites, origins, clips, border;
-  GVEC_Result r = text_of(ctx, masked, GVEC_SVG_PROP_MASK, &images);
-  if (r == GVEC_OK) {
-    r = text_of(ctx, masked, GVEC_SVG_PROP_MASK_MODE, &modes);
-  }
-  if (r == GVEC_OK) {
-    r = text_of(ctx, masked, GVEC_SVG_PROP_MASK_REPEAT, &repeats);
-  }
-  if (r == GVEC_OK) {
-    r = text_of(ctx, masked, GVEC_SVG_PROP_MASK_POSITION, &positions);
-  }
-  if (r == GVEC_OK) {
-    r = text_of(ctx, masked, GVEC_SVG_PROP_MASK_SIZE, &sizes);
-  }
-  if (r == GVEC_OK) {
-    r = text_of(ctx, masked, GVEC_SVG_PROP_MASK_COMPOSITE, &composites);
-  }
-  if (r == GVEC_OK) {
-    r = text_of(ctx, masked, GVEC_SVG_PROP_MASK_ORIGIN, &origins);
-  }
-  if (r == GVEC_OK) {
-    r = text_of(ctx, masked, GVEC_SVG_PROP_MASK_CLIP, &clips);
-  }
-  if (r == GVEC_OK) {
-    r = text_of(ctx, masked, GVEC_SVG_PROP_MASK_BORDER_SOURCE, &border);
-  }
-  if (r != GVEC_OK) {
-    return r;
+  span images, modes, repeats, positions, verticals, sizes, composites, origins, clips, border;
+  const struct {
+    GVEC_Svg_Property property;
+    span * text;
+  } read[] = {{lists->image, &images}, {lists->mode, &modes}, {lists->repeat, &repeats}, {lists->position, &positions}, {lists->position_y, &verticals},
+      {lists->size, &sizes}, {lists->composite, &composites}, {lists->origin, &origins}, {lists->clip, &clips}, {lists->border, &border}};
+  GVEC_Result r;
+  for (size_t i = 0; i < sizeof read / sizeof *read; i++) {
+    *read[i].text = (span) {"", 0};
+    if (read[i].property != GVEC_SVG_PROP_COUNT && (r = text_of(ctx, masked, read[i].property, read[i].text)) != GVEC_OK) {
+      return r;
+    }
   }
   layer border_layer;
   bool has_border = false;
@@ -2146,16 +2159,16 @@ static GVEC_Result parse_layers(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * mas
     *ok = false;
     has_border = true;
   }
-  span image_list[LAYERS_MAX + 1], mode_list[LAYERS_MAX + 1], repeat_list[LAYERS_MAX + 1], position_list[LAYERS_MAX + 1], size_list[LAYERS_MAX + 1],
+  span image_list[LAYERS_MAX + 1], mode_list[LAYERS_MAX + 1], repeat_list[LAYERS_MAX + 1], position_list[LAYERS_MAX + 1], vertical_list[LAYERS_MAX + 1], size_list[LAYERS_MAX + 1],
       composite_list[LAYERS_MAX + 1], origin_list[LAYERS_MAX + 1], clip_list[LAYERS_MAX + 1];
   const size_t n = split(trim(images), false, image_list, LAYERS_MAX + 1);
   if (n == 0 || n > LAYERS_MAX) {
-    return n ? gvec_lw_refuse(ctx, e, GVEC_LOWER_LIMIT, "the mask has more layers than the lowering keeps") : GVEC_OK;
+    return n ? gvec_lw_refuse(ctx, e, GVEC_LOWER_LIMIT, "the mask or the background has more layers than the lowering keeps") : GVEC_OK;
   }
   size_t nm = split(trim(modes), false, mode_list, LAYERS_MAX + 1), nr = split(trim(repeats), false, repeat_list, LAYERS_MAX + 1),
          np = split(trim(positions), false, position_list, LAYERS_MAX + 1), ns = split(trim(sizes), false, size_list, LAYERS_MAX + 1),
          nc = split(trim(composites), false, composite_list, LAYERS_MAX + 1), no = split(trim(origins), false, origin_list, LAYERS_MAX + 1),
-         nk = split(trim(clips), false, clip_list, LAYERS_MAX + 1);
+         nk = split(trim(clips), false, clip_list, LAYERS_MAX + 1), nv = split(trim(verticals), false, vertical_list, LAYERS_MAX + 1);
   nm = nm > LAYERS_MAX ? LAYERS_MAX : nm;
   nr = nr > LAYERS_MAX ? LAYERS_MAX : nr;
   np = np > LAYERS_MAX ? LAYERS_MAX : np;
@@ -2163,6 +2176,7 @@ static GVEC_Result parse_layers(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * mas
   nc = nc > LAYERS_MAX ? LAYERS_MAX : nc;
   no = no > LAYERS_MAX ? LAYERS_MAX : no;
   nk = nk > LAYERS_MAX ? LAYERS_MAX : nk;
+  nv = nv > LAYERS_MAX ? LAYERS_MAX : nv;
   for (size_t i = 0; i < n; i++) {
     layer * l = &layers[i];
     memset(l, 0, sizeof *l);
@@ -2178,7 +2192,7 @@ static GVEC_Result parse_layers(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * mas
         return pr;
       }
       if (!picked) {
-        return refuse_layer(ctx, e, "an image-set() or image() of a mask that this does not read is not lowered");
+        return refuse_layer(ctx, e, "an image-set() or image() of a mask or a background that this does not read is not lowered");
       }
       l->kind = LAYER_IMAGE;
     }
@@ -2190,7 +2204,7 @@ static GVEC_Result parse_layers(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * mas
       l->kind = LAYER_GRADIENT;
     }
     else {
-      return refuse_layer(ctx, e, "a mask image that is not a url, a gradient or none is not lowered");
+      return refuse_layer(ctx, e, "a mask or background image that is not a url, a gradient or none is not lowered");
     }
     span mode = trim(entry(mode_list, nm, i));
     l->named_mode = is(mode, "alpha") ? 1 : is(mode, "luminance") ? 2 : 0;
@@ -2202,13 +2216,16 @@ static GVEC_Result parse_layers(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * mas
       span w = rn == 1 ? rep[0] : a < rn ? rep[a] : rep[0];
       l->repeat[a] = is(w, "repeat") ? 0 : is(w, "no-repeat") ? 1 : is(w, "space") ? 2 : is(w, "round") ? 3 : -1;
       if (l->repeat[a] < 0) {
-        return refuse_layer(ctx, e, "a mask-repeat that this does not read is not lowered");
+        return refuse_layer(ctx, e, "a mask-repeat or background-repeat that this does not read is not lowered");
       }
     }
     span pos[5];
     size_t pn = split(trim(entry(position_list, np, i)), true, pos, 5);
+    if (nv) {
+      pn += split(trim(entry(vertical_list, nv, i)), true, pos + pn, pn < 5 ? 5 - pn : 0);
+    }
     if (pn == 0 || pn > 4 || !position_value(pos, pn, l->position)) {
-      return refuse_layer(ctx, e, "a mask-position that is not a CSS position is not lowered");
+      return refuse_layer(ctx, e, "a mask-position or background-position that is not a CSS position is not lowered");
     }
     span size = trim(entry(size_list, ns, i));
     if (is(size, "contain")) {
@@ -2221,7 +2238,7 @@ static GVEC_Result parse_layers(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * mas
       span parts[3];
       size_t sn = split(size, true, parts, 3);
       if (sn == 0 || sn > 2) {
-        return refuse_layer(ctx, e, "a mask-size that this does not read is not lowered");
+        return refuse_layer(ctx, e, "a mask-size or background-size that this does not read is not lowered");
       }
       for (size_t a = 0; a < 2; a++) {
         span part = a < sn ? parts[a] : (span) {"auto", 4};
@@ -2232,7 +2249,7 @@ static GVEC_Result parse_layers(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * mas
           double v;
           bool percent;
           if (!length_or_percent(part, &v, &percent) || v < 0) {
-            return refuse_layer(ctx, e, "a mask-size that is not a length, a percentage or auto is not lowered");
+            return refuse_layer(ctx, e, "a mask-size or background-size that is not a length, a percentage or auto is not lowered");
           }
           l->size[a] = (amount) {percent ? 2 : 1, v, 0};
         }
@@ -2241,7 +2258,7 @@ static GVEC_Result parse_layers(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * mas
     l->origin = box_keyword(trim(entry(origin_list, no, i)));
     l->clip = box_keyword(trim(entry(clip_list, nk, i)));
     if (l->origin < 0 || l->origin == 3 || l->clip < 0) {
-      return refuse_layer(ctx, e, "a mask-origin or mask-clip that this does not read is not lowered");
+      return refuse_layer(ctx, e, "an origin or a clip of a mask or a background that this does not read is not lowered");
     }
     span comp = trim(entry(composite_list, nc, i));
     l->composite = is(comp, "subtract") ? 1 : is(comp, "intersect") ? 2 : is(comp, "exclude") ? 3 : 0;
@@ -2250,7 +2267,7 @@ static GVEC_Result parse_layers(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * mas
   if (has_border) {
     /* The mask border is the top layer, over the others (it is composited with them by `add`). */
     if (n >= LAYERS_MAX) {
-      return gvec_lw_refuse(ctx, e, GVEC_LOWER_LIMIT, "the mask has more layers than the lowering keeps");
+      return gvec_lw_refuse(ctx, e, GVEC_LOWER_LIMIT, "the mask or the background has more layers than the lowering keeps");
     }
     for (size_t i = n; i > 0; i--) {
       layers[i] = layers[i - 1];
@@ -2259,6 +2276,49 @@ static GVEC_Result parse_layers(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * mas
     *count = n + 1;
   }
   *ok = true;
+  return GVEC_OK;
+}
+
+GVEC_Result gvec_lw_background_layers(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * root, const GSHGEOM_Bounds * box, gvec_lw_node * parent) {
+  const GVEC_Svg_Element * e = gvec_svg_instance_element(root);
+  span images, blends, blend[LAYERS_MAX];
+  GVEC_Result r = text_of(ctx, root, GVEC_SVG_PROP_BACKGROUND_IMAGE, &images);
+  if (r != GVEC_OK || images.n == 0 || is(trim(images), "none")) {
+    return r;
+  }
+  if ((r = text_of(ctx, root, GVEC_SVG_PROP_BACKGROUND_BLEND_MODE, &blends)) != GVEC_OK) {
+    return r;
+  }
+  for (size_t n = split(trim(blends), false, blend, LAYERS_MAX), i = 0; i < n && i < LAYERS_MAX; i++) {
+    if (!is(blend[i], "normal")) {
+      return refuse_layer(ctx, e, "a background-blend-mode is not lowered");
+    }
+  }
+  layer layers[LAYERS_MAX];
+  size_t count = 0;
+  bool ok;
+  r = parse_layers(ctx, root, &background_lists, layers, &count, &ok);
+  if (r != GVEC_OK || !ok) {
+    return r;
+  }
+  GSHGEOM_Map identity;
+  if (gshgeom_map_identity(2, &identity) != GSHGEOM_OK) {
+    return GVEC_ERR_INTERNAL;
+  }
+  for (size_t i = count; i-- > 0;) {
+    gvec_lw_node * art = NULL;
+    if (layers[i].kind != LAYER_IMAGE && layers[i].kind != LAYER_GRADIENT) {
+      continue; /* an element (`url(#id)`) is no image */
+    }
+    /* The keys of the root's mask are of the same element: these come after them. */
+    r = layer_art(ctx, root, &identity, &layers[i], i + LAYERS_MAX, box, box, &art, &ok);
+    if (r == GVEC_OK && ok && art) {
+      r = gvec_lw_attach(ctx, parent, art);
+    }
+    if (r != GVEC_OK) {
+      return r;
+    }
+  }
   return GVEC_OK;
 }
 
@@ -2272,7 +2332,7 @@ GVEC_Result gvec_lw_mask_layers(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * mas
   layer layers[LAYERS_MAX];
   size_t count = 0;
   bool ok;
-  GVEC_Result r = parse_layers(ctx, masked, layers, &count, &ok);
+  GVEC_Result r = parse_layers(ctx, masked, &mask_lists, layers, &count, &ok);
   if (r != GVEC_OK || !ok) {
     return r;
   }
