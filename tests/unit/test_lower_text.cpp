@@ -1046,6 +1046,35 @@ TEST(LowerText, ABidiOverrideSetsTheCharactersInTheDirectionsOrder) {
   EXPECT_EQ(a.glyphs[1].id, b.glyphs[0].id);
 }
 
+// `writing-mode`, `direction` and `unicode-bidi` were read from the attributes and the `style` of the element and its ancestors alone: a sheet that set them was passed over.
+TEST(LowerText, TheDirectionsOfTheTextComeFromTheCascade) {
+  Fonts f;
+  const auto glyphs = [&](const std::string & attributes, const std::string & style) {
+    Lowered l;
+    EXPECT_TRUE(LowerText(f, "x=\"200\" y=\"50\" " + attributes, "AB<tspan>CD</tspan>", l, "", style));
+    std::string out;
+    for (size_t i = 0; i < l.Items(); i++) {
+      GSHSCENE_Glyph_Run run;
+      for (size_t g = 0; ReadRun(l, i, run) && g < run.glyph_count; g++) {
+        const GSHGEOM_Map & m = l.Item(i).map;
+        char text[64];
+        snprintf(text, sizeof text, "%c@%g,%g ", (char) (run.glyphs[g].id + 0x1F), m.m[0][0] * run.glyphs[g].x + m.m[0][1] * run.glyphs[g].y + m.t[0],
+            m.m[1][0] * run.glyphs[g].x + m.m[1][1] * run.glyphs[g].y + m.t[1]);
+        out += text;
+      }
+    }
+    return out;
+  };
+  const std::string plain = glyphs("", ""), down = glyphs("writing-mode=\"vertical-rl\"", ""), over = glyphs("direction=\"rtl\" unicode-bidi=\"bidi-override\"", "");
+  EXPECT_EQ(plain, "A@200,50 B@260,50 C@320,50 D@380,50 ");
+  EXPECT_EQ(over, "D@-40,50 C@20,50 B@80,50 A@140,50 ") << "the span is in the override it is inside of";
+  EXPECT_NE(down, plain);
+  EXPECT_EQ(glyphs("", "text { writing-mode: vertical-rl }"), down);
+  EXPECT_EQ(glyphs("", "text { direction: rtl; unicode-bidi: bidi-override }"), over);
+  EXPECT_EQ(glyphs("writing-mode=\"vertical-rl\"", "text { writing-mode: horizontal-tb }"), plain) << "a rule is above a presentation attribute";
+  EXPECT_EQ(glyphs("writing-mode=\"tb\"", ""), down) << "SVG 1.1's name";
+}
+
 TEST(LowerText, EveryCharacterOfAnElementWithMoreChildrenThanTheDepthLimitIsRoomedAndDrawn) {
   Fonts f;
   // The room the text takes is counted from its elements and their characters before the walk, and was counted on a stack of the depth limit (64) that every

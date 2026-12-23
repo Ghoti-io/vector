@@ -1190,11 +1190,19 @@ static GVEC_Result span_style(tctx * t, const GVEC_Svg_Instance * inst, const ts
       }
     }
   }
-  {
-    char dv[32];
-    st->rtl = chain_value(inst, "direction", true, true, dv, sizeof dv) && strcmp(dv, "rtl") == 0;
-    st->bidi_override = chain_value(inst, "unicode-bidi", true, true, dv, sizeof dv) && strstr(dv, "override") != NULL;
+  r = read_style(ctx, inst, GVEC_SVG_PROP_DIRECTION, &v, &ok);
+  if (r != GVEC_OK || !ok) {
+    t->refused = true;
+    return r;
   }
+  st->rtl = gvec_lw_keyword_is(&v, "rtl");
+  r = read_style(ctx, inst, GVEC_SVG_PROP_UNICODE_BIDI, &v, &ok);
+  if (r != GVEC_OK || !ok) {
+    t->refused = true;
+    return r;
+  }
+  /* The property is not inherited, and an override holds what is inside the element: a span that opens no level of its own is in its parent's. */
+  st->bidi_override = gvec_lw_keyword_is(&v, "normal") ? parent && parent->bidi_override : v.kind == GVEC_SVG_STYLE_KEYWORD && v.keyword && strstr(v.keyword, "override") != NULL;
   st->transform = 0;
   st->full_width = false;
   r = read_style(ctx, inst, GVEC_SVG_PROP_TEXT_TRANSFORM, &v, &ok);
@@ -2865,10 +2873,19 @@ static GVEC_Result text_layout(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst
     return r;
   }
   {
-    char mode[32];
-    t.vertical = chain_value(inst, "writing-mode", true, true, mode, sizeof mode) &&
-        (strcmp(mode, "tb") == 0 || strcmp(mode, "tb-rl") == 0 || strcmp(mode, "vertical-rl") == 0 || strcmp(mode, "vertical-lr") == 0);
-    t.vertical_lr = t.vertical && strcmp(mode, "vertical-lr") == 0;
+    GVEC_Svg_Style_Value mode;
+    bool known;
+    r = read_style(ctx, inst, GVEC_SVG_PROP_WRITING_MODE, &mode, &known);
+    if (r != GVEC_OK || !known) {
+      return r;
+    }
+    t.vertical_lr = gvec_lw_keyword_is(&mode, "vertical-lr");
+    t.vertical = t.vertical_lr || gvec_lw_keyword_is(&mode, "vertical-rl");
+    /* SVG 1.1's `tb` and `tb-rl` are not values the cascade knows, which drops them: they are read as written. */
+    char word[32];
+    if (!t.vertical && gvec_lw_keyword_is(&mode, "horizontal-tb") && chain_value(inst, "writing-mode", true, true, word, sizeof word)) {
+      t.vertical = strcmp(word, "tb") == 0 || strcmp(word, "tb-rl") == 0;
+    }
   }
   if (t.vertical) {
     /* The text is laid out as if it were horizontal in a frame turned a quarter (down is the line's direction, left is the next one's), and
