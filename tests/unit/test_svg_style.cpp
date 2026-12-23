@@ -1337,6 +1337,16 @@ TEST(SvgStyleUsed, AMarkerEstablishesItsOwnViewport) {
   EXPECT_EQ(s.Get("c", GVEC_SVG_PROP_WIDTH).number, 2.0);  /* the viewBox, 4 by 4 */
 }
 
+TEST(SvgStyleUserAgent, AStyleAttributePastItsLimitLeavesTheSheetOfTheUserAgent) {
+  /* A rect has one rule of that sheet, and no declaration of a host: dropping the attribute dropped the rule, and wrote before the array of them. */
+  GVEC_Limits limits;
+  std::memset(&limits, 0, sizeof limits);
+  limits.max_style_bytes = 24;
+  Styled s(Svg("", "<rect id=\"r\" style=\"fill: red; stroke: blue; opacity: 0.5\"/>"), 0, 0, GVEC_COLOR_SCHEME_LIGHT, &limits);
+  EXPECT_STREQ(s.Get("r", GVEC_SVG_PROP_TRANSFORM_ORIGIN).keyword, "0px 0px");
+  EXPECT_EQ(s.Count(GVEC_DIAG_LIMIT), 1u);
+}
+
 TEST(SvgStyleUserAgent, TheSheetOfSvg2IsApplied) {
   Styled s(Svg("", "<defs id=\"d\" style=\"display: block\"><rect id=\"in\"/></defs><symbol id=\"sym\"><rect id=\"sr\"/></symbol>"
                    "<svg id=\"nested\"><rect id=\"nr\"/></svg><marker id=\"m\"/><pattern id=\"p\"/><image id=\"i\"/><rect id=\"r\"/>"

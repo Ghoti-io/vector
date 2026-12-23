@@ -416,6 +416,14 @@ TEST(LowerAnimate, PathDataInterpolatesWhenItHasTheSameCommandsAndIsDiscreteOthe
   EXPECT_NEAR(d.max.x, 10, 1e-9) << "L and H differ: discrete, the first value until half way";
 }
 
+TEST(LowerAnimate, PathDataOfSeveralLinesIsAnimated) {
+  Lowered set, beneath;
+  At("<path d=\"M0 0 L10 0 L10 10 Z\"><animate attributeName=\"d\" from=\"M0 0\nL10 0\nL10 10 Z\" to=\"M0 0\nH20\nL20 30 Z\" dur=\"1s\"/></path>", 600, set);
+  At("<path style=\"d: path('M0 0\\a L30 0\\a L30 30 Z')\"><animate attributeName=\"d\" to=\"M0 0 L50 0 L50 50 Z\" dur=\"1s\"/></path>", 500, beneath);
+  EXPECT_NEAR(Bounds(FirstFill(set)).max.x, 20, 1e-9) << "a discrete value with line breaks";
+  EXPECT_NEAR(Bounds(FirstFill(beneath)).max.x, 40, 1e-9) << "an escaped line break in the string beneath";
+}
+
 TEST(LowerAnimate, TheDOfAStyleSheetIsTheValueBeneathAnAnimationOfD) {
   // The sheet's `d` beats the attribute, so it is what a to-, by- or additive animation builds on (design A12).
   const std::string sheet = "<style>#p { d: path(\"M0 0 L30 0 L30 30 Z\") }</style>";
@@ -617,8 +625,12 @@ TEST(LowerAnimate, MotionAlongMpathKeyPointsValuesAndBy) {
     double t, x, y, a, b;
   } rows[] = {
       {"<defs><path id=\"p\" d=\"M0 0 H100\"/></defs><rect width=\"10\" height=\"10\"><animateMotion dur=\"1s\"><mpath href=\"#p\"/></animateMotion></rect>", 500, 50, 0, 1, 0},
+      {"<defs><path id=\"p\" d=\"M0 0 H9\" style=\"d: path('M0 0 H100')\"/></defs><rect width=\"10\" height=\"10\"><animateMotion dur=\"1s\"><mpath href=\"#p\"/></animateMotion></rect>", 500, 50, 0, 1, 0},
       {"<rect width=\"10\" height=\"10\"><animateMotion path=\"M0 0 H100\" dur=\"1s\" keyPoints=\"0;0.8;1\" keyTimes=\"0;0.5;1\" calcMode=\"linear\"/></rect>", 250, 40,
           0, 1, 0},
+      // Paced: the way from 0.2 to 0.9 and back to 0.8 is 0.8 long, and half of it is gone at the half, whatever the keyTimes are (Firefox).
+      {"<rect width=\"10\" height=\"10\"><animateMotion path=\"M0 0 H100\" dur=\"1s\" keyPoints=\"0.2;0.9;0.8\" keyTimes=\"0;0.1;1\"/></rect>", 500, 60, 0, 1, 0},
+      {"<rect width=\"10\" height=\"10\"><animateMotion path=\"M0 0 H100\" dur=\"1s\" keyPoints=\"0.5;0.5\" keyTimes=\"0;1\"/></rect>", 250, 50, 0, 1, 0},
       {"<rect width=\"10\" height=\"10\"><animateMotion path=\"M0 0 H100\" dur=\"1s\" rotate=\"auto-reverse\"/></rect>", 500, 50, 0, -1, 0},
       // Firefox; Chromium ignores an angle.
       {"<rect width=\"10\" height=\"10\"><animateMotion path=\"M0 0 H100\" dur=\"1s\" rotate=\"30\"/></rect>", 500, 50, 0, std::sqrt(0.75), 0.5},

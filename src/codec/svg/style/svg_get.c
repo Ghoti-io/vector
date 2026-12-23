@@ -390,3 +390,64 @@ GVEC_Result gvec_svg_get_specified(GVEC_Svg_Style_Context * context, const GVEC_
   }
   return GVEC_OK;
 }
+
+static int hex_digit(char c) {
+  return c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1;
+}
+
+static size_t put_utf8(char * out, uint32_t c) {
+  if (c == 0 || c > 0x10FFFF || (c >= 0xD800 && c <= 0xDFFF)) {
+    c = 0xFFFD;
+  }
+  if (c < 0x80) {
+    out[0] = (char) c;
+    return 1;
+  }
+  const size_t n = c < 0x800 ? 2 : c < 0x10000 ? 3 : 4;
+  for (size_t i = n; i-- > 1; c >>= 6) {
+    out[i] = (char) (0x80 | (c & 0x3F));
+  }
+  out[0] = (char) ((n == 2 ? 0xC0 : n == 3 ? 0xE0 : 0xF0) | c);
+  return n;
+}
+
+bool gvec_svg_css_string(gvec_arena * arena, const char * text, size_t n, const char ** out, size_t * out_n) {
+  *out = text;
+  *out_n = n;
+  if (!memchr(text, '\\', n)) {
+    return true;
+  }
+  /* A code point may be longer than its escape: `\0` is two bytes and stands for the three of U+FFFD. */
+  char * to = n < SIZE_MAX / 2 ? gvec_arena_alloc(arena, 2 * n, 1) : NULL;
+  size_t w = 0;
+  if (!to) {
+    return false;
+  }
+  for (size_t i = 0; i < n;) {
+    if (text[i] != '\\') {
+      to[w++] = text[i++];
+      continue;
+    }
+    if (++i == n) {
+      break;
+    }
+    if (hex_digit(text[i]) < 0) {
+      if (text[i] != '\n') { /* an escaped line break is no part of the string */
+        to[w++] = text[i];
+      }
+      i++;
+      continue;
+    }
+    uint32_t c = 0;
+    for (int k = 0; k < 6 && i < n && hex_digit(text[i]) >= 0; k++) {
+      c = c * 16 + (uint32_t) hex_digit(text[i++]);
+    }
+    if (i < n && (text[i] == ' ' || text[i] == '\t' || text[i] == '\n')) {
+      i++;
+    }
+    w += put_utf8(to + w, c);
+  }
+  *out = to;
+  *out_n = w;
+  return true;
+}

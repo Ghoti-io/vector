@@ -873,20 +873,31 @@ static GVEC_Result compute_one(GVEC_Svg_Style_Context * context, GVEC_Svg_Instan
     entries[i].text.data = rules[i];
     entries[i].text.length = strlen(rules[i]);
   }
-  /* What the host document's style sheets declare for the element (GVEC_Load_Options::host_style), above every sheet of the subtree. */
+  /* What the host document's style sheets declare for the element (GVEC_Load_Options::host_style), above every sheet of the subtree and the `style`
+   * attribute: it is what the host's cascade made of those too. */
   const GVEC_Svg_Document * base = context->document->base ? context->document->base : context->document;
+  size_t host_first = SIZE_MAX;
   if (base->host_style) {
     const GMARK_Tree_Node * node = gvec_svg_element_markup(context->document, e);
     size_t length = 0;
     const char * text = node ? base->host_style(base->host_user, node, &length) : NULL;
     if (text && length) {
-      memset(&entries[count], 0, sizeof entries[count]);
-      entries[count].keys.origin = GMARK_CSS_ORIGIN_AUTHOR;
-      entries[count].keys.specificity.a = entries[count].keys.specificity.b = entries[count].keys.specificity.c = 0xFFFF;
-      entries[count].keys.sheet = UINT32_MAX;
-      entries[count].text.data = text;
-      entries[count].text.length = length;
-      count++;
+      /* The `style` attribute is an entry too, above every rule and below the host's: an entry is never above the attribute itself. */
+      const GVEC_Svg_Attribute * own = gvec_svg_element_find_attribute(e, "style");
+      host_first = count;
+      for (int k = own ? 0 : 1; k < 2; k++) {
+        memset(&entries[count], 0, sizeof entries[count]);
+        entries[count].keys.origin = GMARK_CSS_ORIGIN_AUTHOR;
+        entries[count].keys.specificity.a = entries[count].keys.specificity.b = entries[count].keys.specificity.c = 0xFFFF;
+        entries[count].keys.sheet = UINT32_MAX;
+        entries[count].keys.rule = (uint32_t) k;
+        entries[count].text.data = k ? text : gvec_svg_attribute_raw(own, &entries[count].text.length);
+        if (k) {
+          entries[count].text.length = length;
+        }
+        count++;
+      }
+      options.sources &= ~GMARK_CSS_STYLE_STYLE_ATTRIBUTE;
     }
   }
   /* What is wrong with an element's style is the same whichever instance of it is drawn: said once. */
@@ -903,6 +914,9 @@ static GVEC_Result compute_one(GVEC_Svg_Style_Context * context, GVEC_Svg_Instan
     }
     /* The element is styled without its style attribute. */
     options.sources = GMARK_CSS_STYLE_PRESENTATION_ATTRIBUTES;
+    if (host_first != SIZE_MAX && host_first + 2 == count) {
+      entries[host_first] = entries[--count];
+    }
     memset(&result, 0, sizeof result);
     status = gmark_css_style_compute(
         context->engine->compute, &instance->handle, parent, count ? entries : NULL, count, &options, &style, &result);

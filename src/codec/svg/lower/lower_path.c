@@ -327,8 +327,9 @@ static GVEC_Result path_from_property(gvec_lw_ctx * ctx, const GVEC_Svg_Element 
     }
     return GVEC_OK;
   }
-  text++;
-  n -= 2;
+  if (!gvec_svg_css_string(&ctx->arena, text + 1, n - 2, &text, &n)) {
+    return GVEC_ERR_OOM;
+  }
   const GVEC_Svg_Attribute * d = gvec_svg_element_find_attribute(element, "d");
   size_t attribute_length = 0;
   const char * attribute = d ? gvec_svg_attribute_raw(d, &attribute_length) : NULL;

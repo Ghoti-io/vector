@@ -157,6 +157,19 @@ TEST(LowerPath, TheDPropertyTakesPathFunctionTheBrowsersWrite) {
   EXPECT_EQ(Describe(l.Item(2).resource), "M0,0 L4,0");
 }
 
+TEST(LowerPath, TheEscapesOfTheDPropertysStringAreRead) {
+  // What gives styles as text writes a line break of the data as `\a ` (CSSOM, "serialize a string").
+  Lowered l;
+  LowerSvg(Svg("width=\"100\" height=\"100\"",
+               "<path style=\"d: path('M0 0\\a H9\\a \\a V9Z\\a ')\"/><path style=\"d: '\\4d 0 0\\9 H8\\00000aV8Z'\"/>"
+               "<rect width=\"9\" height=\"9\" style=\"clip-path: path('M0 0\\a H5V5Z')\"/>"),
+      l);
+  ASSERT_EQ(l.Refusals(), (size_t) 0);
+  ASSERT_GE(l.Items(), (size_t) 3);
+  EXPECT_EQ(Describe(l.Item(0).resource), "M0,0 L9,0 L9,9 Z");
+  EXPECT_EQ(Describe(l.Item(1).resource), "M0,0 L8,0 L8,8 Z");
+}
+
 TEST(LowerPath, TheDPropertyIsAStringOfPathDataAndOverridesTheAttribute) {
   Lowered l;
   LowerSvg(Svg("width=\"100\" height=\"100\"",

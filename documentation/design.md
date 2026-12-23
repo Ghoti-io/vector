@@ -1361,7 +1361,8 @@ form markup's conversion makes), so its interpolation, addition (the function af
 arguments) are the CSS ones. Its distance for `paced` is the one in A5.
 
 **A7 `animateMotion`** moves its target along `path` (or its `mpath`, which wins, or `values`, `from`, `to`, `by` as points), with
-`keyPoints` and `rotate` (`auto`, `auto-reverse`, an angle). The motion is a transform applied outside the target's own transform: the
+`keyPoints` and `rotate` (`auto`, `auto-reverse`, an angle). Under `paced`, the default, `keyTimes` is ignored and `keyPoints` is not: the way from point to point is
+gone at one speed (Firefox; Chromium reads both, as for `linear`). The motion is a transform applied outside the target's own transform: the
 transform an element is drawn with is its parent's, then the motion, then its `transform` (probed: a `scale(2)` element on the path at
 (100, 50) facing down has the matrix 0 2 -2 0 100 50 in both browsers). The motion is outside the `transform-origin` too (Chromium; Firefox
 turns the origin about the motion as well, which no text asks for). Several motions compose by the sandwich, a replace motion

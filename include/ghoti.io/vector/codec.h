@@ -129,7 +129,7 @@ typedef enum GVEC_Color_Scheme {
  * @param user GVEC_Load_Options::host_user.
  * @param element The element of the caller's tree.
  * @param length Receives the length of the returned text.
- * @return A CSS declaration block (`fill: red !important; stroke: none !important`), which need stay valid only until the next call, or NULL for none.
+ * @return A CSS declaration block (`fill: red !important; stroke: none`), which need stay valid only until the next call, or NULL for none.
  */
 typedef const char * (*GVEC_Host_Style_Fn)(void * user, const GMARK_Tree_Node * element, size_t * length);
 
@@ -166,8 +166,8 @@ typedef struct GVEC_Load_Options {
   GVEC_Color_Scheme color_scheme; ///< The scheme `light-dark()` and the system colors are resolved in; the default is light.
   /**
    * For gvec_doc_load_tree() (ignored by gvec_doc_load()): the declarations of the host document's style sheets for each element, applied as
-   * author declarations over the subtree's own cascade, so that an inline `svg` is drawn as the page styles it. A declaration meant to win
-   * says `!important`. NULL (the default) applies none. The callback is called while the document's elements are styled (in a lowering), and
+   * author declarations over the subtree's own cascade, its `style` attributes included, so that an inline `svg` is drawn as the page styles
+   * it. One that says `!important` is above the subtree's important ones and above its animations too. NULL (the default) applies none. The callback is called while the document's elements are styled (in a lowering), and
    * `host_user` must stay valid for the document's life.
    */
   GVEC_Host_Style_Fn host_style;

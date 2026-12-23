@@ -47,6 +47,7 @@
 #include <ghoti.io/shape-scene/stroke.h>
 
 #include "../svg_grammar.h"
+#include "../style/svg_used.h"
 #include "lower_internal.h"
 
 typedef struct box {
@@ -666,10 +667,7 @@ static parse_status path_function(gvec_lw_ctx * ctx, cur * c, const box * b, sha
   char quote = *c->p++;
   const char * start = c->p;
   while (c->p < c->end && *c->p != quote) {
-    if (*c->p == '\\') {
-      return PARSE_REFUSED; /* An escape in the string is not read. */
-    }
-    c->p++;
+    c->p += *c->p == '\\' && c->end - c->p > 1 ? 2 : 1;
   }
   if (c->p >= c->end) {
     return PARSE_INVALID;
@@ -678,6 +676,9 @@ static parse_status path_function(gvec_lw_ctx * ctx, cur * c, const box * b, sha
   c->p++;
   if (!at_end(c)) {
     return PARSE_INVALID;
+  }
+  if (!gvec_svg_css_string(&ctx->arena, start, n, &start, &n)) {
+    return PARSE_REFUSED;
   }
   return path_from_text(ctx, start, n, b, out);
 }

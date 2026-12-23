@@ -447,6 +447,43 @@ struct HostStyle {
 
 } // namespace
 
+TEST(LowerForeign, AnAnimationIsAboveTheHostsDeclarationsButTheImportantOnes) {
+  // CSS Cascade 5, 6.1: animations are above the normal author declarations and below the important ones.
+  const char * page = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100\" height=\"100\">"
+                      "<rect width=\"9\" height=\"9\" style=\"fill: var(--of-the-page)\"><set attributeName=\"fill\" to=\"#00f\"/></rect></svg>";
+  GMARK_XML_Parse_Options po = gmark_xml_parse_options_default();
+  GMARK_Tree_Document * tree = nullptr;
+  GMARK_XML_Error error;
+  ASSERT_EQ(gmark_xml_parse(page, std::strlen(page), &po, &tree, &error), GMARK_XML_OK);
+  GMARK_Tree_Node * svg = gmark_tree_document_element(tree);
+  for (int at = 0; at < 3; at++) {
+    static const char * const declared[] = {"fill: #0f0", "fill: #0f0 !important", "fill: #0f0"};
+    struct Host {
+      static const char * Run(void * user, const GMARK_Tree_Node * element, size_t * length) {
+        const char * text = static_cast<const char *>(user);
+        *length = std::strlen(text);
+        return std::strcmp(gmark_tree_element_local_name(element), "rect") == 0 ? text : nullptr;
+      }
+    };
+    GVEC_Load_Options load;
+    std::memset(&load, 0, sizeof load);
+    load.host_style = Host::Run;
+    load.host_user = const_cast<char *>(declared[at]);
+    Lowered l;
+    l.loaded.result = gvec_doc_load_tree(svg, &load, &l.loaded.diagnostics, &l.loaded.doc);
+    ASSERT_EQ(l.loaded.result, GVEC_OK);
+    GVEC_Lower_Options options;
+    std::memset(&options, 0, sizeof options);
+    options.flags = at < 2 ? GVEC_LOWER_ANIMATED : 0;
+    LowerBoth(l.loaded, l, &options);
+    ASSERT_EQ(l.Items(), (size_t) 1);
+    const auto * c = l.Item(0).paint.rgba;
+    EXPECT_EQ(c[2] > 0.5, at == 0) << at;
+    EXPECT_EQ(c[1] > 0.5, at != 0) << at << ": the host's declaration, over the style attribute too";
+  }
+  gmark_tree_document_free(tree);
+}
+
 TEST(LowerForeign, TheHostDocumentsDeclarationsAreAboveTheSubtreesOwnSheets) {
   const char * page = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100\" height=\"100\"><style>foreignObject { display: inline !important }</style>"
                       "<foreignObject x=\"1\" y=\"2\" width=\"30\" height=\"20\"/></svg>";

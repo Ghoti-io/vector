@@ -49,6 +49,7 @@
 #include "../svg_grammar.h"
 #include "../svg_tables.h"
 #include "../style/svg_style.h"
+#include "../style/svg_used.h"
 #include "anim_internal.h"
 #include "anim_motion.h"
 #include "anim_value.h"
@@ -173,6 +174,8 @@ typedef struct actx {
   GVEC_Svg_Style_Context * style;               ///< The style of the document as written; made when an animation of `d` needs the value beneath it.
   const GVEC_Svg_Instance * const * instances;  ///< Its instance of each element, in document order.
 } actx;
+
+static bool declared_d(actx * c, const GVEC_Svg_Element * target, text_span * out);
 
 static bool wsp(char c) {
   return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f';
@@ -915,15 +918,21 @@ static void read_animation(actx * c, anim * a) {
       }
     }
     const GVEC_Svg_Attribute * path_attr = NULL;
+    bool by_style = false;
     if (mpath) {
       bool mn;
       const GVEC_Svg_Element * p = target_of(c, mpath, &mn);
       if (p && p != mpath->node.parent && p->kind == GVEC_SVG_KIND_PATH) {
-        path_attr = attr_of(p, "d");
+        /* The path is the one the element draws: a `d` a style declares is it, and not the attribute (SVG 2, 9.3). */
+        by_style = declared_d(c, p, &v);
+        path_attr = by_style ? NULL : attr_of(p, "d");
+        if (c->error != GVEC_OK) {
+          return;
+        }
       }
     }
     GVEC_Svg_Attribute typed;
-    if (!path_attr && raw(e, "path", &v)) {
+    if (by_style || (!path_attr && raw(e, "path", &v))) {
       gvec_svg_parse_error err;
       gvec_svg_parse_status st = gvec_svg_type_value(&c->parse, GVEC_SVG_KIND_PATH, "d", v.s, v.n, &typed, &err);
       if (st == GVEC_SVG_PARSE_OOM) {
@@ -989,8 +998,8 @@ static void read_animation(actx * c, anim * a) {
       }
       a->has_path = true;
     }
-    /* keyPoints go with keyTimes, and are fractions of the length (not for paced). */
-    if (raw(e, "keyPoints", &v) && a->calc != CALC_PACED) {
+    /* keyPoints go with keyTimes, and are fractions of the length; for `paced`, which reads no keyTimes, they are the way that is gone at one speed. */
+    if (raw(e, "keyPoints", &v)) {
       size_t k = 0;
       text_span * items = split(c, v, &k);
       a->kp = k ? gvec_arena_array(&c->scratch, k, sizeof *a->kp, 8) : NULL;
@@ -1585,6 +1594,15 @@ static void finish_attribute(actx * c, struct gvec_anim_state * s, effects * fx,
   }
   if (r->numeric) {
     gvec_anim_value_write(&r->value, &b);
+  } else if (wrap) {
+    /* In a CSS string a line break ends it, a quote closes it and a backslash escapes: a space, which path data takes for the first, and an escape. */
+    for (size_t i = 0; i < r->text.n; i++) {
+      const char ch = r->text.s[i];
+      if (ch == '"' || ch == '\\') {
+        gvec_anim_buf_put(&b, "\\", 1);
+      }
+      gvec_anim_buf_put(&b, ch == '\n' || ch == '\r' || ch == '\f' ? " " : &r->text.s[i], 1);
+    }
   } else {
     gvec_anim_buf_put(&b, r->text.s, r->text.n);
   }
@@ -1649,6 +1667,18 @@ static bool motion_matrix(const anim * a, double m[6]) {
   double distance;
   if (a->calc == CALC_PACED) {
     distance = p * path->length;
+    if (a->nkp) {
+      double way = 0;
+      for (size_t i = 1; i < a->nkp; i++) {
+        way += gmath_fabs(a->kp[i] - a->kp[i - 1]);
+      }
+      way *= p;
+      size_t i = 1;
+      for (; i < a->nkp && way > gmath_fabs(a->kp[i] - a->kp[i - 1]); i++) {
+        way -= gmath_fabs(a->kp[i] - a->kp[i - 1]);
+      }
+      distance = (i < a->nkp ? a->kp[i - 1] + (a->kp[i] < a->kp[i - 1] ? -way : way) : a->kp[a->nkp - 1]) * path->length;
+    }
   } else {
     size_t keys = a->nkp ? a->nkp : path->vertex_count;
     size_t i;
@@ -1824,7 +1854,11 @@ static bool declared_d(actx * c, const GVEC_Svg_Element * target, text_span * ou
   if (n < 2 || (text[0] != '"' && text[0] != '\'') || text[n - 1] != text[0]) {
     return false;
   }
-  *out = (text_span){text + 1, n - 2};
+  if (!gvec_svg_css_string(&c->scratch, text + 1, n - 2, &text, &n)) {
+    c->error = GVEC_ERR_OOM;
+    return false;
+  }
+  *out = (text_span){text, n};
   return true;
 }
 
