@@ -1109,7 +1109,9 @@ passes its mode on to the mask. A layer of `none` is not there, and a list of no
 to a whole pixel, as it is there.
 
 An image of a layer is a `url()`, an `image-set()` (or `-webkit-image-set()`: the candidate of the least resolution that is at least 1x, else the greatest, its image sized by its density) or an
-`image()` of one `url()`; a `cross-fade()` and an `element()` are not read (no browser reads either, unprefixed). The gradients of a layer are `linear-gradient`, `radial-gradient`, `conic-gradient` and the repeating forms. A conic gradient is the waist's sweep (CSS starts at the top and runs clockwise, the
+`image()` of one `url()`; a `filter()` (Filter Effects 1) of any of these or of a gradient is the image at its drawn size, each tile a picture of its own that is cut to the tile
+and filtered there, so that the functions' lengths are the box's and are turned with it, a blur reading the edge past the edge; its functions are those of `filter` but a `url()`, which is refused, as is a
+`filter()` in a `mask-border-source`. A `cross-fade()` and an `element()` are not read (Chromium and Firefox read neither, unprefixed). The gradients of a layer are `linear-gradient`, `radial-gradient`, `conic-gradient` and the repeating forms. A conic gradient is the waist's sweep (CSS starts at the top and runs clockwise, the
 sweep at +x toward +y, so the sweep's angle is CSS's less 90 degrees), repeating by the turn, with a stop at each end of the turn so that the colors before the first stop and after the last are
 the end colors. A hint between two stops (CSS Images 3, 3.4.3) and a color interpolation method (`in oklab`, `in hsl longer hue`: any space and hue method `color-mix()` takes) are not lines
 in an RGB space, which is all the waist interpolates, so they are given to it as stops that sample the curve: the colors between two stops are made by `color-mix()` in that space and a stop is added wherever the

@@ -86,7 +86,11 @@ typedef enum gvec_lw_role {
   GVEC_LW_ROLE_FILTER_IMAGE, ///< The hidden group that holds the picture of an element an feImage draws (lower_filter.c).
   GVEC_LW_ROLE_BACKGROUND,  ///< The fill of the viewport with the root's `background-color`.
   GVEC_LW_ROLE_MASK_LAYER,  ///< A layer of a `mask` list (its clip, and the group that composites it).
-  GVEC_LW_ROLE_MASK_TILE    ///< One tile of a mask image.
+  GVEC_LW_ROLE_MASK_TILE,   ///< One tile of a mask image.
+  GVEC_LW_ROLE_MASK_IMAGE,  ///< The instance a tile of a `filter()` image is, and what is in its picture: the hidden group that holds it, the clip to the tile, the filter.
+  GVEC_LW_ROLE_MASK_IMAGE_CONTAINER,
+  GVEC_LW_ROLE_MASK_IMAGE_CLIP,
+  GVEC_LW_ROLE_MASK_IMAGE_FILTER
 } gvec_lw_role;
 
 typedef struct gvec_lw_node gvec_lw_node;
@@ -578,6 +582,13 @@ typedef struct gvec_lw_filter_set {
   gvec_lw_node * groups[GVEC_LW_FILTER_LIST_MAX];
   size_t count;
 } gvec_lw_filter_set;
+
+/**
+ * The filter of the image function `filter()` for an image drawn @p width by @p height at the origin: its @p count functions, whose lengths are not scaled with
+ * the image, in the region that is the image. An empty list has no resource. A `url()` is refused by name.
+ */
+GVEC_INTERNAL_API GVEC_Result gvec_lw_filter_of_image(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, const char * const * functions, size_t count,
+    double width, double height, gvec_lw_filter_state * state, const GSHSCENE_Resource ** out);
 
 /** The groups a `filter` makes around the content of the element of @p inst, whose parent frame is @p frame. */
 /**

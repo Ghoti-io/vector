@@ -38,6 +38,7 @@
 #include <ghoti.io/math/basic.h>
 #include <ghoti.io/math/elementary.h>
 #include <ghoti.io/shape-geometry/map.h>
+#include <ghoti.io/shape-scene/filter.h>
 #include <ghoti.io/shape-scene/mask.h>
 #include <ghoti.io/shape-scene/paint.h>
 #include <ghoti.io/shape-scene/resource.h>
@@ -195,6 +196,8 @@ typedef struct layer {
   int origin, clip;     ///< 0 fill-box, 1 stroke-box, 2 view-box, 3 no-clip.
   int composite;        ///< 0 add, 1 subtract, 2 intersect, 3 exclude.
   int named_mode;       ///< The `mask-mode` the layer names: 0 match-source, 1 alpha, 2 luminance.
+  const char * const * filter; ///< The functions of a `filter()` image, in the order they are applied; `image` is then what it filters.
+  size_t filter_count;
   double resolution;    ///< The pixels of the image for each CSS pixel (an `image-set()` candidate's `2x`); 0 for 1.
   /* LAYER_BORDER: the mask border (CSS Masking 1, 6.2), `image` being its source. */
   double slice[4];      ///< `mask-border-slice`, top right bottom left: a number of pixels of the image, or a percentage of it (`slice_percent`).
@@ -1339,6 +1342,61 @@ static GVEC_Result load_source(gvec_lw_ctx * ctx, const GVEC_Svg_Element * e, sp
 }
 
 /*
+ * What a tile of a `filter()` image is drawn in (Filter Effects 1, the image function): an instance of a picture whose origin is the tile's, so that the functions'
+ * lengths are those of the box and are turned with it, the picture cut to the tile and filtered. `*use` is attached when its content is in `*into`, by filtered_close().
+ */
+typedef struct filtered_tile {
+  gvec_lw_node * use, * clip, * group;
+} filtered_tile;
+
+static GVEC_Result filtered_open(gvec_lw_ctx * ctx, const GVEC_Svg_Element * e, const GSHGEOM_Map * local, double x, double y, double w, double h,
+    const GSHSCENE_Resource * filter, uint64_t salt, filtered_tile * out, bool * ok) {
+  *ok = false;
+  GSHGEOM_Map shift, identity, placed;
+  gvec_lw_geometry geometry;
+  const GSHSCENE_Resource * path = NULL;
+  if (ctx->levels + 5 > ctx->caps.node_depth || ctx->picture_depth + 1 > ctx->caps.picture_depth) {
+    return gvec_lw_refuse(ctx, e, GVEC_LOWER_LIMIT, "a filter() image nests pictures deeper than the scene's limits allow");
+  }
+  if (gshgeom_map_identity(2, &identity) != GSHGEOM_OK) {
+    return GVEC_ERR_INTERNAL;
+  }
+  GVEC_Result r = gvec_lw_rect_path(ctx, 0, 0, w, h, &geometry, &path);
+  if (r != GVEC_OK) {
+    return r;
+  }
+  if (geometry != GVEC_LW_GEOMETRY_PATH || gshgeom_map_translate(2, x, y, 0, &shift) != GSHGEOM_OK || !gvec_lw_compose(local, &shift, &placed)) {
+    return gvec_lw_refuse(ctx, e, GVEC_LOWER_LIMIT, "a tile of a mask or a background is past the range the waist can carry");
+  }
+  if ((r = new_node(ctx, e, GVEC_LW_USE, GVEC_LW_ROLE_MASK_IMAGE, salt, &out->use)) != GVEC_OK ||
+      (r = new_node(ctx, e, GVEC_LW_CLIP, GVEC_LW_ROLE_MASK_IMAGE_CLIP, salt, &out->clip)) != GVEC_OK ||
+      (r = new_node(ctx, e, GVEC_LW_GROUP, GVEC_LW_ROLE_MASK_IMAGE_FILTER, salt, &out->group)) != GVEC_OK) {
+    return r;
+  }
+  out->use->map = placed;
+  out->use->container_key = gvec_lw_key(e->key, mix(ctx->chain, salt), GVEC_LW_ROLE_MASK_IMAGE_CONTAINER);
+  out->use->container_site = gvec_lw_new_site(ctx, e, out->use->container_key);
+  if (out->use->container_site == GVEC_LW_NO_SITE) {
+    return GVEC_ERR_OOM;
+  }
+  out->clip->map = identity;
+  out->clip->resource = path;
+  out->clip->rule = GSHGEOM_FILL_NONZERO;
+  out->group->opacity = 1;
+  out->group->filter = filter;
+  *ok = true;
+  return GVEC_OK;
+}
+
+static GVEC_Result filtered_close(gvec_lw_ctx * ctx, const filtered_tile * t, gvec_lw_node * parent) {
+  GVEC_Result r = gvec_lw_attach(ctx, t->clip, t->group);
+  if (r == GVEC_OK) {
+    r = gvec_lw_attach(ctx, t->use, t->clip);
+  }
+  return r == GVEC_OK ? gvec_lw_attach(ctx, parent, t->use) : r;
+}
+
+/*
  * The picture of a layer's art: a clip to its painting area around the tiles of its image. `*top` is NULL when the layer covers nothing. `*ok` is false
  * when the layer is not lowered (reported).
  */
@@ -1437,9 +1495,32 @@ static GVEC_Result layer_art(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * masked
     }
   }
   uint64_t tile = 0;
+  const GSHSCENE_Resource * filter = NULL;
+  const GSHGEOM_Map * const box_map = local;
+  GSHGEOM_Map identity;
+  if (l->filter_count) {
+    gvec_lw_filter_state state;
+    r = gvec_lw_filter_of_image(ctx, masked, l->filter, l->filter_count, tw, th, &state, &filter);
+    if (r != GVEC_OK || state != GVEC_LW_FILTER_NODE) {
+      return r;
+    }
+    if (gshgeom_map_identity(2, &identity) != GSHGEOM_OK) {
+      return GVEC_ERR_INTERNAL;
+    }
+    local = &identity;
+  }
   for (long j = 0; j < ay.count; j++) {
     for (long i = 0; i < ax.count; i++, tile++) {
-      const double x = ax.first + (double) i * ax.step, y = ay.first + (double) j * ay.step;
+      double x = ax.first + (double) i * ax.step, y = ay.first + (double) j * ay.step;
+      filtered_tile in = {NULL, NULL, NULL};
+      if (filter) {
+        bool opened;
+        r = filtered_open(ctx, e, box_map, x, y, tw, th, filter, (uint64_t) index * 100003 + tile, &in, &opened);
+        if (r != GVEC_OK || !opened) {
+          return r;
+        }
+        x = y = 0;
+      }
       gvec_lw_node * node = NULL;
       bool made = true;
       if (l->kind == LAYER_GRADIENT) {
@@ -1504,7 +1585,10 @@ static GVEC_Result layer_art(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * masked
         return r;
       }
       if (node) {
-        r = gvec_lw_attach(ctx, clip, node);
+        r = gvec_lw_attach(ctx, filter ? in.group : clip, node);
+        if (r == GVEC_OK && filter) {
+          r = filtered_close(ctx, &in, clip);
+        }
         if (r != GVEC_OK) {
           return r;
         }
@@ -2122,6 +2206,49 @@ static GVEC_Result image_function(gvec_lw_ctx * ctx, span text, span * out, doub
   return GVEC_OK;
 }
 
+/*
+ * `filter(<image>, <filter-value-list>)` (Filter Effects 1): `*image` is what it filters and the functions are at `*filter`, those of an inner `filter()` before those of
+ * the one around it, whose region is the same image. *ok is false for anything this does not read.
+ */
+static GVEC_Result filter_function(gvec_lw_ctx * ctx, span * image, const char * const ** filter, size_t * filter_count, bool * ok) {
+  const char * list[GSHSCENE_FILTER_MAX_PRIMITIVES];
+  size_t count = 0;
+  *ok = false;
+  while (starts(*image, "filter(")) {
+    span args[3], functions[GSHSCENE_FILTER_MAX_PRIMITIVES];
+    if (image->n < 8 || image->p[image->n - 1] != ')' || split(trim((span) {image->p + 7, image->n - 8}), false, args, 3) != 2) {
+      return GVEC_OK;
+    }
+    const size_t n = is(args[1], "none") ? 0 : split(args[1], true, functions, GSHSCENE_FILTER_MAX_PRIMITIVES);
+    if (n > GSHSCENE_FILTER_MAX_PRIMITIVES - count) {
+      return GVEC_OK;
+    }
+    memmove(list + n, list, count * sizeof *list);
+    for (size_t i = 0; i < n; i++) {
+      char * text = gvec_arena_alloc(&ctx->arena, functions[i].n + 1, 1);
+      if (!text) {
+        return GVEC_ERR_OOM;
+      }
+      memcpy(text, functions[i].p, functions[i].n);
+      text[functions[i].n] = 0;
+      list[i] = text;
+    }
+    count += n;
+    *image = args[0];
+  }
+  if (count) {
+    const char ** kept = gvec_arena_alloc(&ctx->arena, count * sizeof *kept, _Alignof(const char *));
+    if (!kept) {
+      return GVEC_ERR_OOM;
+    }
+    memcpy(kept, list, count * sizeof *kept);
+    *filter = kept;
+  }
+  *filter_count = count;
+  *ok = true;
+  return GVEC_OK;
+}
+
 /* The properties that say the layers: of a mask, or of the root's background. GVEC_SVG_PROP_COUNT for one there is none of. */
 typedef struct layer_lists {
   GVEC_Svg_Property image, mode, repeat, position, position_y, size, composite, origin, clip, border;
@@ -2181,6 +2308,16 @@ static GVEC_Result parse_layers(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * mas
     layer * l = &layers[i];
     memset(l, 0, sizeof *l);
     span image = image_list[i];
+    if (starts(image, "filter(")) {
+      bool read_it;
+      GVEC_Result fr = filter_function(ctx, &image, &l->filter, &l->filter_count, &read_it);
+      if (fr != GVEC_OK) {
+        return fr;
+      }
+      if (!read_it) {
+        return refuse_layer(ctx, e, "a filter() image of a mask or a background that this does not read is not lowered");
+      }
+    }
     l->image = image;
     if (is(image, "none")) {
       l->kind = LAYER_NONE;

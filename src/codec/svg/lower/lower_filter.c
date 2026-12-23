@@ -2033,9 +2033,12 @@ static GVEC_Result css_function(fbuild * b, const char * text, bool * ok) {
   return GVEC_OK;
 }
 
-/** The filter of the CSS filter functions `v->references[first .. first + count)`: an `AUTO` region and the functions' primitives in order, in sRGB. */
-static GVEC_Result make_function_filter(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, const GSHGEOM_Map * local, const GVEC_Svg_Style_Value * v,
-    size_t first, size_t count, gvec_lw_filter_state * state, const GSHSCENE_Resource ** out) {
+/**
+ * The filter of the @p count CSS filter functions at @p functions, the primitives in their order, in sRGB. The region is @p region (x, y, width, height), the
+ * image of a `filter()` image function, past whose edge a blur reads the edge (Filter Effects 1, the image function); NULL for the `AUTO` one of an element.
+ */
+static GVEC_Result make_function_filter(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, const GSHGEOM_Map * local,
+    const GVEC_Svg_Style_Reference * functions, size_t count, const double * region, gvec_lw_filter_state * state, const GSHSCENE_Resource ** out) {
   const GVEC_Svg_Element * e = gvec_svg_instance_element(inst);
   *state = GVEC_LW_FILTER_REFUSED;
   *out = NULL;
@@ -2059,8 +2062,13 @@ static GVEC_Result make_function_filter(gvec_lw_ctx * ctx, const GVEC_Svg_Instan
   }
   GVEC_Result r = GVEC_OK;
   bool ok = true;
-  for (size_t i = first; r == GVEC_OK && ok && !b.refused && i < first + count; i++) {
-    r = css_function(&b, v->references[i].text, &ok);
+  for (size_t i = 0; r == GVEC_OK && ok && !b.refused && i < count; i++) {
+    r = css_function(&b, functions[i].text, &ok);
+  }
+  for (size_t i = 0; region && i < b.count; i++) {
+    if (b.prims[i].kind == GSHSCENE_FILTER_GAUSSIAN_BLUR) {
+      b.prims[i].edge_mode = GSHSCENE_FILTER_EDGE_DUPLICATE;
+    }
   }
   ctx->filter_source_tainted = b.prev >= 0 && b.tainted[b.prev];
   const GSHSCENE_Resource * resource = NULL;
@@ -2070,7 +2078,10 @@ static GVEC_Result make_function_filter(gvec_lw_ctx * ctx, const GVEC_Svg_Instan
   else if (r == GVEC_OK && !b.refused) {
     GSHSCENE_Filter f;
     memset(&f, 0, sizeof f);
-    f.region_mode = GSHSCENE_FILTER_REGION_AUTO;
+    f.region_mode = region ? GSHSCENE_FILTER_REGION_EXPLICIT : GSHSCENE_FILTER_REGION_AUTO;
+    if (region) {
+      memcpy(f.region, region, sizeof f.region);
+    }
     f.color_space = GSHSCENE_FILTER_SPACE_SRGB;
     f.primitive_count = b.count;
     f.primitives = b.prims;
@@ -2410,7 +2421,7 @@ GVEC_Result gvec_lw_filter_begin(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * in
     const GSHGEOM_Map * at = plain ? &local : &identity;
     gvec_lw_filter_state one;
     r = steps[k].is_url ? make_filter(ctx, inst, at, targets[k], &one, &resources[k])
-                        : make_function_filter(ctx, inst, at, &filter_value, steps[k].first, steps[k].count, &one, &resources[k]);
+                        : make_function_filter(ctx, inst, at, filter_value.references + steps[k].first, steps[k].count, NULL, &one, &resources[k]);
     if (r != GVEC_OK || one != GVEC_LW_FILTER_NODE) {
       *state = one;
       return r;
@@ -2449,6 +2460,31 @@ GVEC_Result gvec_lw_filter_begin(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * in
     set->groups[set->count++] = g;
   }
   return GVEC_OK;
+}
+
+GVEC_Result gvec_lw_filter_of_image(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, const char * const * functions, size_t count, double width, double height,
+    gvec_lw_filter_state * state, const GSHSCENE_Resource ** out) {
+  const GVEC_Svg_Element * e = gvec_svg_instance_element(inst);
+  const double region[4] = {0, 0, width, height};
+  GVEC_Svg_Style_Reference list[GSHSCENE_FILTER_MAX_PRIMITIVES];
+  GSHGEOM_Map identity;
+  *state = GVEC_LW_FILTER_REFUSED;
+  *out = NULL;
+  if (gshgeom_map_identity(2, &identity) != GSHGEOM_OK) {
+    return GVEC_ERR_INTERNAL;
+  }
+  if (count > GSHSCENE_FILTER_MAX_PRIMITIVES) {
+    return gvec_lw_refuse(ctx, e, GVEC_LOWER_LIMIT, "a filter() image has more functions than the waist's filter carries");
+  }
+  memset(list, 0, sizeof list);
+  for (size_t i = 0; i < count; i++) {
+    list[i].text = functions[i];
+    if (strncmp(functions[i], "url(", 4) == 0) {
+      return gvec_lw_refuse(ctx, e, GVEC_LOWER_FILTER, "a filter() image that names a filter element is not lowered in a mask or a background of the root");
+    }
+  }
+  ctx->filter_source_tainted = false;
+  return make_function_filter(ctx, inst, &identity, list, count, region, state, out);
 }
 
 GVEC_Result gvec_lw_filter_of_element(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * subject, const GSHGEOM_Map * local, const GVEC_Svg_Element * filter,

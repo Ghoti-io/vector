@@ -4,6 +4,7 @@
  * The background of the root element: its `background-color` is the color of the whole viewport and its `background-image` layers are over it, under everything else.
  */
 
+#include <ghoti.io/shape-scene/filter.h>
 #include <ghoti.io/shape-scene/resource.h>
 #include "../lower_helpers.h"
 
@@ -155,6 +156,81 @@ TEST(LowerBackground, ALayerBlendsWithTheOnesUnderItAndTheColorInAGroupOfTheirOw
     EXPECT_EQ(Shape(l), c.shape) << c.style;
     EXPECT_EQ(l.Refusals(), (size_t) 0) << c.style;
   }
+}
+
+// `filter()` (Filter Effects 1, the image function): the image at its drawn size, filtered in a picture whose origin is the tile's and cut to it; the lengths are not scaled.
+TEST(LowerBackground, AFilterImageIsTheImageFilteredInThePictureOfItsTile) {
+  struct Case {
+    std::string image, primitives;
+  } cases[] = {
+      {"filter(linear-gradient(red, blue), blur(2px))", "blur 2 duplicate;"},
+      {"filter(filter(linear-gradient(red, blue), drop-shadow(3px 4px 0 lime)), blur(2px) invert(1))", "shadow 3,4;blur 2 duplicate;other;"},
+  };
+  for (const Case & c : cases) {
+    Lowered l;
+    LowerSvg(Doc("style=\"background: " + c.image + " no-repeat 10px 20px / 30px 8px\""), l);
+    EXPECT_EQ(l.Refusals(), (size_t) 0) << c.image;
+    size_t instances = 0;
+    for (size_t i = 0; i < l.Items(); i++) {
+      const GSHSCENE_Item item = l.Item(i);
+      if (item.kind != GSHSCENE_ITEM_INSTANCE) {
+        continue;
+      }
+      instances++;
+      EXPECT_EQ(item.map.t[0], 10.0);
+      EXPECT_EQ(item.map.t[1], 20.0);
+      const GSHSCENE_List * picture = gshscene_resource_picture(item.resource);
+      ASSERT_NE(picture, nullptr);
+      const GSHSCENE_Item *clip, *group;
+      ASSERT_EQ(gshscene_list_item(picture, 0, &clip), GSHSCENE_OK);
+      ASSERT_EQ(gshscene_list_item(picture, 1, &group), GSHSCENE_OK);
+      EXPECT_EQ(clip->kind, GSHSCENE_ITEM_CLIP_PUSH);
+      GSHGEOM_Bounds box;
+      box.empty = 1;
+      ASSERT_EQ(gshgeom_path_bounds(gshscene_resource_path(clip->resource), &box), GSHGEOM_OK);
+      EXPECT_EQ(box.min.x, 0.0);
+      EXPECT_EQ(box.max.x, 30.0);
+      EXPECT_EQ(box.max.y, 8.0);
+      GSHSCENE_Filter filter;
+      ASSERT_EQ(gshscene_resource_filter(group->group.filter, &filter), GSHSCENE_OK);
+      EXPECT_EQ(filter.region_mode, (uint32_t) GSHSCENE_FILTER_REGION_EXPLICIT);
+      EXPECT_EQ(filter.region[2], 30.0);
+      EXPECT_EQ(filter.region[3], 8.0);
+      std::string made;
+      for (size_t k = 0; k < filter.primitive_count; k++) {
+        const GSHSCENE_Filter_Primitive & p = filter.primitives[k];
+        char text[64];
+        if (p.kind == GSHSCENE_FILTER_GAUSSIAN_BLUR) {
+          std::snprintf(text, sizeof text, "blur %g%s;", p.sx, p.edge_mode == GSHSCENE_FILTER_EDGE_DUPLICATE ? " duplicate" : "");
+        }
+        else if (p.kind == GSHSCENE_FILTER_DROP_SHADOW) {
+          std::snprintf(text, sizeof text, "shadow %g,%g;", p.dx, p.dy);
+        }
+        else {
+          std::snprintf(text, sizeof text, "other;");
+        }
+        made += text;
+      }
+      EXPECT_EQ(made, c.primitives);
+    }
+    EXPECT_EQ(instances, (size_t) 1) << c.image;
+  }
+  // an empty list is the image itself, each tile of a repeated one is filtered, and a filter element is refused by name
+  Lowered plain, tiles, named;
+  LowerSvg(Doc("style=\"background: filter(linear-gradient(red, blue), none)\""), plain);
+  LowerSvg(Doc("style=\"background: filter(linear-gradient(red, blue), invert(1)) 0 0 / 50px 25px\""), tiles);
+  LowerSvg(Doc("style=\"background: filter(linear-gradient(red, blue), url(#f))\""), named);
+  size_t of_plain = 0, of_tiles = 0;
+  for (size_t i = 0; i < plain.Items(); i++) {
+    of_plain += plain.Item(i).kind == GSHSCENE_ITEM_INSTANCE;
+  }
+  for (size_t i = 0; i < tiles.Items(); i++) {
+    of_tiles += tiles.Item(i).kind == GSHSCENE_ITEM_INSTANCE;
+  }
+  EXPECT_EQ(of_plain, (size_t) 0);
+  EXPECT_EQ(plain.Refusals(), (size_t) 0);
+  EXPECT_EQ(of_tiles, (size_t) 4);
+  EXPECT_EQ(named.Refusals(), (size_t) 1);
 }
 
 // `plus-lighter` is a value of `mix-blend-mode` too; it was drawn as `normal`.
