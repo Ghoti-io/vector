@@ -3546,16 +3546,20 @@ static GVEC_Result text_layout(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst
          * references draw it so), not a piece for each baseline. */
         cut = glyphs[g].rotate - (glyphs[g].sideways ? 90.0 : 0.0) != 0 || (!t.vertical && glyphs[g].base != glyphs[ga].base);
       }
-      /* The face and the size of the element that declares the decoration give the lines' place and thickness. */
+      /* The first available font (the first that has U+0020) and the size of the element that declares the decoration give the lines' place and thickness, whatever
+       * font its characters are found in (CSS Text Decoration 4, 2.4 and 2.7; both browsers). Fonts without a space give the face of the first glyph. */
       const tstyle * ds = &t.styles[dec->style];
       const GFNT_Face * face = NULL;
       bool found = false;
-      r = gvec_lw_font_face(ctx, ds->families, ds->family_count, ds->weight, ds->italic, ds->width, t.chars[dec->start].cp, ds->language, &face, &found, NULL);
+      r = gvec_lw_font_face(ctx, ds->families, ds->family_count, ds->weight, ds->italic, ds->width, ' ', ds->language, &face, &found, NULL);
       if (r != GVEC_OK) {
         return r;
       }
+      if (!found) {
+        face = glyphs[ga].face;
+      }
       uint16_t upem = 0;
-      if (!found || gfnt_face_units_per_em(face, &upem, NULL) != GFNT_OK || upem == 0 || !(ds->size > 0)) {
+      if (!face || gfnt_face_units_per_em(face, &upem, NULL) != GFNT_OK || upem == 0 || !(ds->size > 0)) {
         continue;
       }
       double sc = ds->size / (double) upem;

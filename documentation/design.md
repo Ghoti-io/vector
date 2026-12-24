@@ -691,7 +691,8 @@ none. The shift of the `text` element itself is ignored; the values of SVG 1.1 t
 
 **H25 Rotation and decoration.** A `rotate` list turns each character about the origin of its glyph; a mark turns about the base of its
 cluster, so that it keeps its place on it. A character that is not the first of its typographic character (a grapheme cluster) takes a value of
-each list, but its `x`, `y` and `rotate` are of no use: it stays on its base, also when its glyph is of another face. `text-decoration` is drawn for each span from the face of the element that declared it: an
+each list, but its `x`, `y` and `rotate` are of no use: it stays on its base, also when its glyph is of another face. `text-decoration` is drawn for each span from the first available font (the first that has a space)
+of the element that declared it, whatever font its characters are found in: an
 underline at the face's underline position, a line-through at its strikeout position, an overline at the ascent, each as wide as the span's
 glyphs and as thick as the face says. A line of no width
 (under a lone zero width space) is not drawn, though it had a stroke. An element outside the text that declares one draws it with its own fill and stroke, as SVG 2 says (the references paint it with the text's; Chromium and Firefox with the declaring element's). A decoration over

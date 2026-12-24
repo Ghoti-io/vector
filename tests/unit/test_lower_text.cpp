@@ -2642,6 +2642,21 @@ struct CjkFonts {
   }
 };
 
+/** The box of the first item, the line of a decoration, of `text` set at 100 in `families`. */
+GSHGEOM_Bounds LineOf(const GVEC_Fonts * fonts, const std::string & families, const std::string & kind, const std::string & text) {
+  GVEC_Lower_Options options;
+  memset(&options, 0, sizeof options);
+  options.fonts = fonts;
+  Lowered l;
+  LowerSvg(Svg("width=\"400\" height=\"200\" font-size=\"100\"", "<text x=\"10\" y=\"100\" style=\"font-family: " + families + "; text-decoration: " + kind + "\">" + text + "</text>"),
+      l, 0, 0, &options);
+  GSHGEOM_Bounds box{};
+  EXPECT_GE(l.Items(), (size_t) 2) << text;
+  EXPECT_TRUE(l.Items() && l.Item(0).resource && gshscene_resource_path(l.Item(0).resource) &&
+              gshgeom_path_bounds(gshscene_resource_path(l.Item(0).resource), &box) == GSHGEOM_OK) << text << " has no line";
+  return box;
+}
+
 std::vector<double> CjkXs(CjkFonts & f, const std::string & style, const std::string & content) {
   GVEC_Lower_Options options;
   memset(&options, 0, sizeof options);
@@ -2661,6 +2676,30 @@ std::vector<double> CjkXs(CjkFonts & f, const std::string & style, const std::st
 }
 
 }  // namespace
+
+// The place and the thickness of a line were those of the font that has the first character it covers: where no font has that (a zero width space, which the test font lacks), there was no line.
+TEST(LowerText, ALineIsPlacedByTheFirstAvailableFontWhateverItsFirstCharacter) {
+  CjkFonts f;
+  const std::string primary = "'Vector Test', 'Ghoti Fixture Vertical Text'";
+  auto same = [](const GSHGEOM_Bounds & a, const GSHGEOM_Bounds & b) {
+    EXPECT_EQ(a.min.y, b.min.y);
+    EXPECT_EQ(a.max.y, b.max.y);
+  };
+  const GSHGEOM_Bounds a = LineOf(f.fonts, primary, "underline", "AA"), zero = LineOf(f.fonts, primary, "underline", "&#x200B;AA");
+  same(a, zero);
+  EXPECT_EQ(a.min.x, zero.min.x);
+  EXPECT_EQ(a.max.x, zero.max.x);
+  same(a, LineOf(f.fonts, primary, "underline", "&#x5D1;")); // a character no font has
+  // U+672C is in the second font alone, whose ascent is 88 and not 80
+  const GSHGEOM_Bounds over = LineOf(f.fonts, primary, "overline", "A"), second = LineOf(f.fonts, "'Ghoti Fixture Vertical Text'", "overline", "&#x672C;");
+  EXPECT_NEAR(over.min.y - second.min.y, 8, 1e-9);
+  same(over, LineOf(f.fonts, primary, "overline", "&#x672C;"));
+  // with no space in any font it is the font of the glyphs
+  ColorFonts color;
+  const GSHGEOM_Bounds strikes = LineOf(color.fonts, "'Ghoti Fixture Color Strikes'", "underline", "A");
+  EXPECT_LT(strikes.min.y, strikes.max.y);
+  EXPECT_GT(strikes.min.y, 100);
+}
 
 TEST(LowerText, FullWidthPunctuationBesideOtherPunctuationIsTrimmedByDefaultAndSpaceAllKeepsItWhole) {
   CjkFonts f;
