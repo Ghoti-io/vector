@@ -167,3 +167,35 @@ int main(int argc, char ** argv) {
   ::testing::InitGoogleTest(&argc, argv);
   return RUN_ALL_TESTS();
 }
+
+/* A stroke that does not scale is of the path in the host's space: an arc is taken there as an arc, and not refused or cut into pieces. */
+TEST(LowerArc, AnArcTakenToTheHostSpaceStaysAnArc) {
+  Lowered l;
+  LowerSvg(Svg("width=\"200\" height=\"40\"",
+               "<circle cx=\"10\" cy=\"10\" r=\"5\" fill=\"none\" stroke=\"red\" transform=\"scale(10 1)\""
+               " style=\"vector-effect: non-scaling-stroke\"/>"),
+      l);
+  ASSERT_EQ(l.Refusals(), (size_t) 0);
+  ASSERT_EQ(l.Items(), (size_t) 1);
+  const GSHGEOM_Path * path = gshscene_resource_path(l.Item(0).resource);
+  ASSERT_NE(path, nullptr);
+  size_t arcs = 0;
+  for (size_t i = 0; i < gshgeom_path_element_count(path); i++) {
+    GSHGEOM_Verb verb;
+    ASSERT_EQ(gshgeom_path_verb(path, i, &verb), GSHGEOM_OK);
+    if (verb == GSHGEOM_VERB_ARC) {
+      GSHGEOM_Arc arc;
+      ASSERT_EQ(gshgeom_path_arc(path, i, &arc), GSHGEOM_OK);
+      EXPECT_NEAR(arc.center.x, 100, 1e-12);
+      EXPECT_NEAR(arc.center.y, 10, 1e-12);
+      arcs++;
+    }
+  }
+  EXPECT_GT(arcs, (size_t) 0);
+  GSHGEOM_Bounds b;
+  ASSERT_EQ(gshgeom_path_bounds(path, &b), GSHGEOM_OK);
+  EXPECT_NEAR(b.min.x, 50, 1e-9);
+  EXPECT_NEAR(b.max.x, 150, 1e-9);
+  EXPECT_NEAR(b.min.y, 5, 1e-9);
+  EXPECT_NEAR(b.max.y, 15, 1e-9);
+}

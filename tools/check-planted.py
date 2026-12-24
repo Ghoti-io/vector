@@ -934,6 +934,8 @@ PLANTS = [
      'white-space never keeps the spaces'),
     ('NF4', 'src/codec/svg/lower/lower_stroke.c', '        scale = endless ? 0 : length / wanted;', '        scale = endless ? 0 : wanted / length;',
      'pathLength scales the dashes by its inverse'),
+    ('AM1', 'src/codec/svg/lower/lower_text.c', '        g = gshgeom_path_append_arc(path, &moved);', '        g = gshgeom_path_append_arc(path, &arc);',
+     'an arc is taken to the host space without the map'),
     ('NF5', 'src/codec/svg/lower/lower_stroke.c', '      style.dash_offset *= scale;', '      style.dash_offset *= 1;',
      'pathLength does not scale the dash offset'),
     ('NF6', 'src/codec/svg/lower/lower_text.c', '            dr->thickness = dec->thickness / 100.0 * ds->size;', '            dr->thickness = dec->thickness / 100.0;',
