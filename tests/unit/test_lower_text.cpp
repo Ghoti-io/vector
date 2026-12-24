@@ -2510,6 +2510,29 @@ TEST(LowerText, TheLangOfATextSelectsTheLanguageSystemOfTheShaper) {
   EXPECT_EQ(a.glyphs[0].id, b.glyphs[0].id);
 }
 
+// Sideways text was set on the central baseline as other vertical text is, `dominant-baseline: alphabetic` was read as `auto` in a column, and an upright character stayed on the axis whatever the baseline.
+TEST(LowerText, AColumnIsSetOnTheCentralBaselineAndASidewaysOneOnTheAlphabetic) {
+  Fonts f;
+  // the page's x of the first glyph's origin
+  auto across = [&f](const std::string & attributes, const std::string & content = "A", size_t item = 0) {
+    Lowered l;
+    GSHSCENE_Glyph_Run run;
+    EXPECT_TRUE(LowerText(f, "x=\"50\" y=\"10\" writing-mode=\"tb\" " + attributes, content, l) && ReadRun(l, item, run)) << attributes;
+    const GSHGEOM_Map & m = l.Item(item).map;
+    return m.m[0][0] * run.glyphs[0].x + m.m[0][1] * run.glyphs[0].y + m.t[0];
+  };
+  const double mixed = across(""), upright = across("style=\"text-orientation: upright\"");
+  EXPECT_NEAR(across("style=\"text-orientation: sideways\""), 50, 1e-9) << "the alphabetic baseline is at x";
+  EXPECT_LT(mixed, 49) << "the central one is, so the alphabetic one is left of it";
+  EXPECT_NEAR(across("style=\"text-orientation: sideways\" dominant-baseline=\"central\""), mixed, 1e-9);
+  EXPECT_NEAR(across("dominant-baseline=\"alphabetic\""), 50, 1e-9);
+  EXPECT_NEAR(across("style=\"text-orientation: upright\" dominant-baseline=\"alphabetic\"") - upright, 50 - mixed, 1e-9) << "upright characters move as far";
+  // a span is on the baseline of the text it is in
+  EXPECT_NEAR(across("", "A<tspan style=\"text-orientation: sideways\">B</tspan>", 1), mixed, 1e-9);
+  EXPECT_NEAR(across("style=\"text-orientation: sideways\"", "A<tspan style=\"text-orientation: mixed\">B</tspan>", 1), 50, 1e-9);
+  EXPECT_NEAR(across("", "A<tspan alignment-baseline=\"alphabetic\">B</tspan>", 1), mixed, 1e-9);
+}
+
 TEST(LowerText, TheLangOfATextTailorsItsCaseMappings) {
   Fonts f;
   Lowered english, turkish, azeri, french;

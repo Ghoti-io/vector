@@ -1277,7 +1277,7 @@ static GVEC_Result span_style(tctx * t, const GVEC_Svg_Instance * inst, const ts
     t->refused = true;
     return r;
   }
-  st->dominant = baseline_kind(&v) < 0 ? 0 : baseline_kind(&v);
+  st->dominant = baseline_kind(&v);
   {
     /* The SVG 1.1 values (`text-before-edge`, `text-after-edge`) are not values of the property the cascade knows, which drops them: they are
      * read as written, the nearest element that gives one deciding (`dominant-baseline` is inherited, `alignment-baseline` is not). */

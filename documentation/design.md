@@ -1080,7 +1080,8 @@ the fill's paint of 1/24 of the size at 9 and below to 1/32 at 36 and above, as 
 **S13 `text-orientation`.** In vertical text a span's characters stand upright or lie on their side as `text-orientation` says: `mixed` (the initial value) by the script of each
 character (the ideographs, kana, Hangul and full-width forms upright, the rest on their side), `upright` for all of them (shaped on the vertical axis, with vertical advances), `sideways`
 for none. The SVG 1.1 `glyph-orientation-vertical` of `0` and `90` is read as `upright` and `sideways` when `text-orientation` says `mixed` (CSS Writing Modes 3, 5.1). In horizontal
-text it changes nothing.
+text it changes nothing. A column is set on its central baseline, and on the alphabetic one where the text element is `sideways` (`dominant-baseline: auto`, CSS Inline 3, 5.1); any other
+baseline moves the upright characters as it moves the ones on their side.
 
 **S14 `lang`.** The language of a span is the `xml:lang` (else the `lang`) of the nearest element that has either; an empty one says there is none. It is read as a BCP 47 tag and
 gives three things: the OpenType language system the text is shaped in (so `locl` and the language systems of a font's other features apply), the language the fallback is asked

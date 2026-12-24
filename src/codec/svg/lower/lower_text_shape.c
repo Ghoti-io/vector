@@ -492,9 +492,11 @@ static double baseline_down(const tctx * t, const tstyle * st, const GLAYINLINE_
   *s_out = s;
   const double ascent = (double) line->ascent * s, descent = (double) line->descent * s;
   const double x_height = os2 && os2->x_height > 0 ? (double) os2->x_height * s : 0.5 * size;
-  int baseline = st->alignment >= 0 ? st->alignment : st->dominant;
-  if (t->vertical && baseline == 0) {
-    baseline = 1; /* The central baseline is the one vertical text is set on. */
+  /* `auto` is the central baseline in vertical text, and the alphabetic one where the text is `sideways` (CSS Inline 3, 5.1): the text element's own orientation says it, since a
+   * span is aligned by the baseline of what it is in. */
+  int baseline = st->dominant >= 0 ? st->dominant : t->vertical && t->styles[0].orientation != 2 ? 1 : 0;
+  if (st->alignment > 0 || (st->alignment == 0 && !t->vertical)) {
+    baseline = st->alignment; /* (In a column a span's own alphabetic baseline on that of its parent moves nothing.) */
   }
   double down = 0;
   switch (baseline) {
@@ -953,15 +955,11 @@ GVEC_Result gvec_lw_text_para_glyphs(tctx * t, const tpara * p, const GLAYINLINE
         if (vertical) {
           /* The glyph's place along the column is its own, and its place across is the layout's, measured from the central axis. */
           out->x = start_x + ((pg->y - along0) + ox);
-          if (is_upright) {
-            out->y = start_y + oy - (pg->x - line->baseline);
-          }
-          else {
-            const double central = ((double) metrics.ascent + (double) metrics.descent) * s / 2;
-            out->y = start_y + oy - (pg->x - line->baseline) + (down - central);
-          }
-          cy0 = is_upright ? start_y + oy - run->size / 2 : start_y + oy + down - (double) metrics.ascent * s;
-          cy1 = is_upright ? start_y + oy + run->size / 2 : start_y + oy + down - (double) metrics.descent * s;
+          const double central = ((double) metrics.ascent + (double) metrics.descent) * s / 2;
+          const double axis = start_y + oy + (down - central);
+          out->y = axis - (pg->x - line->baseline);
+          cy0 = is_upright ? axis - run->size / 2 : start_y + oy + down - (double) metrics.ascent * s;
+          cy1 = is_upright ? axis + run->size / 2 : start_y + oy + down - (double) metrics.descent * s;
         }
         else {
           out->x = start_x + ((pg->x - along0) + ox);

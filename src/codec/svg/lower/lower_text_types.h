@@ -68,7 +68,7 @@ typedef struct tstyle {
   bool tab_length;          ///< ...it is a length.
   double line_height;       ///< `line-height`, in user units, unless it is `normal`.
   bool line_normal;         ///< `line-height: normal` (or a value this does not read): the face's own ascent, descent and gap make the line.
-  int dominant, alignment; ///< The baseline the text is set on, and the one a span is aligned by (-1: its parent's): see baseline_kind().
+  int dominant, alignment; ///< The baseline the text is set on (-1: `auto`), and the one a span is aligned by (-1: its parent's): see baseline_kind().
   double shift_length;     ///< The baseline-shifts of the span and its ancestors that are lengths, up positive, in user units.
   int shift_sub, shift_super; ///< How many of them are `sub` and `super`: the face says how far each is.
   int italic;
