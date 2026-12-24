@@ -62,6 +62,7 @@
 #include <ghoti.io/shape-scene/shape-scene.h>
 #include <ghoti.io/vector/vector.h>
 
+#include "../../src/codec/svg/lower/lower_internal.h"
 #include "../../src/codec/svg/lower/lower_text_types.h"
 
 //-----------------------------------------------------------------------------
@@ -255,7 +256,15 @@ static size_t label_of(collector * c, const GFNT_Face * face, const GFNT_F2Dot14
   face_name(face, l->name, sizeof l->name);
   GFNT_Variation variation = {coords, coord_count, 0};
   const GSHSCENE_Resource * resource = NULL;
-  if (gvec_fonts_scene_face(c->fonts, face, coord_count ? &variation : NULL, c->store, &resource) != GVEC_OK) {
+  /* What the lowering asks with, as far as this reads it: a document alone has no fonts of a page. */
+  GVEC_Lower_Options options;
+  gvec_lw_ctx ctx;
+  memset(&options, 0, sizeof options);
+  memset(&ctx, 0, sizeof ctx);
+  options.fonts = c->fonts;
+  ctx.options = &options;
+  ctx.store = c->store;
+  if (gvec_lw_scene_face(&ctx, face, coord_count ? &variation : NULL, &resource) != GVEC_OK) {
     c->failed = 1;
     return 0;
   }

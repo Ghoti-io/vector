@@ -154,7 +154,6 @@
 #define gvec_diag_set_cap GHOTIIO_VECTOR(gvec_diag_set_cap)
 #define gvec_dump_text GHOTIIO_VECTOR(gvec_dump_text)
 #define gvec_fonts_face GHOTIIO_VECTOR(gvec_fonts_face)
-#define gvec_fonts_scene_face GHOTIIO_VECTOR(gvec_fonts_scene_face)
 #define gvec_fonts_style_hooks GHOTIIO_VECTOR(gvec_fonts_style_hooks)
 #define gvec_free GHOTIIO_VECTOR(gvec_free)
 #define gvec_limits_ceiling GHOTIIO_VECTOR(gvec_limits_ceiling)
