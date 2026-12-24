@@ -325,8 +325,20 @@ static GVEC_Result span_of(tctx * t, const GVEC_Svg_Element * e, size_t first, s
     }
   }
   if (face_count == 0) {
+    /* No font given has any of the characters. Each is the box of a missing glyph, of the first available font: the first of the list that has U+0020 (CSS Fonts 4, 5.2). */
+    const GFNT_Face * face = NULL;
+    bool found;
+    GVEC_Result r = gvec_lw_font_face(ctx, st->families, st->family_count, st->weight, st->italic, st->width, ' ', st->language, &face, &found, NULL);
+    if (r != GVEC_OK) {
+      return r;
+    }
+    if (found) {
+      faces[face_count++] = face;
+    }
+  }
+  if (face_count == 0) {
     *kept = false;
-    return gvec_lw_refuse(ctx, e, GVEC_LOWER_TEXT, "no face of the fonts given has the text's characters");
+    return gvec_lw_refuse(ctx, e, GVEC_LOWER_TEXT, "no face of the fonts given has the text's characters, or a space");
   }
   const GFNT_Face ** list = gvec_arena_array(&ctx->arena, face_count, sizeof *list, sizeof(void *));
   GFNT_Variation * located = gvec_arena_array(&ctx->arena, face_count, sizeof *located, sizeof(void *));

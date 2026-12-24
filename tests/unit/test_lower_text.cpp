@@ -2172,10 +2172,24 @@ TEST(LowerText, TextTransformMapsTheCharactersBeforeTheyAreShaped) {
   Lowered sharp;
   glyphs("style=\"text-transform: uppercase\"", "stra\xC3\x9F" "e", a, sharp);
   EXPECT_EQ(a.glyph_count, (size_t) 7) << "straSSe";
-  // full-width puts the ASCII characters at U+FF01..U+FF5E, which the test face does not have: the text is refused, as any text of characters no face has (the exact offset is not testable without a face that has them, and none is in the repository)
+  // full-width puts the ASCII characters at U+FF01..U+FF5E, which the test face does not have: they are drawn as the box of a missing glyph (the exact offset is not testable without a face that has them, and none is in the repository)
   Lowered full;
-  EXPECT_FALSE(LowerText(f, "style=\"text-transform: full-width\"", "ab", full));
-  EXPECT_NE(full.Refusal(GVEC_LOWER_TEXT), nullptr);
+  glyphs("style=\"text-transform: full-width\"", "ab", a, full);
+  ASSERT_EQ(a.glyph_count, (size_t) 2);
+  EXPECT_EQ(a.glyphs[0].id, (uint32_t) 0);
+  EXPECT_EQ(a.glyphs[1].id, (uint32_t) 0);
+}
+
+// A span whose characters no font has was refused, and the whole text with it, though the same characters beside one the font has were drawn as missing glyphs.
+TEST(LowerText, ACharacterNoFontHasIsAMissingGlyphAlsoWhereItsSpanHasNoOther) {
+  Fonts f;
+  Lowered together, apart, whole;
+  ASSERT_TRUE(LowerText(f, "x=\"10\" y=\"50\"", "A&#x5D1;B", together));
+  ASSERT_TRUE(LowerText(f, "x=\"10\" y=\"50\"", "A<tspan fill=\"red\">&#x5D1;</tspan>B", apart));
+  ASSERT_TRUE(LowerText(f, "x=\"10\" y=\"50\"", "&#x5D1;&#x4ECA;", whole));
+  EXPECT_EQ(together.Refusals() + apart.Refusals() + whole.Refusals(), (size_t) 0);
+  ASSERT_EQ(apart.Items(), (size_t) 3) << "the letters and the box between them";
+  EXPECT_EQ(whole.Items(), (size_t) 1);
 }
 
 // The capital of U+0390, two bytes of UTF-8, is three characters: the room the text's characters are given was one for each byte, and the ones past it were
@@ -2499,11 +2513,16 @@ TEST(LowerText, TheLangOfATextSelectsTheLanguageSystemOfTheShaper) {
 TEST(LowerText, TheLangOfATextTailorsItsCaseMappings) {
   Fonts f;
   Lowered english, turkish, azeri, french;
-  // the dotless i of Turkish is not in the test face: a text that needs it is refused, as any text of a character no face has
-  EXPECT_TRUE(LowerText(f, "lang=\"en\" style=\"text-transform: lowercase\"", "I", english));
-  EXPECT_FALSE(LowerText(f, "lang=\"tr\" style=\"text-transform: lowercase\"", "I", turkish));
-  EXPECT_FALSE(LowerText(f, "lang=\"az-Latn\" style=\"text-transform: uppercase\"", "i", azeri)) << "the dotted capital I";
-  EXPECT_TRUE(LowerText(f, "lang=\"fr\" style=\"text-transform: uppercase\"", "i", french));
+  // the dotless i of Turkish is not in the test face: a text that needs it is drawn as a missing glyph, as any character no face has
+  auto missing = [&f](const std::string & attributes, const std::string & letter, Lowered & l) {
+    GSHSCENE_Glyph_Run run;
+    EXPECT_TRUE(LowerText(f, attributes, letter, l) && ReadRun(l, 0, run));
+    return run.glyph_count == 1 && run.glyphs[0].id == 0;
+  };
+  EXPECT_FALSE(missing("lang=\"en\" style=\"text-transform: lowercase\"", "I", english));
+  EXPECT_TRUE(missing("lang=\"tr\" style=\"text-transform: lowercase\"", "I", turkish));
+  EXPECT_TRUE(missing("lang=\"az-Latn\" style=\"text-transform: uppercase\"", "i", azeri)) << "the dotted capital I";
+  EXPECT_FALSE(missing("lang=\"fr\" style=\"text-transform: uppercase\"", "i", french));
 }
 
 TEST(LowerText, LithuanianKeepsTheDotOfALowercaseIBeforeAnAccent) {

@@ -651,7 +651,8 @@ characters the layout would end a line at are given to it as a space (U+000A, U+
 missing-glyph box (U+000B, U+000C, U+0085: CSS Text 3 shows a control as a glyph), so that the one line stays one. A tab that `white-space` keeps
 goes to its stop and a line feed it keeps ends the line ("Kept line feeds and tabs", below); neither has a glyph (`GFNT_GLYPH_NONE`), so nothing is drawn for it where the face's space has an outline; a space no font given has takes the
 advance of the missing-glyph box of the text's face, and the box is not drawn, as in Firefox. Such a character stays in the text's box and under its decorations; a character of size 0 is not in the paragraph, takes no room and draws
-nothing; a span none of whose faces has its characters, or that needs more than sixteen, is reported and left out. The limits are the lowering's own where it sets them
+nothing; a span whose characters no font has is set in the first available font (the first of its families that has a space), whose missing glyph is drawn for each, as
+the browsers do; one for which there is no such font either, or that needs more than sixteen faces, is reported and left out. The limits are the lowering's own where it sets them
 (`TEXT_CHARACTERS_MAX` characters of text, four glyphs for each character, checked on what goes in and on what comes out) and the layout's where it does: a
 paragraph whose sizes are further apart than the layout's range (a span about 16,384 to 32,768 times smaller than its largest cannot be told from nothing on the layout's grid), or
 whose lengths are past it, is refused as `GVEC_LOWER_LIMIT`, any other failure of the layout as `GVEC_LOWER_TEXT` with the shaper's own words in the message, and a
@@ -750,7 +751,7 @@ the text. A `textPath` whose `href` names something that is not a shape has no c
 
 **H30b What text reads besides.** `text-transform` (`uppercase`, `lowercase`, `capitalize` and `full-width`) maps the characters before they are shaped, by the
 full case mappings (so `ß` is `SS`: one character becomes two), a letter that begins a word being titlecased for `capitalize`; a text whose mapped characters no face
-has is refused as any such text is. `white-space` and `white-space-collapse` decide whether spaces are kept, as `xml:space` does through the user-agent sheet.
+has is drawn as missing glyphs, as any such text is. `white-space` and `white-space-collapse` decide whether spaces are kept, as `xml:space` does through the user-agent sheet.
 A decoration draws with its own `text-decoration-color` (not `currentcolor`, which is the fill and stroke of the declaring element), `text-decoration-style` (solid; double,
 two lines a thickness apart; dotted, squares of the thickness a thickness apart; dashed, dashes of three thicknesses; wavy, a band a thickness thick that rises and
 falls a thickness about the line, four thicknesses long), `text-decoration-thickness` (a length, or a percentage of the font size) and `text-underline-offset`
