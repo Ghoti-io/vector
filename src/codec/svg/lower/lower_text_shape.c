@@ -125,15 +125,24 @@ static GFNT_F16Dot16 fixed_of(double v) {
 /* Where a face is drawn in its design space for a span: the font matching's axes (CSS Fonts 4, "apply font matching variations": `wght` is the
  * weight, `wdth` the stretch, `slnt` the negated oblique angle and `ital` 1 for italic, each clamped to the axis), then `opsz` from the font size
  * (`font-optical-sizing: auto`), then the settings the author gave, which have the last word. Every face of a fallback has its own axes, so each
- * has its own location; an axis a face lacks is ignored, and a face with none (or one this cannot move) is drawn at its default. */
+ * has its own location; an axis a face lacks is ignored, and a face with none (or one this cannot move) is drawn at its default. For a face of the page the
+ * page has matched it and read its rule, so its axes take the place of the matching here. */
 typedef struct tloc {
   GFNT_F2Dot14 coords[AXES_MAX];
   size_t count;
 } tloc;
 
-static void location_of(const GFNT_Face * face, const tstyle * st, tloc * out) {
+static void location_of(const GFNT_Face * face, const GVEC_Page_Font * page, const tstyle * st, tloc * out) {
   out->count = 0;
   size_t n = 0;
+  if (!page->axes && page->variation) {
+    /* The page says where the face is, and not in the axes' own coordinates: it is drawn there. */
+    if (page->variation->count <= AXES_MAX) {
+      out->count = page->variation->count;
+      memcpy(out->coords, page->variation->coords, out->count * sizeof out->coords[0]);
+    }
+    return;
+  }
   if (!face || gfnt_face_axis_count(face, &n, NULL) != GFNT_OK || n == 0 || n > AXES_MAX) {
     return;
   }
@@ -150,7 +159,13 @@ static void location_of(const GFNT_Face * face, const tstyle * st, tloc * out) {
     GFNT_Axis axis;
     gfnt_face_axis_at(face, a, &axis, NULL);
     double value = (double) axis.def / 65536.0;
-    if (axis.tag == GFNT_TAG('w', 'g', 'h', 't')) {
+    if (page->axes) {
+      value = (double) page->axes[a] / 65536.0;
+      if (axis.tag == GFNT_TAG('o', 'p', 's', 'z') && !page->optical_size_set && !st->optical_none) {
+        value = st->size;
+      }
+    }
+    else if (axis.tag == GFNT_TAG('w', 'g', 'h', 't')) {
       value = st->weight;
     }
     else if (axis.tag == GFNT_TAG('w', 'd', 't', 'h')) {
@@ -233,6 +248,9 @@ static GVEC_Result span_of(tctx * t, const GVEC_Svg_Element * e, size_t first, s
   size_t face_count = 0;
   const GFNT_Face * previous = NULL;
   size_t previous_rank = 0;
+  GVEC_Page_Font page, pages[SPAN_FACES_MAX]; /* what the page says of each face, for those that are the page's */
+  const gvec_lw_font_ask ask = font_ask_of(st);
+  memset(&page, 0, sizeof page);
   uint32_t previous_cp = 0xFFFFFFFFu;
   for (size_t i = first; i < (only_cp ? first + 1 : last); i++) {
     const uint32_t cp = only_cp ? only_cp : t->chars[i].cp;
@@ -248,7 +266,7 @@ static GVEC_Result span_of(tctx * t, const GVEC_Svg_Element * e, size_t first, s
         rank = previous_rank;
       }
       else {
-        GVEC_Result r = gvec_lw_font_face(ctx, st->families, st->family_count, st->weight, st->italic, st->width, wanted[w], st->language, &face, &found, &rank);
+        GVEC_Result r = gvec_lw_font_face(ctx, &ask, wanted[w], &face, &found, &rank, &page);
         if (r != GVEC_OK) {
           return r;
         }
@@ -280,6 +298,7 @@ static GVEC_Result span_of(tctx * t, const GVEC_Svg_Element * e, size_t first, s
           return gvec_lw_refuse(ctx, e, GVEC_LOWER_LIMIT, "the text needs more faces than the lowering keeps");
         }
         ranks[face_count] = rank;
+        pages[face_count] = page;
         faces[face_count++] = face;
       }
     }
@@ -289,14 +308,17 @@ static GVEC_Result span_of(tctx * t, const GVEC_Svg_Element * e, size_t first, s
   for (size_t k = 1; k < face_count; k++) {
     const GFNT_Face * fk = faces[k];
     const size_t rk = ranks[k];
+    const GVEC_Page_Font pk = pages[k];
     size_t j = k;
     while (j > 0 && ranks[j - 1] > rk) {
       faces[j] = faces[j - 1];
       ranks[j] = ranks[j - 1];
+      pages[j] = pages[j - 1];
       j--;
     }
     faces[j] = fk;
     ranks[j] = rk;
+    pages[j] = pk;
   }
   if (face_count == 0) {
     /* No font given has a space, and the characters are only that. A space needs no glyph to take its room, and the strut of a line is the text's font
@@ -314,11 +336,12 @@ static GVEC_Result span_of(tctx * t, const GVEC_Svg_Element * e, size_t first, s
         }
         const GFNT_Face * face = NULL;
         bool found;
-        GVEC_Result r = gvec_lw_font_face(ctx, st->families, st->family_count, st->weight, st->italic, st->width, t->chars[beside[b]].cp, st->language, &face, &found, NULL);
+        GVEC_Result r = gvec_lw_font_face(ctx, &ask, t->chars[beside[b]].cp, &face, &found, NULL, &page);
         if (r != GVEC_OK) {
           return r;
         }
         if (found) {
+          pages[face_count] = page;
           faces[face_count++] = face;
         }
       }
@@ -328,11 +351,12 @@ static GVEC_Result span_of(tctx * t, const GVEC_Svg_Element * e, size_t first, s
     /* No font given has any of the characters. Each is the box of a missing glyph, of the first available font: the first of the list that has U+0020 (CSS Fonts 4, 5.2). */
     const GFNT_Face * face = NULL;
     bool found;
-    GVEC_Result r = gvec_lw_font_face(ctx, st->families, st->family_count, st->weight, st->italic, st->width, ' ', st->language, &face, &found, NULL);
+    GVEC_Result r = gvec_lw_font_face(ctx, &ask, ' ', &face, &found, NULL, &page);
     if (r != GVEC_OK) {
       return r;
     }
     if (found) {
+      pages[face_count] = page;
       faces[face_count++] = face;
     }
   }
@@ -351,7 +375,7 @@ static GVEC_Result span_of(tctx * t, const GVEC_Svg_Element * e, size_t first, s
   for (size_t k = 0; k < face_count; k++) {
     list[k] = faces[k];
     tloc loc;
-    location_of(faces[k], st, &loc);
+    location_of(faces[k], &pages[k], st, &loc);
     at[k] = NULL;
     if (loc.count) {
       GFNT_F2Dot14 * kept = gvec_arena_array(&ctx->arena, loc.count, sizeof *kept, sizeof *kept);
@@ -391,6 +415,33 @@ static GVEC_Result span_of(tctx * t, const GVEC_Svg_Element * e, size_t first, s
   out->start_boundary = out->spacing;
   out->features = feature_count ? features : NULL;
   out->feature_count = feature_count;
+  bool ruled = false;
+  for (size_t k = 0; k < face_count; k++) {
+    ruled = ruled || pages[k].feature_count;
+  }
+  if (ruled) {
+    /* A list for each face: its rule's features, then the style's, which so have the last word (CSS Fonts 4, "Feature and variation precedence"). */
+    const GFNT_ShapeFeature ** each = gvec_arena_array(&ctx->arena, face_count, sizeof *each, sizeof(void *));
+    size_t * counts = gvec_arena_array(&ctx->arena, face_count, sizeof *counts, sizeof *counts);
+    if (!each || !counts) {
+      return GVEC_ERR_OOM;
+    }
+    for (size_t k = 0; k < face_count; k++) {
+      const size_t rules = pages[k].feature_count;
+      GFNT_ShapeFeature * all = gvec_arena_array(&ctx->arena, rules + feature_count + 1, sizeof *all, sizeof(void *));
+      if (!all) {
+        return GVEC_ERR_OOM;
+      }
+      for (size_t i = 0; i < rules; i++) {
+        all[i] = (GFNT_ShapeFeature) {pages[k].features[i].tag, pages[k].features[i].value, 0, GFNT_SHAPE_END};
+      }
+      memcpy(all + rules, features, feature_count * sizeof *all);
+      each[k] = all;
+      counts[k] = rules + feature_count;
+    }
+    out->face_features = each;
+    out->face_feature_counts = counts;
+  }
   out->face_variations = at;
   out->letter_spacing = st->letter_spacing;
   out->word_spacing = st->word_spacing;
@@ -726,8 +777,8 @@ GVEC_Result gvec_lw_text_para_make(tctx * t, size_t from, size_t to, const twrap
       /* A mark no face has is drawn by the lowering as the shape it names; the track it stands in is as high as the span's own faces make it. */
       const GFNT_Face * mark_face = NULL;
       bool mark_found = false;
-      GVEC_Result r = gvec_lw_font_face(ctx, mark_style.families, mark_style.family_count, mark_style.weight, mark_style.italic, mark_style.width, mark[0], mark_style.language, &mark_face,
-          &mark_found, NULL);
+      const gvec_lw_font_ask ask = font_ask_of(&mark_style);
+      GVEC_Result r = gvec_lw_font_face(ctx, &ask, mark[0], &mark_face, &mark_found, NULL, NULL);
       if (r == GVEC_OK) {
         r = span_of(t, e, 0, 0, &mark_style, false, false, mark_found ? mark[0] : ' ', &note->style, &note_kept);
       }

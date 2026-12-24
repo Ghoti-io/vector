@@ -858,6 +858,13 @@ later of two as near wins); its `src` entries are tried in order, a `data:` URI 
 family falls through to the caller's fonts. The face is made once for each lowering and kept, with the scene fonts made from it, by the `GVEC_Fonts` the lowering was given as long as
 they live (at most 256 faces and 128 MB of font data), because the scene's glyph runs refer to what is made of it; the same bytes are the same face.
 
+**H34A The page's fonts.** An `svg` element inline in an HTML page is set in the page's fonts, and the page's `@font-face` rules are in sheets this library never sees. The set under `GVEC_Fonts`
+is made of files, so it cannot hold a face a rule describes (its range, its axes, its features): the page is asked, for each character (`GVEC_Lower_Options::page_font`), with the whole family list
+and the style. Its answer goes before the caller's fonts, which are then what is left. Where a rule of the document's own defines a family of the list, the page is asked for the families before it and
+a fallback it answers with is not taken. The units of a font (`ex`, `ch`, `cap`, `ic`, a `normal` line height) are of the same face the text is set in, the document's own included, and scaled by the
+rule's `size-adjust`. The scene fonts made of the page's faces go with the lowering, and not with `GVEC_Fonts`, which may outlive the page. An SVG image does not see the page's fonts (it is a document of its own);
+elements a `use` takes from another document do, and their units read the rules of the document that names them.
+
 **H31 `font-size-adjust`, `kerning`.** `font-size-adjust` (a number, or `ex-height` and a number; `none` and `from-font` change nothing) is read as
 the presentation attribute SVG 2 makes it: each run is drawn at the size that gives the ratio asked for between the x-height of the face it is
 shaped in and the size, so a fallback face is adjusted by its own x-height. The face's x-height is its `OS/2` value, or half the em when it has none.

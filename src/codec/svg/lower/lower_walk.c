@@ -249,6 +249,16 @@ GVEC_Result gvec_lw_hold(gvec_lw_ctx * ctx, const GSHSCENE_Resource * resource) 
   return GVEC_OK;
 }
 
+/* Whether a document may have an `@font-face` rule: only a sheet of its own has one. */
+static bool has_sheet(const GVEC_Svg_Document * document) {
+  for (size_t i = 0; i < document->element_count; i++) {
+    if (document->elements[i]->kind == GVEC_SVG_KIND_STYLE) {
+      return true;
+    }
+  }
+  return false;
+}
+
 GVEC_Result gvec_lw_begin(gvec_lw_ctx * ctx, const GVEC_Doc * doc, const GVEC_Lower_Options * options, GSHSCENE_Store * store,
     GVEC_Diagnostics * diagnostics) {
   return gvec_lw_begin_in(ctx, doc, options, store, diagnostics, NULL, options ? options->base_uri : NULL, true);
@@ -336,11 +346,12 @@ GVEC_Result gvec_lw_begin_in(gvec_lw_ctx * ctx, const GVEC_Doc * doc, const GVEC
   gvec_svg_font_hooks hooks;
   const bool fonted = ctx->options && ctx->options->fonts;
   if (fonted) {
-    gvec_fonts_style_hooks(ctx->options->fonts, &hooks);
+    ctx->page_fonts = ctx->options->page_font && !ctx->document->image && (!parent || parent->page_fonts);
+    gvec_fonts_style_hooks(ctx, &hooks);
     /* A nested document (an external `use`) is read through its parent's engine, so it shares it. An image is read alone, and the viewport its
-     * `vw` and `vh` are of is its own. */
+     * `vw` and `vh` are of is its own; and so are its fonts, where either document or the page has rules that give some. */
     const bool alone = ctx->document->image && parent &&
-        (ctx->document->viewport_width != parent->document->viewport_width || ctx->document->viewport_height != parent->document->viewport_height);
+        (parent->page_fonts || has_sheet(ctx->document) || has_sheet(parent->document) || ctx->document->viewport_width != parent->document->viewport_width || ctx->document->viewport_height != parent->document->viewport_height);
     hooks.reuse = parent && parent->style && !alone ? parent->style->engine : NULL;
   }
   GVEC_Result r = gvec_svg_style_context_new_with_fonts(ctx->document, diagnostics, ctx->allocator, fonted ? &hooks : NULL, &ctx->style);
@@ -387,6 +398,7 @@ void gvec_lw_end(gvec_lw_ctx * ctx) {
   gvec_free(ctx->allocator, ctx->sites);
   gvec_free(ctx->allocator, ctx->refused);
   gvec_free(ctx->allocator, ctx->font_faces);
+  gvec_lw_page_faces_free(ctx);
   gvec_free(ctx->allocator, ctx->use_stack);
   gvec_lw_foreign_free(ctx);
   gvec_lw_image_cache_free(ctx);

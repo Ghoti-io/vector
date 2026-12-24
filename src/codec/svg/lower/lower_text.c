@@ -74,11 +74,12 @@ static bool is_space(char c) {
 }
 
 /* The names of a `font-family` value, as CSS serialises it: separated by commas, a name optionally in quotes. */
-static GVEC_Result families_of(gvec_lw_ctx * ctx, const char * value, const char *** out, size_t * count) {
+static GVEC_Result families_of(gvec_lw_ctx * ctx, const char * value, const char *** out, const bool ** out_named, size_t * count) {
   size_t length = value ? strlen(value) : 0;
   char * copy = gvec_arena_alloc(&ctx->arena, length + 1, 1);
   const char ** names = gvec_arena_array(&ctx->arena, length + 2, sizeof *names, sizeof(void *));
-  if (!copy || !names) {
+  bool * named = gvec_arena_array(&ctx->arena, length + 2, sizeof *named, sizeof *named);
+  if (!copy || !names || !named) {
     return GVEC_ERR_OOM;
   }
   size_t n = 0;
@@ -108,6 +109,7 @@ static GVEC_Result families_of(gvec_lw_ctx * ctx, const char * value, const char
     memcpy(start, value + from, to - from);
     start[to - from] = 0;
     if (to > from) {
+      named[n] = quote || !gvec_lw_family_generic(start);
       names[n++] = start;
     }
     if (quote && at < length) {
@@ -115,6 +117,7 @@ static GVEC_Result families_of(gvec_lw_ctx * ctx, const char * value, const char
     }
   }
   *out = names;
+  *out_named = named;
   *count = n;
   return GVEC_OK;
 }
@@ -1040,7 +1043,7 @@ static GVEC_Result span_style(tctx * t, const GVEC_Svg_Instance * inst, const ts
     t->refused = true;
     return r;
   }
-  r = families_of(ctx, v.kind == GVEC_SVG_STYLE_KEYWORD ? v.keyword : NULL, &st->families, &st->family_count);
+  r = families_of(ctx, v.kind == GVEC_SVG_STYLE_KEYWORD ? v.keyword : NULL, &st->families, &st->family_named, &st->family_count);
   if (r != GVEC_OK) {
     return r;
   }
@@ -1074,6 +1077,7 @@ static GVEC_Result span_style(tctx * t, const GVEC_Svg_Instance * inst, const ts
     t->refused = true;
     return r;
   }
+  st->italic_not_oblique = gvec_lw_keyword_is(&v, "oblique-only");
   st->synthesis_style = !gvec_lw_keyword_is(&v, "none") && !(gvec_lw_keyword_is(&v, "oblique-only") && st->italic != 2);
   r = read_style(ctx, inst, GVEC_SVG_PROP_FONT_SYNTHESIS_WEIGHT, &v, &ok);
   if (r != GVEC_OK || !ok) {
@@ -2778,7 +2782,8 @@ static GVEC_Result emphasis_marks(gvec_lw_ctx * ctx, tctx * t, const GVEC_Svg_El
       }
       const GFNT_Face * face = NULL;
       bool found = false;
-      GVEC_Result r = gvec_lw_font_face(ctx, st->families, st->family_count, st->weight, st->italic, st->width, text[0], st->language, &face, &found, NULL);
+      const gvec_lw_font_ask ask = font_ask_of(st);
+      GVEC_Result r = gvec_lw_font_face(ctx, &ask, text[0], &face, &found, NULL, NULL);
       if (r != GVEC_OK) {
         return r;
       }
@@ -3553,7 +3558,8 @@ static GVEC_Result text_layout(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst
       const tstyle * ds = &t.styles[dec->style];
       const GFNT_Face * face = NULL;
       bool found = false;
-      r = gvec_lw_font_face(ctx, ds->families, ds->family_count, ds->weight, ds->italic, ds->width, ' ', ds->language, &face, &found, NULL);
+      const gvec_lw_font_ask ask = font_ask_of(ds);
+      r = gvec_lw_font_face(ctx, &ask, ' ', &face, &found, NULL, NULL);
       if (r != GVEC_OK) {
         return r;
       }
@@ -3883,7 +3889,7 @@ static GVEC_Result text_layout(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst
       }
       const GSHSCENE_Resource * face_resource = NULL;
       GFNT_Variation variation = {glyphs[g].coords, glyphs[g].coord_count, 0};
-      r = gvec_fonts_scene_face(fonts, glyphs[g].face, glyphs[g].coord_count ? &variation : NULL, ctx->store, &face_resource);
+      r = gvec_lw_scene_face(ctx, glyphs[g].face, glyphs[g].coord_count ? &variation : NULL, &face_resource);
       if (r != GVEC_OK) {
         break;
       }

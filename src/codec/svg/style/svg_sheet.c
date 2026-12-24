@@ -333,11 +333,7 @@ static GVEC_Result add_sheet(GVEC_Svg_Style_Context * context, const GVEC_Svg_El
   return GVEC_OK;
 }
 
-GVEC_Result gvec_svg_style_sheets(GVEC_Svg_Style_Context * context) {
-  if (context->sheets_ready) {
-    return context->sheets_result;
-  }
-  context->sheets_ready = true;
+static GVEC_Result load_sheets(GVEC_Svg_Style_Context * context) {
   GVEC_Result r = GVEC_OK;
   GMARK_CSS_Rule_Index * index = NULL;
   const GVEC_Svg_Document * doc = context->document;
@@ -407,6 +403,16 @@ GVEC_Result gvec_svg_style_sheets(GVEC_Svg_Style_Context * context) {
   context->style_options.rules = index;
   context->style_options.match = context->match;
   return GVEC_OK;
+}
+
+GVEC_Result gvec_svg_style_sheets(GVEC_Svg_Style_Context * context) {
+  if (context->sheets_ready) {
+    return context->sheets_result;
+  }
+  context->sheets_ready = context->sheets_loading = true;
+  GVEC_Result r = load_sheets(context);
+  context->sheets_loading = false;
+  return r;
 }
 
 const GVEC_Svg_Element * gvec_svg_style_sheet_refused(const GVEC_Svg_Style_Context * context, const char ** why) {

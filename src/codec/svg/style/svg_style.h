@@ -206,7 +206,8 @@ struct GVEC_Svg_Style_Context {
   bool atrules_frozen;
   struct gvec_svg_profile * profiles; ///< The `@color-profile`s a color has named, each had once (svg_profile.c).
   size_t profile_count, profile_capacity;
-  bool sheets_ready;                ///< gvec_svg_style_sheets() ran.
+  bool sheets_ready;                ///< gvec_svg_style_sheets() ran, or is running.
+  bool sheets_loading;              ///< It is running: the rules it reads are not all there, and a font the condition of one asks for is not looked for in them.
   GVEC_Result sheets_result;        ///< What it returned.
   const GVEC_Svg_Element * sheet_refused; ///< The first `style` element whose sheet could not be applied (an `@import`, a conditional rule), else NULL.
   const char * sheet_refused_why;   ///< Static: why.

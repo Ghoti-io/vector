@@ -41,7 +41,7 @@
 //-----------------------------------------------------------------------------
 
 /* The names of a serialised `font-family`, split in place: commas separate, and a name may be in quotes. */
-static size_t split_families(char * text, const char ** names, size_t capacity) {
+static size_t split_families(char * text, const char ** names, bool * named, size_t capacity) {
   size_t n = 0;
   char * at = text;
   while (*at && n < capacity) {
@@ -68,6 +68,7 @@ static size_t split_families(char * text, const char ** names, size_t capacity) 
     const bool more = *at != 0;
     *end = 0;
     if (end > start) {
+      named[n] = quote || !gvec_lw_family_generic(start);
       names[n++] = start;
     }
     if (more) {
@@ -90,9 +91,11 @@ static bool set_upright(const GMARK_CSS_Font_Query * q, GMARK_CSS_Font_Metric me
   return q->text_orientation == GMARK_CSS_TEXT_ORIENTATION_UPRIGHT || (metric == GMARK_CSS_METRIC_IC && q->text_orientation == GMARK_CSS_TEXT_ORIENTATION_MIXED);
 }
 
-/* The face the query asks about, for the character `cp`; NULL when the fonts have none. */
-static const GFNT_Face * query_face(const GVEC_Fonts * fonts, const GMARK_CSS_Font_Query * q, uint32_t cp) {
+/* The face the query asks about, for the character `cp`: the one text of the style is set in, whether the document, the page or the caller's fonts have it.
+ * NULL when none does. `*page` is as gvec_lw_font_face() has it. */
+static const GFNT_Face * query_face(gvec_lw_ctx * ctx, const GMARK_CSS_Font_Query * q, uint32_t cp, GVEC_Page_Font * page) {
   const char * names[16];
+  bool named[16];
   size_t count = 0;
   char * buffer = NULL;
   if (q->family) {
@@ -100,11 +103,13 @@ static const GFNT_Face * query_face(const GVEC_Fonts * fonts, const GMARK_CSS_Fo
     if (gmark_css_serialize_value_buffer(q->family, NULL, &buffer, &length) != GMARK_CSS_OK) {
       return NULL;
     }
-    count = split_families(buffer, names, 16);
+    count = split_families(buffer, names, named, 16);
   }
   const GFNT_Face * face = NULL;
   bool found = false;
-  GVEC_Result r = count ? gvec_fonts_face(fonts, names, count, q->weight, slant_of(q->style), q->width_percent, cp, 0, &face, &found) : GVEC_OK;
+  const gvec_lw_font_ask ask = {.families = names, .named = named, .family_count = count, .weight = q->weight, .italic = slant_of(q->style),
+      .oblique = q->has_oblique_angle ? q->oblique_degrees : 14, .width = q->width_percent};
+  GVEC_Result r = count ? gvec_lw_font_face(ctx, &ask, cp, &face, &found, NULL, page) : GVEC_OK;
   if (buffer) {
     gmark_css_serialize_buffer_free(NULL, buffer);
   }
@@ -112,22 +117,28 @@ static const GFNT_Face * query_face(const GVEC_Fonts * fonts, const GMARK_CSS_Fo
 }
 
 /* The advance of the glyph of `cp` in `face` as a fraction of the em; false when the face has none. */
-static bool advance_em(const GFNT_Face * face, uint32_t cp, double * em) {
+static bool advance_em(const GFNT_Face * face, const GFNT_Variation * at, uint32_t cp, double * em) {
   uint16_t upem = 0;
   uint32_t glyph = 0;
   int32_t advance = 0;
   if (gfnt_face_units_per_em(face, &upem, NULL) != GFNT_OK || upem == 0 || gfnt_face_glyph_for_codepoint(face, cp, &glyph, NULL) != GFNT_OK ||
-      glyph == 0 || gfnt_face_glyph_advance(face, glyph, NULL, &advance, NULL) != GFNT_OK) {
+      glyph == 0 || gfnt_face_glyph_advance(face, glyph, at, &advance, NULL) != GFNT_OK) {
     return false;
   }
   *em = (double) advance / (double) upem;
   return true;
 }
 
+/* `size-adjust` of the rule the face is of, which scales its metrics and the units made of them, and not the font size (CSS Fonts 5). */
+static double adjusted(const GFNT_Face * face) {
+  return gfnt_face_size_adjust(face) / 65536.0;
+}
+
 /* The metrics a font gives (CSS Values 4, 6.1.1). False where the fonts cannot say, and the style engine then assumes what that section says to.
  * An upright glyph's advance is not read (the font library gives horizontal advances only), so the em it assumes there is used. */
 static bool fonts_metric(void * user, const GMARK_CSS_Font_Query * q, GMARK_CSS_Font_Metric metric, double * px) {
-  const GVEC_Fonts * fonts = user;
+  gvec_lw_ctx * ctx = user;
+  GVEC_Page_Font page;
   uint32_t cp = 0;
   switch (metric) {
   case GMARK_CSS_METRIC_EX:
@@ -148,14 +159,14 @@ static bool fonts_metric(void * user, const GMARK_CSS_Font_Query * q, GMARK_CSS_
   if (!cp || (advance && set_upright(q, metric))) {
     return false;
   }
-  const GFNT_Face * face = query_face(fonts, q, cp);
+  const GFNT_Face * face = query_face(ctx, q, cp, &page);
   if (!face) {
     return false;
   }
   double em = 0;
   uint16_t upem = 0;
   if (advance) {
-    if (!advance_em(face, cp, &em)) {
+    if (!advance_em(face, page.variation, cp, &em)) {
       return false;
     }
   }
@@ -164,7 +175,7 @@ static bool fonts_metric(void * user, const GMARK_CSS_Font_Query * q, GMARK_CSS_
   }
   else if (metric == GMARK_CSS_METRIC_ASCENT) {
     GFNT_LineMetrics line;
-    if (gfnt_face_line_metrics(face, GFNT_LINE_METRICS_FONT, NULL, &line, NULL) != GFNT_OK || line.ascent < 0) {
+    if (gfnt_face_line_metrics(face, GFNT_LINE_METRICS_FONT, page.variation, &line, NULL) != GFNT_OK || line.ascent < 0) {
       return false;
     }
     em = (double) line.ascent / (double) upem;
@@ -180,25 +191,26 @@ static bool fonts_metric(void * user, const GMARK_CSS_Font_Query * q, GMARK_CSS_
     }
     em = (double) v / (double) upem;
   }
-  *px = q->size_px * em;
+  *px = q->size_px * em * adjusted(face);
   return true;
 }
 
 /* The used line height of `normal`: the face's ascent, descent and line gap (CSS Inline 3). */
 static bool fonts_line_height(void * user, const GMARK_CSS_Font_Query * q, double * px) {
-  const GVEC_Fonts * fonts = user;
-  const GFNT_Face * face = query_face(fonts, q, 'x');
+  gvec_lw_ctx * ctx = user;
+  GVEC_Page_Font page;
+  const GFNT_Face * face = query_face(ctx, q, 'x', &page);
   uint16_t upem = 0;
   GFNT_LineMetrics line;
-  if (!face || gfnt_face_units_per_em(face, &upem, NULL) != GFNT_OK || !upem || gfnt_face_line_metrics(face, GFNT_LINE_METRICS_FONT, NULL, &line, NULL) != GFNT_OK) {
+  if (!face || gfnt_face_units_per_em(face, &upem, NULL) != GFNT_OK || !upem || gfnt_face_line_metrics(face, GFNT_LINE_METRICS_FONT, page.variation, &line, NULL) != GFNT_OK) {
     return false;
   }
-  *px = q->size_px * (double) (line.ascent - line.descent + line.line_gap) / (double) upem;
+  *px = q->size_px * adjusted(face) * (double) (line.ascent - line.descent + line.line_gap) / (double) upem;
   return true;
 }
 
-void gvec_fonts_style_hooks(const GVEC_Fonts * fonts, gvec_svg_font_hooks * hooks) {
-  hooks->user = (void *) fonts;
+void gvec_fonts_style_hooks(gvec_lw_ctx * ctx, gvec_svg_font_hooks * hooks) {
+  hooks->user = ctx;
   hooks->metric = fonts_metric;
   hooks->line_height = fonts_line_height;
   hooks->reuse = NULL;

@@ -59,10 +59,12 @@ typedef struct tstyle {
   uint32_t parent;    ///< The style of the element this one is inside, or TSTYLE_ROOT for the text element's own.
   uint32_t depth;     ///< How many elements it is inside: 0 for the text element.
   const char ** families;
+  const bool * family_named; ///< For each family, whether it is a name: not a generic family's keyword.
   size_t family_count;
   double size, weight, width, anchor;
   bool synthesis_weight;    ///< `font-synthesis-weight` allows emboldening a face that is lighter than the weight asked for (`none` does not).
   bool synthesis_style;     ///< `font-synthesis-style` allows leaning an upright face where italic or oblique is asked for (`none` does not; `oblique-only` allows only an oblique).
+  bool italic_not_oblique;  ///< `font-synthesis-style: oblique-only`: an oblique face is no substitute for an italic.
   double letter_spacing, word_spacing;
   double tab_size;          ///< `tab-size`: a number of the text element's spaces, or a length in user units.
   bool tab_length;          ///< ...it is a length.
@@ -106,6 +108,22 @@ typedef struct tstyle {
   int trim_start, trim_adjacent, trim_end; ///< For TRIM_KEYWORDS: the TRIM_START_*, TRIM_ADJACENT_* and TRIM_END_* of the three positions.
   double autospace_size;       ///< `text-autospace-size`: the gap `text-autospace` inserts, as a multiple of 1ic (0.125 initially).
 } tstyle;
+
+/** What a style asks the fonts for. */
+static inline gvec_lw_font_ask font_ask_of(const tstyle * st) {
+  gvec_lw_font_ask ask; /* (field by field: C++ tests read this header) */
+  memset(&ask, 0, sizeof ask);
+  ask.families = st->families;
+  ask.named = st->family_named;
+  ask.family_count = st->family_count;
+  ask.weight = st->weight;
+  ask.italic = st->italic;
+  ask.oblique = st->oblique;
+  ask.italic_not_oblique = st->italic_not_oblique;
+  ask.width = st->width;
+  ask.language = st->language;
+  return ask;
+}
 
 /* The bits of `text-autospace`. Neither `insert` nor `replace` is `insert`, and `insert` alone or `replace` alone leaves the keywords of `normal`. */
 #define AUTOSPACE_IDEOGRAPH_ALPHA 1u
@@ -163,13 +181,13 @@ static inline bool same_variations(const tstyle * a, const tstyle * b) {
 
 /* Whether two spans ask for one font: their characters are shaped together, so kerning and joining run across the boundary. */
 static inline bool same_font(const tstyle * a, const tstyle * b) {
-  if (a->size != b->size || a->weight != b->weight || a->width != b->width || a->italic != b->italic || a->orientation != b->orientation || a->language != b->language || a->oblique != b->oblique || a->optical_none != b->optical_none || !same_variations(a, b) || a->family_count != b->family_count || !same_features(a, b) || a->size_adjust != b->size_adjust || a->rtl != b->rtl || a->bidi_override != b->bidi_override || a->dominant != b->dominant || a->alignment != b->alignment ||
+  if (a->size != b->size || a->weight != b->weight || a->width != b->width || a->italic != b->italic || a->italic_not_oblique != b->italic_not_oblique || a->orientation != b->orientation || a->language != b->language || a->oblique != b->oblique || a->optical_none != b->optical_none || !same_variations(a, b) || a->family_count != b->family_count || !same_features(a, b) || a->size_adjust != b->size_adjust || a->rtl != b->rtl || a->bidi_override != b->bidi_override || a->dominant != b->dominant || a->alignment != b->alignment ||
       a->shift_length != b->shift_length || a->shift_sub != b->shift_sub || a->shift_super != b->shift_super || a->caps != b->caps || a->position != b->position ||
       a->forbid_synthesis != b->forbid_synthesis || a->combine != b->combine) {
     return false;
   }
   for (size_t i = 0; i < a->family_count; i++) {
-    if (strcmp(a->families[i], b->families[i]) != 0) {
+    if (a->family_named[i] != b->family_named[i] || strcmp(a->families[i], b->families[i]) != 0) {
       return false;
     }
   }

@@ -252,6 +252,9 @@ typedef struct gvec_lw_ctx {
   size_t pattern_depth;
   void * font_faces;                 ///< What each `@font-face` rule that text asked for came to (lower_fonts.c): an array of `font_face_count` entries.
   size_t font_face_count, font_face_capacity;
+  bool page_fonts;                   ///< The document is of the page `options->page_font` answers for: inline in it, and no image of its own.
+  void * page_faces;                 ///< The page's faces met, with the scene fonts made of them, which go with the lowering (lower_fonts.c): `page_face_count` entries.
+  size_t page_face_count, page_face_capacity;
   void * images;                     ///< What each element that names an image came to (lower_image.c): an array of `image_count` entries.
   size_t image_count, image_capacity;
   uint64_t image_decoded;            ///< The bytes of decoded samples of the images decoded so far (`max_image_decoded_bytes`).
@@ -510,22 +513,41 @@ typedef enum gvec_lw_clip_state {
 GVEC_INTERNAL_API GVEC_Result gvec_fonts_face(const GVEC_Fonts * fonts, const char * const * families, size_t family_count, double weight,
     int italic, double width, uint32_t codepoint, GFNT_Tag language, const GFNT_Face ** out, bool * found);
 
-/** The face resource of `face` in `store`, with a reference the caller releases (the scene font is made on first use and kept). */
 struct gvec_svg_font_hooks;
-/** The hooks that answer a style's font-relative units (`ex`, `ch`, `cap`, `ic`, a `normal` line height) from @p fonts. */
-GVEC_INTERNAL_API void gvec_fonts_style_hooks(const GVEC_Fonts * fonts, struct gvec_svg_font_hooks * hooks);
+/** The hooks that answer a style's font-relative units (`ex`, `ch`, `cap`, `ic`, a `normal` line height) from the faces the text of @p ctx is set in. */
+GVEC_INTERNAL_API void gvec_fonts_style_hooks(gvec_lw_ctx * ctx, struct gvec_svg_font_hooks * hooks);
+
+/** The fonts a text asks for: its families, and the style matching goes by. */
+typedef struct gvec_lw_font_ask {
+  const char * const * families;
+  const bool * named;       ///< For each family, whether it is a name and not a generic family's keyword.
+  size_t family_count;
+  double weight;
+  int italic;               ///< 0 normal, 1 italic, 2 oblique.
+  double oblique;           ///< The angle of an oblique, in degrees.
+  bool italic_not_oblique;  ///< An oblique face is no substitute for an italic one (`font-synthesis-style: oblique-only`).
+  double width;             ///< In percent.
+  GFNT_Tag language;
+} gvec_lw_font_ask;
+
+/** Whether an unquoted family name is a generic family's keyword (CSS Fonts 4, 2.1.1). */
+GVEC_INTERNAL_API bool gvec_lw_family_generic(const char * name);
 
 /**
- * The face for a character of a span, as the document's own `@font-face` rules and the caller's fonts give it: for each family of the span, in order, a face the
- * document defines (the best by style, weight and width of those whose `unicode-range` has the character) and then the family of the caller's fonts, and then the
- * fonts' own fallback. `*found` is false when no face has the character. A face the document gives is loaded once, from a `data:` URI or the resolver, and is
- * kept by `ctx->options->fonts` as long as they are.
+ * The face for a character of a span, as the document's own `@font-face` rules, the page's fonts and the caller's give it: for each family of the span, in order, a
+ * face the document defines (the best by style, weight and width of those whose `unicode-range` has the character), the page's (GVEC_Page_Font_Fn) and the family of
+ * the caller's fonts, and then the fonts' own fallback. `*found` is false when no face has the character. A face the document gives is loaded once, from a `data:`
+ * URI or the resolver, and is kept by `ctx->options->fonts` as long as they are. `*rank` (NULL: not wanted) orders the faces of one list, the least the most
+ * preferred, and `*page` (likewise) is the page's answer when the face is the page's, else all zero.
  */
-GVEC_INTERNAL_API GVEC_Result gvec_lw_font_face(gvec_lw_ctx * ctx, const char * const * families, size_t family_count, double weight, int italic, double width,
-    uint32_t codepoint, GFNT_Tag language, const GFNT_Face ** out, bool * found, size_t * rank);
+GVEC_INTERNAL_API GVEC_Result gvec_lw_font_face(gvec_lw_ctx * ctx, const gvec_lw_font_ask * ask, uint32_t codepoint, const GFNT_Face ** out, bool * found,
+    size_t * rank, GVEC_Page_Font * page);
 
-GVEC_INTERNAL_API GVEC_Result gvec_fonts_scene_face(
-    const GVEC_Fonts * fonts, const GFNT_Face * face, const GFNT_Variation * variation, GSHSCENE_Store * store, const GSHSCENE_Resource ** out);
+/** The face resource of `face` in the context's store, with a reference the caller releases. The scene font is made on first use, and kept by the fonts, or for a face of the page by the lowering. */
+GVEC_INTERNAL_API GVEC_Result gvec_lw_scene_face(gvec_lw_ctx * ctx, const GFNT_Face * face, const GFNT_Variation * variation, const GSHSCENE_Resource ** out);
+
+/** Free what the lowering kept of the page's faces. */
+GVEC_INTERNAL_API void gvec_lw_page_faces_free(gvec_lw_ctx * ctx);
 
 /** The glyph runs of a `text` element, each in the element's own user space (the glyphs carry their absolute positions, y down). */
 typedef struct gvec_lw_text_piece {

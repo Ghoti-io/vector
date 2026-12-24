@@ -435,7 +435,7 @@ static double rule_distance(const GMARK_CSS_Font_Face * rule, double weight, int
 /* The face of the document's own `@font-face` rules for a family and a character, if the document defines the family and one of its rules has the character. */
 static GVEC_Result document_face(gvec_lw_ctx * ctx, const char * name, double weight, int italic, double width, uint32_t cp, const GFNT_Face ** out, bool * found) {
   GVEC_Svg_Style_Context * style = ctx->style;
-  if (!style || gvec_svg_style_sheets(style) != GVEC_OK || !style->atrules) {
+  if (!style || gvec_svg_style_sheets(style) != GVEC_OK || style->sheets_loading || !style->atrules) {
     return GVEC_OK;
   }
   const GMARK_CSS_Font_Face * rules[32];
@@ -472,45 +472,164 @@ static GVEC_Result document_face(gvec_lw_ctx * ctx, const char * name, double we
   return GVEC_OK;
 }
 
-GVEC_Result gvec_lw_font_face(gvec_lw_ctx * ctx, const char * const * families, size_t family_count, double weight, int italic, double width, uint32_t codepoint,
-    GFNT_Tag language, const GFNT_Face ** out, bool * found, size_t * rank) {
+/* ---- the page's faces ---- */
+
+typedef struct page_face {
+  const GFNT_Face * face;
+  GFNT_SceneFont * scene;  ///< NULL until the face is drawn with.
+} page_face;
+
+static page_face * page_face_of(const gvec_lw_ctx * ctx, const GFNT_Face * face) {
+  page_face * faces = ctx->page_faces;
+  for (size_t i = 0; i < ctx->page_face_count; i++) {
+    if (faces[i].face == face) {
+      return &faces[i];
+    }
+  }
+  return NULL;
+}
+
+void gvec_lw_page_faces_free(gvec_lw_ctx * ctx) {
+  page_face * faces = ctx->page_faces;
+  for (size_t i = 0; i < ctx->page_face_count; i++) {
+    gfnt_scene_font_destroy(faces[i].scene);
+  }
+  gvec_free(ctx->allocator, faces);
+  ctx->page_faces = NULL;
+  ctx->page_face_count = ctx->page_face_capacity = 0;
+}
+
+/* The page's face for a character in the first `count` families of `ask`; `out->face` stays NULL when it has none. */
+static GVEC_Result page_font(gvec_lw_ctx * ctx, const gvec_lw_font_ask * ask, size_t count, uint32_t codepoint, GVEC_Page_Font * out) {
+  GFNT_FontQuery query;
+  memset(out, 0, sizeof *out);
+  if (!ctx->page_fonts || !count) {
+    return GVEC_OK;
+  }
+  query_of(&query, ask->weight, ask->italic, ask->width);
+  query.families = ask->families;
+  query.family_named = ask->named;
+  query.family_count = count;
+  query.italic_not_oblique = ask->italic_not_oblique;
+  query.oblique_angle_set = ask->italic == 2;
+  query.oblique_angle = ask->italic == 2 ? (GFNT_F16Dot16) (ask->oblique * 65536.0) : 0;
+  GVEC_Result r = ctx->options->page_font(ctx->options->page_font_user, &query, codepoint, ask->language, out);
+  if (r != GVEC_OK || !out->face || page_face_of(ctx, out->face)) {
+    return r;
+  }
+  if (ctx->page_face_count == ctx->page_face_capacity) {
+    size_t capacity = ctx->page_face_capacity ? ctx->page_face_capacity * 2 : 8;
+    page_face * grown = gvec_realloc(ctx->allocator, ctx->page_faces, capacity * sizeof *grown);
+    if (!grown) {
+      return GVEC_ERR_OOM;
+    }
+    ctx->page_faces = grown;
+    ctx->page_face_capacity = capacity;
+  }
+  ((page_face *) ctx->page_faces)[ctx->page_face_count++] = (page_face) {out->face, NULL};
+  return GVEC_OK;
+}
+
+bool gvec_lw_family_generic(const char * name) {
+  static const char * const generic[] = {"serif", "sans-serif", "cursive", "fantasy", "monospace", "system-ui", "ui-serif", "ui-sans-serif", "ui-monospace",
+      "ui-rounded", "math", "emoji", "fangsong"};
+  for (size_t i = 0; i < sizeof generic / sizeof generic[0]; i++) {
+    const char * a = name, * b = generic[i];
+    while (*a && tolower((unsigned char) *a) == *b) {
+      a++;
+      b++;
+    }
+    if (!*a && !*b) {
+      return true;
+    }
+  }
+  return strncmp(name, "generic(", 8) == 0;
+}
+
+/* The ranks of a span's faces: for each family a band, in which the page's faces for the families before it come first, then the caller's fonts' for them, and the
+ * document's own face for it last. A face found with the whole list, because no rule of the document has the character, is in the band after every rule's. */
+#define RANK_BAND ((size_t) 1 << 16)
+
+GVEC_Result gvec_lw_font_face(gvec_lw_ctx * ctx, const gvec_lw_font_ask * ask, uint32_t codepoint, const GFNT_Face ** out, bool * found, size_t * rank,
+    GVEC_Page_Font * page) {
   const GVEC_Fonts * fonts = ctx->options->fonts;
   GVEC_Fonts * f = (GVEC_Fonts *) fonts;
+  GVEC_Page_Font of_page;
+  size_t own = 0, at;
   *found = false;
   *out = NULL;
-  GFNT_FontQuery query;
-  query_of(&query, weight, italic, width);
-  for (size_t i = 0; i < family_count && !*found; i++) {
-    GVEC_Result r = document_face(ctx, families[i], weight, italic, width, codepoint, out, found);
+  if (page) {
+    memset(page, 0, sizeof *page);
+  }
+  for (; own < ask->family_count; own++) {
+    GVEC_Result r = document_face(ctx, ask->families[own], ask->weight, ask->italic, ask->width, codepoint, out, found);
     if (r != GVEC_OK) {
       return r;
     }
     if (*found) {
-      if (rank) {
-        *rank = i;
-      }
       break;
     }
-    GCU_MUTEX_LOCK(f->lock);
-    r = set_family_face(f, families[i], &query, codepoint, language, out, found);
-    GCU_MUTEX_UNLOCK(f->lock);
-    if (r != GVEC_OK) {
-      return r;
-    }
-    if (*found && rank) {
-      *rank = i;
+  }
+  /* The page's, for the families before the document's own; a face of none of them would hide the document's. */
+  GVEC_Result r = page_font(ctx, ask, own, codepoint, &of_page);
+  if (r != GVEC_OK) {
+    return r;
+  }
+  if (of_page.face && !(*found && of_page.fallback)) {
+    *out = of_page.face;
+    *found = true;
+    at = own * RANK_BAND + (of_page.order < RANK_BAND / 2 ? of_page.order : RANK_BAND / 2 - 1);
+    if (page) {
+      *page = of_page;
     }
   }
-  if (*found) {
-    return GVEC_OK;
+  else {
+    GFNT_FontQuery query;
+    query_of(&query, ask->weight, ask->italic, ask->width);
+    const bool ruled = *found;
+    const GFNT_Face * rule = *out;
+    *found = false;
+    at = own * RANK_BAND + RANK_BAND - 1;
+    /* The caller's fonts, family by family up to the document's. */
+    for (size_t i = 0; i < own && !*found; i++) {
+      GCU_MUTEX_LOCK(f->lock);
+      r = set_family_face(f, ask->families[i], &query, codepoint, ask->language, out, found);
+      GCU_MUTEX_UNLOCK(f->lock);
+      if (r != GVEC_OK) {
+        return r;
+      }
+      at = *found ? own * RANK_BAND + RANK_BAND / 2 + (i < RANK_BAND / 2 - 1 ? i : RANK_BAND / 2 - 2) : at;
+    }
+    if (!*found && ruled) {
+      *out = rule;
+      *found = true;
+    }
+    if (!*found) {
+      at = (ask->family_count + 1) * RANK_BAND; /* the fonts' own fallback comes after every family named */
+      r = gvec_fonts_face(fonts, NULL, 0, ask->weight, ask->italic, ask->width, codepoint, ask->language, out, found);
+    }
   }
   if (rank) {
-    *rank = family_count; /* the fonts' own fallback comes after every family named */
+    *rank = at;
   }
-  return gvec_fonts_face(fonts, NULL, 0, weight, italic, width, codepoint, language, out, found);
+  return r;
 }
 
-GVEC_Result gvec_fonts_scene_face(const GVEC_Fonts * constant, const GFNT_Face * face, const GFNT_Variation * variation, GSHSCENE_Store * store, const GSHSCENE_Resource ** out) {
+/* The resource of a scene font's face in `store`, set at `variation`. */
+static GVEC_Result scene_resource(GFNT_SceneFont * scene, const GFNT_Variation * variation, GSHSCENE_Store * store, const GSHSCENE_Resource ** out) {
+  GFNT_Result r = gfnt_scene_intern_face(scene, store, variation, out, NULL);
+  if (variation && (r == GFNT_ERR_UNSUPPORTED || r == GFNT_ERR_INVALID)) {
+    /* A face whose outlines do not move in its design space is drawn at its default, as it was shaped. */
+    r = gfnt_scene_intern_face(scene, store, NULL, out, NULL);
+  }
+  if (r == GFNT_ERR_OOM) {
+    return GVEC_ERR_OOM;
+  }
+  return r == GFNT_OK ? GVEC_OK : r == GFNT_ERR_LIMIT ? GVEC_ERR_LIMIT : GVEC_ERR_UNSUPPORTED;
+}
+
+/* The same for a face of the fonts, whose scene font is made on first use and kept with them. */
+static GVEC_Result fonts_scene_face(const GVEC_Fonts * constant, const GFNT_Face * face, const GFNT_Variation * variation, GSHSCENE_Store * store, const GSHSCENE_Resource ** out) {
   GVEC_Fonts * f = (GVEC_Fonts *) constant;
   GVEC_Result result = GVEC_OK;
   GFNT_SceneFont * scene = NULL;
@@ -550,13 +669,20 @@ GVEC_Result gvec_fonts_scene_face(const GVEC_Fonts * constant, const GFNT_Face *
   if (result != GVEC_OK) {
     return result;
   }
-  GFNT_Result r = gfnt_scene_intern_face(scene, store, variation, out, NULL);
-  if (variation && (r == GFNT_ERR_UNSUPPORTED || r == GFNT_ERR_INVALID)) {
-    /* A face whose outlines do not move in its design space is drawn at its default, as it was shaped. */
-    r = gfnt_scene_intern_face(scene, store, NULL, out, NULL);
+  return scene_resource(scene, variation, store, out);
+}
+
+GVEC_Result gvec_lw_scene_face(gvec_lw_ctx * ctx, const GFNT_Face * face, const GFNT_Variation * variation, const GSHSCENE_Resource ** out) {
+  page_face * of_page = page_face_of(ctx, face);
+  if (!of_page) {
+    return fonts_scene_face(ctx->options->fonts, face, variation, ctx->store, out);
   }
-  if (r == GFNT_ERR_OOM) {
-    return GVEC_ERR_OOM;
+  *out = NULL;
+  if (!of_page->scene) {
+    GFNT_Result r = gfnt_scene_font_create(face, &of_page->scene, NULL);
+    if (r != GFNT_OK) {
+      return r == GFNT_ERR_OOM ? GVEC_ERR_OOM : GVEC_ERR_UNSUPPORTED;
+    }
   }
-  return r == GFNT_OK ? GVEC_OK : r == GFNT_ERR_LIMIT ? GVEC_ERR_LIMIT : GVEC_ERR_UNSUPPORTED;
+  return scene_resource(of_page->scene, variation, ctx->store, out);
 }

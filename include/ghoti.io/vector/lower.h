@@ -74,6 +74,10 @@
 #include <ghoti.io/vector/svg.h>
 #include <ghoti.io/vector/core.h>
 
+#include <ghoti.io/font/face.h>
+#include <ghoti.io/font/match.h>
+#include <ghoti.io/font/shape.h>
+
 #include <ghoti.io/shape-scene/allocator.h>
 #include <ghoti.io/shape-scene/core.h>
 #include <ghoti.io/shape-scene/paint.h>
@@ -319,6 +323,40 @@ typedef GVEC_Result (*GVEC_Foreign_Fn)(void * user, const GVEC_Foreign_Request *
 
 /** @} */
 
+/**
+ * What the page has for a character (GVEC_Page_Font_Fn): a face, and how the `@font-face` rule that gives it sets it. What it points to must stay
+ * valid until the lowering ends, or the effects are freed; the face itself, as those of `fonts`, as long as the scene.
+ */
+typedef struct GVEC_Page_Font {
+  const GFNT_Face * face;               ///< NULL: the page has no face for it.
+  size_t order;                         ///< Its place among the faces the query matched, 0 the most preferred: a face that comes first is drawn with where both have a character.
+  int fallback;                         ///< Nonzero for a face of none of the families named (a system's fallback): the document's own faces go before it.
+  /**
+   * Where the face is on its axes, one user coordinate for each axis in the order of `fvar`: matching's values, then the rule's
+   * `font-variation-settings`. The style's `font-optical-sizing` and `font-variation-settings` are put over them. NULL: `variation`, or
+   * where that is NULL too, what matching alone gives.
+   */
+  const GFNT_F16Dot16 * axes;
+  int optical_size_set;                 ///< Nonzero when the rule's settings name `opsz`, which automatic optical sizing then leaves.
+  const GFNT_Variation * variation;     ///< The normalized form of `axes`, or NULL.
+  const GFNT_ShapeFeature * features;   ///< The rule's `font-feature-settings`, which come before the style's; `feature_count` of them.
+  size_t feature_count;
+} GVEC_Page_Font;
+
+/**
+ * The face of a character in the fonts of the page an inline `svg` stands in, whose `@font-face` rules this library does not see: the page's sheets
+ * are the caller's, as are the fonts they load. `query` has the families the text names (`family_named` tells a name from a generic family's keyword)
+ * and its style. It is asked for the text and for the units of a font (`ex`, `ch`, `cap`, `ic`, a `normal` line height), once or more for a character.
+ *
+ * A family the document's own `@font-face` rules define is the document's; the families named before it are the page's first. An SVG image is a
+ * document of its own, which the fonts of a page do not reach, so nothing in an image asks this; the elements a `use` takes from another document do.
+ *
+ * @param language The OpenType language system of the text, or 0.
+ * @param out All zero when called.
+ * @return GVEC_OK, also without a face; anything else ends the lowering with it.
+ */
+typedef GVEC_Result (*GVEC_Page_Font_Fn)(void * user, const GFNT_FontQuery * query, uint32_t codepoint, GFNT_Tag language, GVEC_Page_Font * out);
+
 /** Options for a lowering. Zero-fill it, then set what you need. */
 typedef struct GVEC_Lower_Options {
   uint32_t flags;                        ///< GVEC_LOWER_AT_POSITION, GVEC_LOWER_SET_FOREGROUND, GVEC_LOWER_MARKER_CLOSED_ENDS_OPEN, GVEC_LOWER_GRADIENT_NO_STOPS_USES_FALLBACK.
@@ -411,6 +449,12 @@ typedef struct GVEC_Lower_Options {
    */
   GVEC_Foreign_Fn foreign;
   void * foreign_user;
+  /**
+   * The fonts of the page an inline document stands in (GVEC_Page_Font_Fn): NULL for none. With them `fonts` is only what is left where the page
+   * has no face for a character, and is needed all the same. `page_font_user` is its first argument.
+   */
+  GVEC_Page_Font_Fn page_font;
+  void * page_font_user;
   uint8_t _reserved[8];                  ///< Zero.
 } GVEC_Lower_Options;
 

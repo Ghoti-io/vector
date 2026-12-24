@@ -36,6 +36,10 @@
  * makes, like the other generic families), and then with any face of the set that maps it; a character no face maps is the first face's
  * `.notdef`.
  *
+ * **A page's fonts.** The families an HTML page's `@font-face` rules describe are not in the set: a program that draws an `svg` element inline in
+ * a page gives them with `page_font` in `GVEC_Lower_Options` (a program that paints its pages with Ghoti.io Layout Paint need not: that library
+ * answers from the fonts of the layout). A document's own `@font-face` rules are read by the lowering.
+ *
  * Without fonts in `GVEC_Lower_Options`, an element with text is refused (`GVEC_LOWER_TEXT`), never drawn in a face the document
  * did not name.
  */
