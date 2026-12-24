@@ -196,6 +196,15 @@ TEST(LowerTextBlank, AKeptTabDrawsNothingAndGoesToItsStop) {
   });
 }
 
+// A piece of a text was given room for two nodes, and an emboldened one that is stroked has three: the third was written over the first, whose fill was then not drawn.
+TEST(LowerTextBlank, AnEmboldenedTextThatIsStrokedHasItsFillItsEmboldeningAndItsStroke) {
+  Check({
+      {"stroke last", "<text y=\"100\" font-weight=\"bold\" stroke=\"red\">AB</text>", "fill A@0,100 B@60,100; stroke A@0,100 B@60,100; stroke A@0,100 B@60,100; ", "fill A@0,100 B@60,100; stroke A@0,100 B@60,100; stroke A@0,100 B@60,100; "},
+      {"stroke first", "<text y=\"100\" font-weight=\"bold\" stroke=\"red\" paint-order=\"stroke\">AB</text>", "stroke A@0,100 B@60,100; fill A@0,100 B@60,100; stroke A@0,100 B@60,100; ", "stroke A@0,100 B@60,100; fill A@0,100 B@60,100; stroke A@0,100 B@60,100; "},
+      {"in a faded span", "<text y=\"100\" font-weight=\"bold\" stroke=\"red\"><tspan opacity=\"0.5\">AB</tspan></text>", "fill A@0,100 B@60,100; stroke A@0,100 B@60,100; stroke A@0,100 B@60,100; ", "fill A@0,100 B@60,100; stroke A@0,100 B@60,100; stroke A@0,100 B@60,100; "},
+  });
+}
+
 TEST(LowerTextBlank, AKeptLineFeedInTextThatIsNotWrappedDrawsNothingAndBeginsALine) {
   const Case cases[] = {
       {"plain", "<text y=\"100\" style=\"white-space: pre\">A\nB</text>", "fill A@0,100; fill B@0,200; "},

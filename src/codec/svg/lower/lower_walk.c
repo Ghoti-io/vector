@@ -1387,6 +1387,9 @@ static GVEC_Result lw_foreign_object(gvec_lw_ctx * ctx, const GVEC_Svg_Instance 
 // `text`
 //-----------------------------------------------------------------------------
 
+/* The most nodes one piece of a text is drawn with: its fill, the stroke that emboldens it, and its stroke. */
+#define PIECE_NODES 3
+
 /* The pieces i0..i1 of a laid-out text as nodes, appended to `sequence` at `*n`: each filled and stroked with the paint of the span it is of, in
  * the span's paint order. The pieces are placed under `local`, the map of the text's space. */
 static GVEC_Result text_pieces(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, const gvec_lw_text * text_in,
@@ -1506,7 +1509,7 @@ static GVEC_Result text_pieces(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst
     if (!fill_node && !stroke_node) {
       continue;
     }
-    gvec_lw_node * pair[3];
+    gvec_lw_node * pair[PIECE_NODES];
     size_t parts = 0;
     gvec_lw_part order[3] = {GVEC_LW_PART_FILL, GVEC_LW_PART_STROKE, GVEC_LW_PART_MARKERS};
     if (fill_node && stroke_node) {
@@ -1658,7 +1661,7 @@ static GVEC_Result text_span_opacity(gvec_lw_ctx * ctx, const GVEC_Svg_Instance 
     ctx->chain = saved_chain;
     return r;
   }
-  gvec_lw_node ** inner = gvec_arena_alloc(&ctx->arena, 2 * (i1 - i0) * sizeof *inner, sizeof(void *));
+  gvec_lw_node ** inner = gvec_arena_alloc(&ctx->arena, PIECE_NODES * (i1 - i0) * sizeof *inner, sizeof(void *));
   r = inner ? text_level(ctx, text_inst, owner, filtered, text, c, local, i0, i1, inner, &m, abandon) : GVEC_ERR_OOM;
   if (r == GVEC_OK) {
     r = gvec_lw_append_all(ctx, group, inner, m);
@@ -1735,7 +1738,7 @@ static GVEC_Result text_span_filter(gvec_lw_ctx * ctx, const GVEC_Svg_Instance *
     ctx->picture_depth++;
     ctx->open = 0;
   }
-  gvec_lw_node ** inner = gvec_arena_alloc(&ctx->arena, 2 * (i1 - i0) * sizeof *inner, sizeof(void *));
+  gvec_lw_node ** inner = gvec_arena_alloc(&ctx->arena, PIECE_NODES * (i1 - i0) * sizeof *inner, sizeof(void *));
   size_t m = 0;
   const GSHGEOM_Map saved_host = ctx->to_host;
   if (set.outer && !gvec_lw_compose(&saved_host, &set.outer->map, &ctx->to_host)) {
@@ -1828,7 +1831,7 @@ static GVEC_Result lw_text(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, co
     return r;
   }
   ctx->paint_box = text.box;
-  gvec_lw_node ** sequence = gvec_arena_alloc(&ctx->arena, 2 * text.count * sizeof *sequence, sizeof(void *));
+  gvec_lw_node ** sequence = gvec_arena_alloc(&ctx->arena, PIECE_NODES * text.count * sizeof *sequence, sizeof(void *));
   if (!sequence) {
     return GVEC_ERR_OOM;
   }
