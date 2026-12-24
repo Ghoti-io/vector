@@ -1682,4 +1682,7 @@ TEST(LowerResolverUse, LinkParametersAreRefusedAndNotLeftOut) {
   Lower(Doc(UseOf("a.svg#a")), without, fake, o);
   EXPECT_NE(with.Refusal(GVEC_LOWER_EXTERNAL_REFERENCE), nullptr);
   EXPECT_EQ(without.Refusals(), (size_t) 0);
+  Lowered clone;  // what is asked is the clone's style, not that of the `use` where it stands in the document
+  Lower(Doc("<defs>" + UseOf("a.svg#a", "id=\"u\" style=\"link-parameters: inherit\"") + "</defs>" + UseOf("#u", "style=\"link-parameters: param(--c: lime)\"")), clone, fake, o);
+  EXPECT_NE(clone.Refusal(GVEC_LOWER_EXTERNAL_REFERENCE), nullptr);
 }

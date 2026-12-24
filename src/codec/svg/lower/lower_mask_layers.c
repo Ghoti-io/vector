@@ -1302,7 +1302,7 @@ static bool axis_tiles_of(int repeat, double area_lo, double area_size, double s
 }
 
 /* The image a `url()` of a mask names, loaded: `*state` is 0 for ready (its size in `*iw` and `*ih`), 1 when it was refused (reported), 2 when it cannot be used (it covers nothing). */
-static GVEC_Result load_source(gvec_lw_ctx * ctx, const GVEC_Svg_Element * e, span source, gvec_lw_image * image, double * iw, double * ih, int * state) {
+static GVEC_Result load_source(gvec_lw_ctx * ctx, const GVEC_Svg_Element * e, const GVEC_Svg_Instance * inst, span source, gvec_lw_image * image, double * iw, double * ih, int * state) {
   span url = trim(source);
   *state = 1;
   /* url("...") with the quotes the engine's serialisation gives it */
@@ -1324,7 +1324,7 @@ static GVEC_Result load_source(gvec_lw_ctx * ctx, const GVEC_Svg_Element * e, sp
   memcpy(text, inner.p, inner.n);
   text[inner.n] = 0;
   gvec_lw_image_state loaded;
-  GVEC_Result r = gvec_lw_image_load_url(ctx, e, text, &loaded, image);
+  GVEC_Result r = gvec_lw_image_load_url(ctx, e, inst, text, &loaded, image);
   if (r != GVEC_OK) {
     return r;
   }
@@ -1415,7 +1415,7 @@ static GVEC_Result layer_art(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * masked
   double iw = 0, ih = 0, pixel_w = 0, pixel_h = 0;
   if (l->kind == LAYER_IMAGE) {
     int state;
-    GVEC_Result r = load_source(ctx, e, l->image, &image, &iw, &ih, &state);
+    GVEC_Result r = load_source(ctx, e, masked, l->image, &image, &iw, &ih, &state);
     if (r != GVEC_OK || state == 1) {
       return r;
     }
@@ -2014,7 +2014,7 @@ static GVEC_Result border_art(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * maske
   GVEC_Result r;
   if (!b.gradient) {
     int state;
-    r = load_source(ctx, e, l->image, &b.image, &iw, &ih, &state);
+    r = load_source(ctx, e, masked, l->image, &b.image, &iw, &ih, &state);
     if (r != GVEC_OK || state == 1) {
       return r;
     }

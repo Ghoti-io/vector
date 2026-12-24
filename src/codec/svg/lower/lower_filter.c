@@ -859,7 +859,11 @@ static GVEC_Result image_primitive(fbuild * b, const GVEC_Svg_Element * el, GSHS
   }
   gvec_lw_image_state state;
   gvec_lw_image image;
-  GVEC_Result r = gvec_lw_image_load(ctx, el, &state, &image);
+  const GVEC_Svg_Instance * own = NULL;
+  GVEC_Result r = gvec_lw_instance_of(ctx, el, &own);
+  if (r == GVEC_OK) {
+    r = gvec_lw_image_load(ctx, el, own, &state, &image);
+  }
   if (r != GVEC_OK) {
     return r;
   }

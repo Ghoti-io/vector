@@ -886,7 +886,7 @@ GVEC_INTERNAL_API GVEC_Result gvec_lw_load_document(gvec_lw_ctx * ctx, const uns
  * cycle, a warning for a document or an element that is not there). Otherwise `*nested` is a context made for the document (owned by `ctx`) and
  * `*target` its element; call gvec_lw_external_sync() once `ctx`'s state is that of the walk of the referent.
  */
-GVEC_INTERNAL_API GVEC_Result gvec_lw_external_target(gvec_lw_ctx * ctx, const GVEC_Svg_Element * use, const char * reference,
+GVEC_INTERNAL_API GVEC_Result gvec_lw_external_target(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, const char * reference,
     gvec_lw_ctx ** nested, const GVEC_Svg_Element ** target, bool * ready);
 
 /** Give `nested` the state of `ctx` for the walk of what a `use` instantiates: the keys' chain, the levels and the depths, the context paints. */
@@ -910,15 +910,16 @@ GVEC_INTERNAL_API void gvec_lw_external_done(gvec_lw_ctx * ctx, gvec_lw_ctx * ne
 
 /**
  * The image the `href` of `element` names: read under the options' image root and the document's limits, decoded and interned. The answer
- * is kept for the element, so a `use` that draws it again decodes nothing.
+ * is kept for the element, so a `use` that draws it again decodes nothing. `inst` is what the element is drawn as, a clone of a `use` where it is one:
+ * its style says what an SVG document is passed. Such an answer is not kept.
  */
-GVEC_INTERNAL_API GVEC_Result gvec_lw_image_load(gvec_lw_ctx * ctx, const GVEC_Svg_Element * element, gvec_lw_image_state * state, gvec_lw_image * out);
+GVEC_INTERNAL_API GVEC_Result gvec_lw_image_load(gvec_lw_ctx * ctx, const GVEC_Svg_Element * element, const GVEC_Svg_Instance * inst, gvec_lw_image_state * state, gvec_lw_image * out);
 
 /**
  * The image a url names, read as the `href` of an element is but not kept (a CSS `url()` of a style, which has no attribute of its own): `e` is the element
  * the problems are reported for. The decoded image is the context's to hold; a repeated use is decoded again.
  */
-GVEC_INTERNAL_API GVEC_Result gvec_lw_image_load_url(gvec_lw_ctx * ctx, const GVEC_Svg_Element * e, const char * url, gvec_lw_image_state * state, gvec_lw_image * out);
+GVEC_INTERNAL_API GVEC_Result gvec_lw_image_load_url(gvec_lw_ctx * ctx, const GVEC_Svg_Element * e, const GVEC_Svg_Instance * inst, const char * url, gvec_lw_image_state * state, gvec_lw_image * out);
 
 /**
  * Lay out an SVG document that an element shows in `width` by `height` under `par`: its size becomes the one its viewBox (or its natural size, when it has
@@ -931,10 +932,10 @@ GVEC_INTERNAL_API void gvec_lw_image_fit(gvec_lw_image * image, const GVEC_Svg_P
 GVEC_INTERNAL_API GVEC_Result gvec_lw_author_length(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, double * length, bool * given);
 
 /**
- * The link parameters an element passes what it names (CSS Linked Parameters 1), the context's: its `link-parameters`, then those of the directive in
+ * The link parameters an element passes what it names (CSS Linked Parameters 1), the context's (none for a NULL `inst`): its `link-parameters`, then those of the directive in
  * `fragment`, which may be NULL. `*refused` says that one of them cannot be worked out: the element is refused (reported) rather than drawn without it.
  */
-GVEC_INTERNAL_API GVEC_Result gvec_lw_link_parameters(gvec_lw_ctx * ctx, const GVEC_Svg_Element * e, const char * fragment,
+GVEC_INTERNAL_API GVEC_Result gvec_lw_link_parameters(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, const char * fragment,
     const GVEC_Link_Parameter ** out, size_t * count, bool * refused);
 
 /** The document of an SVG image, laid out in the image's size and held by the context; NULL when there is none (reported). */

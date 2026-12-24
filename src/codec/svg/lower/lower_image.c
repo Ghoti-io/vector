@@ -540,20 +540,18 @@ static GVEC_Result svg_intrinsic_size(gvec_lw_ctx * ctx, GVEC_Doc * doc, const c
   return r;
 }
 
-GVEC_Result gvec_lw_link_parameters(gvec_lw_ctx * ctx, const GVEC_Svg_Element * e, const char * fragment, const GVEC_Link_Parameter ** out,
+GVEC_Result gvec_lw_link_parameters(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, const char * fragment, const GVEC_Link_Parameter ** out,
     size_t * count, bool * refused) {
   *out = NULL;
   *count = 0;
   *refused = false;
-  const GVEC_Svg_Instance * inst = NULL;
-  GVEC_Result r = gvec_lw_instance_of(ctx, e, &inst);
-  if (r != GVEC_OK || !inst) {
-    return r;
+  if (!inst) {
+    return GVEC_OK;
   }
-  r = gvec_svg_passed_parameters(ctx->style, inst, fragment, &ctx->arena, out, count);
+  GVEC_Result r = gvec_svg_passed_parameters(ctx->style, inst, fragment, &ctx->arena, out, count);
   if (r == GVEC_ERR_UNSUPPORTED) {
     *refused = true;
-    r = gvec_lw_refuse(ctx, e, GVEC_LOWER_STYLE, "a link parameter of the image has a value that cannot be computed");
+    r = gvec_lw_refuse(ctx, gvec_svg_instance_element(inst), GVEC_LOWER_STYLE, "a link parameter of the image has a value that cannot be computed");
   }
   return r;
 }
@@ -628,7 +626,7 @@ static GVEC_Result hold_document(gvec_lw_ctx * ctx, GVEC_Doc * doc) {
 
 /* An image that is an SVG document: loaded here at the default viewport to read the size it asks for, and again in the size it is drawn at
  * (gvec_lw_image_document()), so that a document that gives none draws in its viewBox. */
-static GVEC_Result load_svg_image(gvec_lw_ctx * ctx, const GVEC_Svg_Element * e, const unsigned char * bytes, size_t size, const char * uri,
+static GVEC_Result load_svg_image(gvec_lw_ctx * ctx, const GVEC_Svg_Element * e, const GVEC_Svg_Instance * inst, const unsigned char * bytes, size_t size, const char * uri,
     const char * fragment, bool borrowed, gvec_lw_image * out, gvec_lw_image_state * state) {
   if (ctx->image_nesting >= GVEC_LW_IMAGE_NESTING_MAX) {
     *state = GVEC_LW_IMAGE_REFUSED;
@@ -649,7 +647,7 @@ static GVEC_Result load_svg_image(gvec_lw_ctx * ctx, const GVEC_Svg_Element * e,
   bool refused;
   memset(&as, 0, sizeof as);
   as.fragment = fragment;
-  GVEC_Result r = gvec_lw_link_parameters(ctx, e, fragment, &as.parameters, &as.parameter_count, &refused);
+  GVEC_Result r = gvec_lw_link_parameters(ctx, inst, fragment, &as.parameters, &as.parameter_count, &refused);
   if (r != GVEC_OK) {
     return r;
   }
@@ -737,7 +735,7 @@ GVEC_Result gvec_lw_image_document(gvec_lw_ctx * ctx, const GVEC_Svg_Element * e
   return r;
 }
 
-GVEC_Result gvec_lw_image_load_url(gvec_lw_ctx * ctx, const GVEC_Svg_Element * e, const char * url, gvec_lw_image_state * state, gvec_lw_image * out) {
+GVEC_Result gvec_lw_image_load_url(gvec_lw_ctx * ctx, const GVEC_Svg_Element * e, const GVEC_Svg_Instance * inst, const char * url, gvec_lw_image_state * state, gvec_lw_image * out) {
   unsigned char * bytes = NULL;
   size_t size = 0;
   bool svg = false, borrowed = false;
@@ -759,7 +757,7 @@ GVEC_Result gvec_lw_image_load_url(gvec_lw_ctx * ctx, const GVEC_Svg_Element * e
   }
   GVEC_Result r = image_bytes_of(ctx, e, &ref, &bytes, &size, &svg, &uri, &fragment, &borrowed, &bs);
   if (r == GVEC_OK && bs == BYTES_READY) {
-    r = svg ? load_svg_image(ctx, e, bytes, size, uri, fragment, borrowed, &result, state) : decode_image(ctx, e, bytes, size, &result, state);
+    r = svg ? load_svg_image(ctx, e, inst, bytes, size, uri, fragment, borrowed, &result, state) : decode_image(ctx, e, bytes, size, &result, state);
   }
   else if (bs == BYTES_REFUSED) {
     *state = GVEC_LW_IMAGE_REFUSED;
@@ -774,12 +772,12 @@ GVEC_Result gvec_lw_image_load_url(gvec_lw_ctx * ctx, const GVEC_Svg_Element * e
   return GVEC_OK;
 }
 
-GVEC_Result gvec_lw_image_load(gvec_lw_ctx * ctx, const GVEC_Svg_Element * e, gvec_lw_image_state * state, gvec_lw_image * out) {
+GVEC_Result gvec_lw_image_load(gvec_lw_ctx * ctx, const GVEC_Svg_Element * e, const GVEC_Svg_Instance * inst, gvec_lw_image_state * state, gvec_lw_image * out) {
   /* What the element's style passes the image is each instance's own (`param(color)`): such an image is not kept. */
   const GVEC_Link_Parameter * passed;
   size_t passed_count;
   bool not_known;
-  GVEC_Result r = gvec_lw_link_parameters(ctx, e, NULL, &passed, &passed_count, &not_known);
+  GVEC_Result r = gvec_lw_link_parameters(ctx, inst, NULL, &passed, &passed_count, &not_known);
   if (r != GVEC_OK) {
     return r;
   }
@@ -805,7 +803,7 @@ GVEC_Result gvec_lw_image_load(gvec_lw_ctx * ctx, const GVEC_Svg_Element * e, gv
   r = image_bytes(ctx, e, &bytes, &size, &svg, &uri, &fragment, &borrowed, &bs);
   if (r == GVEC_OK && bs == BYTES_READY) {
     if (svg) {
-      r = load_svg_image(ctx, e, bytes, size, uri, fragment, borrowed, &result, state);
+      r = load_svg_image(ctx, e, inst, bytes, size, uri, fragment, borrowed, &result, state);
     }
     else {
       r = decode_image(ctx, e, bytes, size, &result, state);
@@ -976,7 +974,7 @@ GVEC_Result gvec_lw_image_geometry_of(
     out->disabled = true;
     return GVEC_OK;
   }
-  r = gvec_lw_image_load(ctx, e, state, &out->image);
+  r = gvec_lw_image_load(ctx, e, inst, state, &out->image);
   if (r != GVEC_OK || *state != GVEC_LW_IMAGE_READY) {
     return r;
   }

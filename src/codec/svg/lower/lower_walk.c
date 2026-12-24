@@ -2177,7 +2177,7 @@ static GVEC_Result lw_use(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, con
       }
       /* An element of another document, asked of the resolver: it is lowered by a context of that document's own. */
       bool ready;
-      r = gvec_lw_external_target(ctx, e, ref.url, &external, &target, &ready);
+      r = gvec_lw_external_target(ctx, inst, ref.url, &external, &target, &ready);
       if (r != GVEC_OK || !ready) {
         return r;
       }

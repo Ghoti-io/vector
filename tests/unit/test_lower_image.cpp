@@ -1430,5 +1430,34 @@ TEST(LowerImage, TwoClonesOfAnImageEachPassTheirOwnColor) {
   LowerSvg(Doc(image + "<use href=\"#i\" color=\"red\"/><use href=\"#i\" color=\"lime\"/>"), two);
   LowerSvg(Doc(image + "<use href=\"#i\" color=\"red\"/><use href=\"#i\" color=\"red\"/>"), same);
   EXPECT_EQ(two.Refusals(), (size_t) 0);
-  EXPECT_FALSE(gshscene_list_equal(two.list, same.list));
+  // By content: the lists are of two stores, and so never equal by handle.
+  EXPECT_NE(gshscene_list_hash(two.list), gshscene_list_hash(same.list));
+}
+
+TEST(LowerImage, ACloneOfAnImageThatPassesAColorIsNotTheOneThatPassesNone) {
+  const std::string uri =
+      PercentText("<svg xmlns='http://www.w3.org/2000/svg' width='9' height='9'><rect width='9' height='9' fill='currentcolor'/></svg>");
+  const std::string image = "<defs><image id=\"i\" width=\"9\" height=\"9\" style=\"link-parameters: inherit\" href=\"" + uri + "\"/></defs>";
+  const std::string none = "<use href=\"#i\" color=\"lime\"/>", passes = "<use href=\"#i\" color=\"lime\" style=\"link-parameters: param(color)\"/>";
+  Lowered after, before, same, again;
+  LowerSvg(Doc(image + none + passes), after);
+  LowerSvg(Doc(image + passes + none), before);
+  LowerSvg(Doc(image + none + none), same);
+  LowerSvg(Doc(image + none + none), again);
+  EXPECT_EQ(after.Refusals(), (size_t) 0);
+  EXPECT_EQ(gshscene_list_hash(again.list), gshscene_list_hash(same.list));
+  EXPECT_NE(gshscene_list_hash(after.list), gshscene_list_hash(same.list)) << "the image that was given nothing is kept, and is not the second one's";
+  EXPECT_NE(gshscene_list_hash(before.list), gshscene_list_hash(same.list));
+  EXPECT_NE(gshscene_list_hash(before.list), gshscene_list_hash(after.list));
+}
+
+TEST(LowerImage, TwoClonesOfAMaskedShapeEachPassTheMaskTheirOwnColor) {
+  const std::string uri =
+      PercentText("<svg xmlns='http://www.w3.org/2000/svg' width='9' height='9'><rect width='9' height='9' fill='currentcolor'/></svg>");
+  const std::string shape = "<defs><rect id=\"i\" width=\"9\" height=\"9\" fill=\"blue\" style=\"link-parameters: param(color); mask-image: url(" + uri + ")\"/></defs>";
+  Lowered two, same;
+  LowerSvg(Doc(shape + "<use href=\"#i\" color=\"red\"/><use href=\"#i\" color=\"lime\"/>"), two);
+  LowerSvg(Doc(shape + "<use href=\"#i\" color=\"red\"/><use href=\"#i\" color=\"red\"/>"), same);
+  EXPECT_EQ(two.Refusals(), (size_t) 0);
+  EXPECT_NE(gshscene_list_hash(two.list), gshscene_list_hash(same.list));
 }

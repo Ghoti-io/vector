@@ -127,8 +127,9 @@ static GVEC_Result make_context(gvec_lw_ctx * ctx, gvec_lw_ctx * holder, const G
   return GVEC_OK;
 }
 
-GVEC_Result gvec_lw_external_target(gvec_lw_ctx * ctx, const GVEC_Svg_Element * use, const char * reference, gvec_lw_ctx ** nested,
+GVEC_Result gvec_lw_external_target(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, const char * reference, gvec_lw_ctx ** nested,
     const GVEC_Svg_Element ** target, bool * ready) {
+  const GVEC_Svg_Element * use = gvec_svg_instance_element(inst);
   *ready = false;
   *nested = NULL;
   *target = NULL;
@@ -175,7 +176,7 @@ GVEC_Result gvec_lw_external_target(gvec_lw_ctx * ctx, const GVEC_Svg_Element * 
     size_t count = 0;
     bool refused = false;
     const GVEC_Link_Parameter * passed = NULL;
-    r = gvec_lw_link_parameters(ctx, use, fragment, &passed, &count, &refused);
+    r = gvec_lw_link_parameters(ctx, inst, fragment, &passed, &count, &refused);
     if (r != GVEC_OK || refused) {
       return r;
     }
