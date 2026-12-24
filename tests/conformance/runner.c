@@ -482,7 +482,7 @@ static void run_case(const Options * o, const char * name, Verdict * v) {
   {
     GSHSCENE_Rect reach;
     int found = 0;
-    if (gshscene_filter_reach(list, &target.map, NULL, &reach, &found) == GSHSCENE_OK && found &&
+    if (gshscene_filter_reach(list, &target.map, NULL, NULL, &reach, &found) == GSHSCENE_OK && found &&
         (reach.x0 < 0 || reach.y0 < 0 || reach.x1 > (int64_t) w || reach.y1 > (int64_t) h)) {
       const int64_t margin_x = (int64_t) w, margin_y = (int64_t) h;
       const int64_t x0 = reach.x0 < -margin_x ? -margin_x : reach.x0 < 0 ? reach.x0 : 0, y0 = reach.y0 < -margin_y ? -margin_y : reach.y0 < 0 ? reach.y0 : 0;

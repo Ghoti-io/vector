@@ -976,7 +976,7 @@ does not yet use: it draws the primitive with the nearest texel only (the corpus
 
 **What a filter sees of its source.** A sink draws a filtered group into the extent of the target, so a filter finds the source graphic only where it is on the target:
 the offset of a skewed element, a tile or a blur that would bring content in from outside it finds nothing there, where the browsers and the references draw the
-filter over its whole region. A caller that wants that draws over the extent joined with `gshscene_filter_reach(list, target_map, ...)`, the device rectangle that the
+filter over its whole region. A caller that wants that draws over the extent joined with `gshscene_filter_reach(list, target_map, extent, ...)`, the device rectangle that the
 regions of the list's filters reach (a raster of that size, the target's map moved by its origin), and keeps the extent; the conformance runner does so, at most one
 extent's size beyond it on a side.
 
