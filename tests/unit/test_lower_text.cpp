@@ -246,7 +246,7 @@ TEST(LowerText, TheWeightPicksTheFaceAndSoTheAdvance) {
   ASSERT_TRUE(LowerText(f, "font-weight=\"bold\"", "AA", bold));
   ASSERT_TRUE(ReadRun(bold, 0, run));
   EXPECT_EQ(run.glyphs[1].x, 70.0);
-  EXPECT_NE(regular.Item(0).resource, bold.Item(0).resource);
+  EXPECT_NE(gshscene_resource_hash(regular.Item(0).resource), gshscene_resource_hash(bold.Item(0).resource));
 }
 
 TEST(LowerText, ANameInTheFamilyListThatTheFontsDoNotHaveIsSkipped) {
@@ -444,6 +444,13 @@ TEST(LowerText, ADecorationOfNoWidthIsNotStroked) {
   };
   EXPECT_EQ(paths(one), (size_t) 1);
   EXPECT_EQ(paths(two), (size_t) 1);
+  // The spacing takes back all the advance of the letter that has the line.
+  Lowered wide, none;
+  const std::string line = "x=\"10\" y=\"50\" fill=\"none\" stroke=\"black\" letter-spacing=\"";
+  LowerText(f, line + "-50\"", "<tspan text-decoration=\"underline\">A</tspan>B", wide);
+  LowerText(f, line + "-60\"", "<tspan text-decoration=\"underline\">A</tspan>B", none);
+  EXPECT_EQ(paths(wide), (size_t) 1);
+  EXPECT_EQ(paths(none), (size_t) 0);
 }
 
 TEST(LowerText, DxAndDyMoveThePenForTheCharactersAfterThem) {

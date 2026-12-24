@@ -262,6 +262,28 @@ TEST(LowerGradient, AGradientOfNoExtentIsTheLastStop) {
   EXPECT_EQ(l.Item(0).paint.rgba[2], 1.0);
 }
 
+// SVG 2, 13.2.3, has nothing painted where the two circles are one; both browsers paint, and this is Chromium's drawing.
+TEST(LowerGradient, ARadialGradientWhoseCirclesAreOneIsTheFirstColorInsideAndTheLastOutside) {
+  Lowered l;
+  ASSERT_TRUE(Lower(std::string("<radialGradient id=\"g\" r=\"0.4\" fr=\"0.4\">") + kStops + "</radialGradient>", l));
+  Gradient g;
+  ASSERT_TRUE(Read(l, g));
+  EXPECT_EQ(g.g.r0, 0.0);
+  EXPECT_EQ(g.g.r1, 0.4);
+  ASSERT_EQ(g.stops.size(), (size_t) 3);
+  const double offsets[] = {0, 1, 1}, red[] = {1, 1, 0}, blue[] = {0, 0, 1};
+  for (size_t i = 0; i < 3; i++) {
+    EXPECT_EQ(g.stops[i].offset, offsets[i]) << i;
+    EXPECT_EQ(g.stops[i].color.rgba[0], red[i]) << i;
+    EXPECT_EQ(g.stops[i].color.rgba[2], blue[i]) << i;
+  }
+  Lowered repeated;
+  ASSERT_TRUE(Lower(std::string("<radialGradient id=\"g\" r=\"0.4\" fr=\"0.4\" spreadMethod=\"repeat\">") + kStops + "</radialGradient>", repeated));
+  ASSERT_EQ(repeated.Item(0).paint.kind, GSHSCENE_PAINT_SOLID) << "without end between the two colors: their average";
+  EXPECT_NEAR(repeated.Item(0).paint.rgba[0], 0.5, 1e-12);
+  EXPECT_NEAR(repeated.Item(0).paint.rgba[2], 0.5, 1e-12);
+}
+
 TEST(LowerGradient, ABoundingBoxOfNoAreaAndATransformWithNoInverseDisableThePaint) {
   Lowered line;  // a horizontal line has no height: nothing to place an objectBoundingBox gradient in
   LowerSvg(Svg("width=\"200\" height=\"200\"",
@@ -318,7 +340,7 @@ TEST(LowerGradient, LinearRgbInterpolationNamesLinearLightAsTheInterpolationSpac
   ASSERT_EQ(b.stops.size(), (size_t) 2);
   EXPECT_EQ(b.stops[0].color.space.transfer, a.stops[0].color.space.transfer);
   EXPECT_EQ(b.stops[1].color.rgba[2], a.stops[1].color.rgba[2]);
-  EXPECT_NE(srgb.Item(0).paint.resource, linear.Item(0).paint.resource);
+  EXPECT_NE(gshscene_resource_hash(srgb.Item(0).paint.resource), gshscene_resource_hash(linear.Item(0).paint.resource));
 }
 
 TEST(LowerGradient, AGradientWhoseStopColorCannotBeCarriedRefusesTheElement) {

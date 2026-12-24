@@ -719,6 +719,9 @@ TEST(LowerImage, AnSvgImageIsLaidOutInTheSizeItIsDrawnAt) {
       {Svg("width=\"20\" height=\"10\"", shape), "", "width=\"40\" height=\"40\"", 2, 2, 0, 10},
       {Svg("width=\"20\" height=\"10\"", shape), "#xywh=10,0,10,10", "width=\"40\" height=\"40\" preserveAspectRatio=\"none\"", 4, 4, -40, 0},
       {Svg("", shape), "", "width=\"40\" height=\"40\"", 1, 1, 0, 0},
+      // Neither the element nor the document gives a size: it is as large as the viewBox. With one side, the other is by the viewBox's ratio.
+      {Svg("viewBox=\"0 0 10 5\"", shape), "", "", 1, 1, 0, 0},
+      {Svg("viewBox=\"0 0 10 5\"", shape), "", "width=\"40\"", 4, 4, 0, 0},
   };
   for (const Case & c : cases) {
     const std::string name = c.document + c.fragment + " " + c.attributes;

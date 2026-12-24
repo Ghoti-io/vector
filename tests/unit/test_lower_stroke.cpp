@@ -146,6 +146,13 @@ TEST(LowerStroke, NonScalingStrokeIsAsWideInTheHostSpaceAndTheOtherEffectsAreRef
   Lowered uneven;
   ASSERT_TRUE(OneStroke("style=\"vector-effect: non-scaling-stroke\" stroke-width=\"3\" transform=\"scale(10 1)\"", uneven, s));
   EXPECT_EQ(s.width, 3.0) << "the path itself is taken to the host space";
+  GSHGEOM_Bounds bounds;
+  ASSERT_EQ(gshgeom_path_bounds(gshscene_resource_path(uneven.Item(0).resource), &bounds), GSHGEOM_OK);
+  EXPECT_NEAR(bounds.min.x, 20, 1e-12) << "2 to 20, ten times as wide and as high as it was";
+  EXPECT_NEAR(bounds.max.x, 200, 1e-12);
+  EXPECT_NEAR(bounds.min.y, 2, 1e-12);
+  EXPECT_NEAR(bounds.max.y, 20, 1e-12);
+  EXPECT_EQ(uneven.Item(0).map.m[0][0], 1.0) << "and is not scaled a second time";
   Lowered other;
   LowerSvg(Svg("width=\"40\" height=\"40\"", "<path d=\"M2 2L20 2\" stroke=\"red\" style=\"vector-effect: non-rotation\"/>"), other);
   EXPECT_NE(other.Refusal(GVEC_LOWER_VECTOR_EFFECT), nullptr);

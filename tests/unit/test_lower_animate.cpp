@@ -630,6 +630,7 @@ TEST(LowerAnimate, MotionAlongMpathKeyPointsValuesAndBy) {
           0, 1, 0},
       // Paced: the way from 0.2 to 0.9 and back to 0.8 is 0.8 long, and half of it is gone at the half, whatever the keyTimes are (Firefox).
       {"<rect width=\"10\" height=\"10\"><animateMotion path=\"M0 0 H100\" dur=\"1s\" keyPoints=\"0.2;0.9;0.8\" keyTimes=\"0;0.1;1\"/></rect>", 500, 60, 0, 1, 0},
+      {"<rect width=\"10\" height=\"10\"><animateMotion path=\"M0 0 H100\" dur=\"1s\" keyPoints=\"0.2;0.8;0.6\" keyTimes=\"0;0.5;1\"/></rect>", 875, 70, 0, 1, 0},
       {"<rect width=\"10\" height=\"10\"><animateMotion path=\"M0 0 H100\" dur=\"1s\" keyPoints=\"0.5;0.5\" keyTimes=\"0;1\"/></rect>", 250, 50, 0, 1, 0},
       {"<rect width=\"10\" height=\"10\"><animateMotion path=\"M0 0 H100\" dur=\"1s\" rotate=\"auto-reverse\"/></rect>", 500, 50, 0, -1, 0},
       // Firefox; Chromium ignores an angle.
