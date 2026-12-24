@@ -339,24 +339,6 @@ static inline bool same_coords(const tglyph * a, const tglyph * b) {
 /** A length of a text's style (a spacing, a line height) in user units: `normal` is 0; a percentage is of the font size when `percent_of_font`, else of the viewport's width. False when it is in a unit this does not read. */
 GVEC_INTERNAL_API bool gvec_lw_text_spacing_of(const GVEC_Svg_Instance * inst, const GVEC_Svg_Style_Value * v, double font_size, bool percent_of_font, double * out);
 
-/** What a node's text begins with, for a `::first-letter` that waits for its text. */
-typedef enum gvec_lw_first_text {
-  GVEC_LW_FIRST_BLANK,       ///< White space alone, which the letter may come after.
-  GVEC_LW_FIRST_PUNCTUATION, ///< Punctuation to its end, which a letter in the text after may follow.
-  GVEC_LW_FIRST_LETTER,      ///< The first-letter text, from `*start` to `*end`.
-  GVEC_LW_FIRST_NONE         ///< Something else, or the end of the line: there is no first-letter text.
-} gvec_lw_first_text;
-
-/**
- * Match the first-letter text at the start of a text node (CSS Pseudo-Elements 4, "Finding the First Letter").
- *
- * @param preserve What the element's `white-space-collapse` keeps: see preserves_mode() in lower_text.c.
- * @param punctuation Punctuation of a node before waits for its letter.
- * @param start Receives where the first-letter text, or its punctuation, begins; what is before it is passed over.
- */
-GVEC_INTERNAL_API gvec_lw_first_text gvec_lw_text_first_letter(
-    const char * text, size_t length, int preserve, bool punctuation, bool dutch, size_t * start, size_t * end);
-
 /** Lay text that is not wrapped out as CSS does, one line for each forced break, when it has a tab or a line feed that the white space keeps (nothing is done when it
  * has none). It says where each character stands before `x`, `y`, `dx` and `dy` move it (the "CSS_positions" of SVG 2, 11.5), which characters begin a line, and how long
  * each tab is. A `textLength` whose content has a forced break is dropped, as 11.5 says. */

@@ -1981,8 +1981,10 @@ static GVEC_Result add_node(tctx * t, const tspan * span, const char * text, siz
   size_t from = 0;
   if (t->letter && n) {
     size_t start, end;
-    const gvec_lw_first_text first = gvec_lw_text_first_letter(text, n, preserve, t->punctuation != NULL, t->dutch, &start, &end);
-    if (first == GVEC_LW_FIRST_PUNCTUATION && !t->punctuation) {
+    static const GLAYINLINE_WhiteSpaceCollapse kept[] = {GLAYINLINE_WHITE_SPACE_COLLAPSE_COLLAPSE, GLAYINLINE_WHITE_SPACE_COLLAPSE_PRESERVE_SPACES,
+        GLAYINLINE_WHITE_SPACE_COLLAPSE_PRESERVE, GLAYINLINE_WHITE_SPACE_COLLAPSE_PRESERVE_BREAKS}; /* by preserves_mode() */
+    const GLAYINLINE_FirstLetter first = glayinline_first_letter(text, n, kept[preserve], t->punctuation != NULL, t->dutch, &start, &end);
+    if (first == GLAYINLINE_FIRST_LETTER_PUNCTUATION && !t->punctuation) {
       add_text(t, span, text, n, 0, start, preserve);
       t->punctuation = text + start;
       t->punctuation_length = n - start;
@@ -1992,16 +1994,16 @@ static GVEC_Result add_node(tctx * t, const tspan * span, const char * text, siz
       t->punctuation_end = t->count;
       return GVEC_OK;
     }
-    if (first == GVEC_LW_FIRST_LETTER || first == GVEC_LW_FIRST_NONE) {
+    if (first == GLAYINLINE_FIRST_LETTER_TEXT || first == GLAYINLINE_FIRST_LETTER_NONE) {
       t->letter = false;
     }
-    if (first == GVEC_LW_FIRST_LETTER && t->punctuation) {
+    if (first == GLAYINLINE_FIRST_LETTER_TEXT && t->punctuation) {
       GVEC_Result r = letter_of_punctuation(t);
       if (r != GVEC_OK || t->refused) {
         return r;
       }
     }
-    else if (first == GVEC_LW_FIRST_LETTER) {
+    else if (first == GLAYINLINE_FIRST_LETTER_TEXT) {
       const GVEC_Svg_Instance * inst;
       uint32_t style;
       GVEC_Result r = letter_style(t, span, &inst, &style);

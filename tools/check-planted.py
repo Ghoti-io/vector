@@ -589,7 +589,6 @@ PLANTS = [
     ("PS7", "src/codec/svg/style/svg_instance.c", "  *on_line = box->style;\n", "", "an element on the first line inherits as if it were not"),
     ("PS8", "src/codec/svg/style/svg_instance.c", "  return make_derived(context, box, box, text, GVEC_PSEUDO_FIRST_LETTER, out);", "  return make_derived(context, box, text, text, GVEC_PSEUDO_FIRST_LETTER, out);", "a first letter inherits from the text and not from the element it is in"),
     ("PS9", "src/codec/svg/lower/lower_walk.c", "  return a == b || (gvec_svg_instance_element(a)", "  return a == b || (false && gvec_svg_instance_element(a)", "a span is another group in the other reading of a wrapped text"),
-    ("PS10", "src/codec/svg/lower/lower_text_letter.c", "(mask & GUNI_GC_MASK_P) && !(mask &", "(mask & GUNI_GC_MASK_P) && ((void) mask, true) && !(0u &", "opening punctuation after the letter is first-letter text"),
     ("TX19", TX, "  t.capacity += t.capacity / 2 + 1;", "  t.capacity += 1;", "a text has room for one character to a byte"),
     ("S15", "src/codec/svg/lower/lower_walk.c", "  r = gvec_lw_background_layers(ctx, root, &box, group ? group : &ctx->root);", "  r = GVEC_OK;", "the images of the root's background are not drawn"),
     ("BB1", "src/codec/svg/lower/lower_walk.c", "{\"plus-lighter\", GSHSCENE_COMPOSITE_PLUS}", "{\"plus-lighter\", 0}", "plus-lighter is normal"),

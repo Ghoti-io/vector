@@ -84,6 +84,7 @@ TEST(LowerTextPseudo, TheFirstLettersPunctuationIsInIt) {
   EXPECT_EQ(Glyphs(kLetter, "A(B"), "r@0,0*100 k@60,0*100 k@120,0*100") << "opening punctuation after the letter is not";
   EXPECT_EQ(Glyphs(kLetter, "(<tspan>AB</tspan>"), "r@0,0*100 k@60,0*100 k@120,0*100") << "punctuation in a node of its own: the element is made from that one";
   EXPECT_EQ(Glyphs(kLetter, "(("), "k@0,0*100 k@60,0*100") << "punctuation with no letter is no first letter";
+  EXPECT_EQ(Glyphs(std::string("text { white-space: pre } ") + kLetter, "&#13;AB"), "r@0,0*100 k@60,0*100") << "a carriage return is no end of the line";
 }
 
 TEST(LowerTextPseudo, TheFirstLetterIsInTheElementItsTextIsIn) {

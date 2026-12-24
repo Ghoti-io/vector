@@ -1176,7 +1176,7 @@ that match them are collected with the text as the originating element, and the 
 the style engine. Firefox draws them and Chromium has neither, so the text is what is followed.
 
 - The first-letter text is found by the pattern of the draft ("Finding the First Letter") in the text's nodes in order, spans and all
-  (`lower_text_letter.c`). The letter is a box inside the element its text is in, whose style it inherits. Punctuation that ends its
+  (`layout-inline`'s `glayinline_first_letter()`). The letter is a box inside the element its text is in, whose style it inherits. Punctuation that ends its
   node is first-letter text when a letter follows it in a later node, in the element the punctuation is in, and that letter is not.
 - The first line of a text that is not wrapped is all of it, positioned characters included, up to the first line feed that
   `white-space` keeps. That of a wrapped text is the line it breaks at in that style: the content is read twice, once in the styles of the first
