@@ -553,6 +553,11 @@ typedef struct GVEC_Effect_Request {
    */
   uint8_t source_tainted;
   uint8_t _reserved[7];  ///< Zero.
+  /**
+   * A filter: the size the percentages of its `userSpaceOnUse` lengths are of, where the bounding box (`x`, `y`, `width`, `height`) is more than the
+   * border box, as an HTML box's is by what its descendants draw. Zero and zero for the bounding box's own size.
+   */
+  double viewport_width, viewport_height;
 } GVEC_Effect_Request;
 
 /** One clip of an answer: push it with this map and rule (gshscene_list_clip_push(), or the clip of a group of an edit). */

@@ -181,6 +181,9 @@ static GVEC_Result lower_one(gvec_lw_ctx * ctx, const GVEC_Effect_Request * q, G
   ctx->subject_box.max.x = q->x + q->width;
   ctx->subject_box.max.y = q->y + q->height;
   ctx->subject_box.max.z = 0;
+  const bool given = q->viewport_width > 0 || q->viewport_height > 0;
+  ctx->subject_viewport_width = given ? q->viewport_width : q->width;
+  ctx->subject_viewport_height = given ? q->viewport_height : q->height;
   out->state = GVEC_EFFECT_REFUSED;
   switch (q->kind) {
   case GVEC_EFFECT_FILTER: {
@@ -268,7 +271,8 @@ GVEC_Result gvec_effects_lower(GVEC_Effects * effects, const GVEC_Effect_Request
   }
   if ((request->kind != GVEC_EFFECT_FILTER && request->kind != GVEC_EFFECT_CLIP && request->kind != GVEC_EFFECT_MASK) || !request->id ||
       !is_finite(request->x) || !is_finite(request->y) || !is_finite(request->width) || !is_finite(request->height) || request->width < 0 ||
-      request->height < 0 || (request->mask_mode != 0 && request->mask_mode != GSHSCENE_MASK_ALPHA && request->mask_mode != GSHSCENE_MASK_LUMINANCE) ||
+      request->height < 0 || !is_finite(request->viewport_width) || !is_finite(request->viewport_height) || request->viewport_width < 0 ||
+      request->viewport_height < 0 || (request->mask_mode != 0 && request->mask_mode != GSHSCENE_MASK_ALPHA && request->mask_mode != GSHSCENE_MASK_LUMINANCE) ||
       gshgeom_map_check(&request->map) != GSHGEOM_OK || request->map.dim != 2) {
     return GVEC_ERR_INVALID;
   }

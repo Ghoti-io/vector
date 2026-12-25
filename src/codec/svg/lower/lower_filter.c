@@ -1487,8 +1487,8 @@ static GVEC_Result make_filter(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst
   if (ctx->subject == inst && !ctx->subject_box.empty) {
     /* The effect of a box that is no SVG element: its border box is the viewport of the filter's userSpaceOnUse lengths
        (Filter Effects 1, "userSpaceOnUse"). */
-    vw = ctx->subject_box.max.x - ctx->subject_box.min.x;
-    vh = ctx->subject_box.max.y - ctx->subject_box.min.y;
+    vw = ctx->subject_viewport_width;
+    vh = ctx->subject_viewport_height;
   }
   b.vw = vw;
   b.vh = vh;

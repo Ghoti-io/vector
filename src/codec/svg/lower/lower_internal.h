@@ -225,6 +225,7 @@ typedef struct gvec_lw_ctx {
   /** The clipPath or mask a box's effect refers to, whose instances take the box's size as their viewport; NULL for none. */
   const GVEC_Svg_Element * viewport_element;
   double viewport_width, viewport_height;
+  double subject_viewport_width, subject_viewport_height; ///< An effect of a box that is no SVG element: what its userSpaceOnUse percentages are of.
   /* The element being lowered and its parent's map, which a measure made for its box (a clip, mask or filter in the units of the box) uses to
    * give a foreignObject inside the box the map it will be drawn under (lower_foreign.c). */
   const GVEC_Svg_Instance * base_busy;  ///< The element whose own transform is being read for a box base: not read again under it.
