@@ -18,7 +18,7 @@ alignment-baseline:keyword: ours 'middle' browser 'baseline'	reference-old	Firef
 display:keyword: ours 'inline' browser 'block'	legacy-compat	the browsers' own style sheet makes a foreignObject a block; the CR's sheet (6.8) says nothing of its display	7
 display:keyword: ours 'inline-block' browser 'block'	unspecified	CSS Writing Modes 4 (3.2) makes an inline box whose writing mode differs from its parent's an inline-block; Chromium gives an SVG text element in that state a block	1
 text-orientation:keyword: ours 'sideways' browser 'mixed'	standard-newer	CSS Writing Modes 4 makes glyph-orientation-vertical a shorthand of text-orientation, 90 meaning sideways; neither browser implements it	2
-display:keyword: ours 'none' browser 'inline'	reference-old	Chromium keeps `display` of defs, markers, patterns, gradients and the other never-rendered elements out of its style sheet; the CR's (6.8) sets `display: none !important` and Firefox does the same	22
+display:keyword: ours 'none' browser 'inline'	reference-old	SVG 2 (6.8) sets `display: none !important` on `symbol`, and neither browser's computed value says so (the symbol is not drawn either way)	2
 fill:paint: ours none browser 'url("#cp")'	unspecified	the computed value of a paint is the url as written; the used paint, which this library reads, is none when the url names no paint server (SVG 2, 13.2)	2
 fill:paint: ours none browser 'url("#nothing")'	unspecified	the computed value of a paint is the url as written; the used paint is none when the url names nothing (SVG 2, 13.2)	2
 font-family:keyword: ours 'serif' browser '"times new roman"'	unspecified	the initial value of `font-family` depends on the user agent (CSS Fonts 4); this library's is `serif`, Chromium's is its default font	218

@@ -9,7 +9,6 @@
 # The keys that do not involve animation are the static style's own, with the reasons style_divergences.txt gives them; they occur at
 # every time a fixture is read at.
 alignment-baseline:keyword: ours 'baseline' browser 'auto'	reference-old	Chromium returns SVG 1.1's initial value `auto`; the CR's property index and CSS Inline Layout 3 give `baseline`	497
-display:keyword: ours 'none' browser 'inline'	reference-old	Chromium keeps `display` of defs, markers, patterns, gradients and the other never-rendered elements out of its style sheet; the CR's (6.8) sets `display: none !important` and Firefox does the same	8
 fill:paint: ours ('srgb', #, #, #, #) browser ('srgb', #, #, #, #)	unspecified	a channel interpolated to a half (255 times 0.7 is 178.5) is rounded up by this library and Firefox and down by Chromium; CSS Color 4 rounds the serialized channel and does not fix the arithmetic before it	4
 font-family:keyword: ours 'serif' browser '"times new roman"'	unspecified	the initial value of `font-family` depends on the user agent (CSS Fonts 4); this library's is `serif`, Chromium's is its default font	497
 height:length: ours auto browser #px	unspecified	the resolved value of `height` is the used height of the box; this library reads the computed value, `auto`, and resolves a percentage and not `auto`	62

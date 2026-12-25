@@ -267,7 +267,30 @@ def url_id(token):
     return m.group(1) if m else None
 
 
-def compare(kind, ours_value, browser_text):
+def shortest_layers(prop, value):
+    """The layers of a background property, each written the one way both sides are compared in. This library keeps the computed value,
+    with the origin keyword of a position's longhand (CSS Backgrounds 4, 2.6) and both words of a pair; the browsers write the same value
+    in its shortest form (CSSOM, 6.7.2): `left 0%` is `0%`, `repeat no-repeat` is `repeat-x`, `auto auto` is `auto`."""
+    layers = []
+    for layer in value.split(","):
+        words = split_top(layer)
+        if prop in ("background-position-x", "background-position-y"):
+            if len(words) == 2 and words[0] == ("left" if prop.endswith("x") else "top"):
+                words = words[1:]
+        elif prop == "background-repeat" and len(words) == 2:
+            if words[0] == words[1]:
+                words = words[1:]
+            elif words == ["repeat", "no-repeat"]:
+                words = ["repeat-x"]
+            elif words == ["no-repeat", "repeat"]:
+                words = ["repeat-y"]
+        elif prop == "background-size" and len(words) == 2 and words[1] == "auto":
+            words = words[:1]
+        layers.append(" ".join(words))
+    return ", ".join(layers)
+
+
+def compare(kind, ours_value, browser_text, prop=""):
     """None when they agree; a short reason when they do not; ('skip', reason) when the browser's value cannot be compared."""
     tag, fields = cooked(ours_value)
     b = browser_text.strip()
@@ -278,6 +301,8 @@ def compare(kind, ours_value, browser_text):
     if kind == "KEYWORD":
         want = " ".join(fields).lower()
         got = " ".join(b.lower().split())
+        if prop.startswith("background-"):
+            want, got = shortest_layers(prop, want), shortest_layers(prop, got)
         return None if want == got else "keyword: ours %r browser %r" % (want, got)
     if kind == "NUMBER":
         if not NUMBER.fullmatch(b):
@@ -436,7 +461,7 @@ def run_fixture(program, path, engines, props):
                 if got == "":
                     verdicts[key] = ("skip", "browser-no-value")  # the engine does not have the property
                     continue
-                r = compare(props[p][0], mine[key][0], got)
+                r = compare(props[p][0], mine[key][0], got, p)
                 if p == "transform" and r is None:
                     r = compare_origin(mine[key][0], browser.get((i, "transform-origin"), ""))
                 if r is None:
@@ -532,9 +557,19 @@ def selftest(args):
         ("TRANSFORM", "t none", "none", True), ("TRANSFORM", "t none", "matrix(1, 0, 0, 1, 1, 0)", False),
         ("REFS", "r url:c", 'url("#c")', True), ("REFS", "r url:c", 'url("#d")', False), ("REFS", "r", "none", True), ("REFS", "r", 'url("#c")', False),
     ]
+    layers = [
+        ("background-position-x", "left 0%", "0%", True), ("background-position-x", "right 0%", "0%", False),
+        ("background-position-x", "left 1px, right 2px", "1px, right 2px", True), ("background-position-x", "left 1px", "2px", False),
+        ("background-position-y", "top 5px", "5px", True), ("background-position-y", "bottom 5px", "5px", False),
+        ("background-repeat", "repeat repeat", "repeat", True), ("background-repeat", "repeat no-repeat", "repeat-x", True),
+        ("background-repeat", "no-repeat repeat, space space", "repeat-y, space", True), ("background-repeat", "repeat repeat", "repeat-x", False),
+        ("background-repeat", "repeat space", "repeat", False), ("background-size", "auto auto", "auto", True),
+        ("background-size", "10px auto, auto 4px", "10px, auto 4px", True), ("background-size", "auto 10px", "auto", False),
+    ]
+    checks = [c + ("",) for c in checks] + [("KEYWORD", "k " + mine, theirs, equal, prop) for prop, mine, theirs, equal in layers]
     failed = 0
-    for kind, mine, theirs, expect_equal in checks:
-        r = compare(kind, mine, theirs)
+    for kind, mine, theirs, expect_equal, prop in checks:
+        r = compare(kind, mine, theirs, prop)
         equal = r is None
         if equal != expect_equal:
             sys.stderr.write("style-oracle selftest: %s %r vs %r: %s\n" % (kind, mine, theirs, "differ expected, equal found" if not expect_equal else "equal expected, " + repr(r)))

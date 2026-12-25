@@ -113,7 +113,7 @@ def run(program, files, engines, props, shift=0.0):
                     if not got or got.startswith("!"):
                         verdicts[key] = ("skip", "browser-no-value")
                         continue
-                    r = so.compare(props[p][0], mine[(i, p)][0], got)
+                    r = so.compare(props[p][0], mine[(i, p)][0], got, p)
                     if p == "transform" and r is None:
                         r = so.compare_origin(mine[(i, p)][0], browser.get((i, "transform-origin"), ""))
                     if r is None:
