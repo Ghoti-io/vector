@@ -916,7 +916,11 @@ static GVEC_Result image_primitive(fbuild * b, const GVEC_Svg_Element * el, GSHS
   (void) minify;
   p->kind = GSHSCENE_FILTER_IMAGE;
   p->image = image.resource;
-  p->rendering = magnify;
+  /* A cubic kernel is not a copy even where every sample is at a texel's center, so that an image at its own size would be blurred. There
+     bilinear sampling is the image itself. */
+  const bool own_size = p->placement.m[0][0] == 1 && p->placement.m[0][1] == 0 && p->placement.m[1][0] == 0 && p->placement.m[1][1] == 1 &&
+      p->placement.t[0] == gmath_floor(p->placement.t[0]) && p->placement.t[1] == gmath_floor(p->placement.t[1]);
+  p->rendering = magnify == GSHSCENE_IMAGE_FILTER_CUBIC && own_size ? GSHSCENE_IMAGE_FILTER_LINEAR : magnify;
   return GVEC_OK;
 }
 

@@ -410,3 +410,15 @@ int main(int argc, char ** argv) {
   ::testing::InitGoogleTest(&argc, argv);
   return RUN_ALL_TESTS();
 }
+
+// A cubic kernel weighs a texel's neighbors even at its center, so an image at its own size is sampled bilinearly, which there is the image.
+TEST(LowerFeImage, AnImageAtItsOwnSizeIsNotResampled) {
+  Lowered l;
+  LowerIn(Doc("x=\"1\" y=\"2\" width=\"2\" height=\"1\" href=\"" + Data("red-blue-2x1.png") + "\""), l);
+  EXPECT_EQ(l.Refusals(), (size_t) 0);
+  GSHSCENE_Filter f;
+  ASSERT_TRUE(PrimitiveOf(l, &f));
+  EXPECT_EQ(f.primitives[0].placement.m[0][0], 1.0);
+  EXPECT_EQ(f.primitives[0].placement.t[0], 1.0);
+  EXPECT_EQ(f.primitives[0].rendering, (uint32_t) GSHSCENE_IMAGE_FILTER_LINEAR);
+}
