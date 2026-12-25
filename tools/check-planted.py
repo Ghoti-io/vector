@@ -734,7 +734,7 @@ PLANTS = [
      'smooth magnifies with the cubic filter'),
     ('IM9', 'src/codec/svg/lower/lower_image.c', '  ctx->image_decoded += decoded;\n', '',
      'the decoded bytes of an image are never counted against the budget'),
-    ('IM10', 'src/codec/svg/lower/lower_image.c', '    if (entries[i].element == e) {\n', '    if (entries[i].element == NULL && e) {\n',
+    ('IM10', 'src/codec/svg/lower/lower_image.c', '    if (entries[i].element == e && entries[i].as_stored == as_stored) {\n', '    if (entries[i].element == NULL && e && entries[i].as_stored == as_stored) {\n',
      'an image drawn twice is decoded twice'),
     ('IM11', 'src/codec/svg/lower/lower_image.c', '(uint64_t) width * (uint64_t) height > (uint64_t) limits->max_image_pixels ||', '(uint64_t) width * (uint64_t) height >= (uint64_t) limits->max_image_pixels ||',
      'an image of exactly max_image_pixels is refused'),
@@ -1016,7 +1016,7 @@ PLANTS += [
     # An image that is an SVG document (design R3).
     ("R3a", "src/codec/svg/lower/lower_image.c", "      w = box.width;\n      h = box.height;", "      w = 1;\n      h = 1;", "a document that gives no size is one pixel, not the viewBox's size"),
     ("R3g", "src/codec/svg/lower/lower_image.c", "    load.parameter_count = as->parameter_count;", "    load.parameter_count = 0;", "an SVG image is not given its link parameters"),
-    ("R3h", "src/codec/svg/lower/lower_image.c", "= passed_count ? NULL : cache_find(ctx, e);", "= cache_find(ctx, e);", "a clone of an image takes the image another clone was given"),
+    ("R3h", "src/codec/svg/lower/lower_image.c", "= passed_count ? NULL : cache_find(ctx, e, as_stored);", "= cache_find(ctx, e, as_stored);", "a clone of an image takes the image another clone was given"),
     ("R3i", "src/codec/svg/lower/lower_image.c", "  r = gvec_lw_image_load(ctx, e, inst, state, &out->image);", "  const GVEC_Svg_Instance * original;\n  r = gvec_lw_instance_of(ctx, e, &original);\n  if (r == GVEC_OK) {\n    r = gvec_lw_image_load(ctx, e, original, state, &out->image);\n  }", "a clone of an image passes what its original stands for"),
     ("R3i", "src/codec/svg/lower/lower_external.c", "gvec_lw_link_parameters(ctx, inst, fragment", "gvec_lw_link_parameters(ctx, NULL, fragment", "a use of another document is drawn without its link parameters"),
     ("R3i", "src/codec/svg/lower/lower_mask_layers.c", "    GVEC_Result r = load_source(ctx, e, masked, l->image,", "    GVEC_Result r = load_source(ctx, e, NULL, l->image,", "the image of a mask is not passed the link parameters of the element"),

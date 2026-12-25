@@ -114,6 +114,7 @@ struct gvec_lw_node {
   double opacity;                    ///< GROUP.
   const GSHSCENE_Resource * mask;    ///< GROUP: the soft mask (held by the context), or NULL.
   const GSHSCENE_Resource * filter;  ///< GROUP: the filter (held by the context), or NULL.
+  bool backdrop;                     ///< GROUP: the filter is applied to what is behind the group (`backdrop-filter`).
   uint32_t composite;                ///< GROUP: a GSHSCENE_Composite (`mix-blend-mode`); 0 is source-over.
   bool isolate;                      ///< GROUP: `isolation: isolate`; the group names the space it blends in, since the waist drops a group that is all defaults.
   bool content;                      ///< Something is drawn by this node or below it.
@@ -605,6 +606,13 @@ typedef struct gvec_lw_filter_set {
   gvec_lw_node * groups[GVEC_LW_FILTER_LIST_MAX];
   size_t count;
 } gvec_lw_filter_set;
+
+/**
+ * The filter a `backdrop-filter` of @p inst applies to what is behind it, under @p local; NULL for none. Functions of a pixel by itself only; anything
+ * else is refused by name.
+ */
+GVEC_INTERNAL_API GVEC_Result gvec_lw_backdrop_filter(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, const GSHGEOM_Map * local,
+    const GSHSCENE_Resource ** out);
 
 /**
  * The filter of the image function `filter()` for an image drawn @p width by @p height at the origin: its @p count functions, whose lengths are not scaled with

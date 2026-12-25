@@ -273,6 +273,11 @@ enum {
  * an error that draws nothing, and a size of 0 draws nothing. What the caller changes of them (a size beyond what its layout can make is clamped) is
  * returned, and is reported as a warning (GVEC_DIAG_FOREIGN_OBJECT_CLAMPED) saying which of the four were changed: the rectangle drawn, and the
  * rectangle a clip, mask or filter measures, is the answer.
+ *
+ * A `backdrop-filter` on the element is drawn by the lowering, not the callback, whose picture has nothing behind it: the backdrop within the
+ * rectangle is filtered and the picture drawn over it. Only the functions that change each pixel by itself are (`invert`, `grayscale` and the like);
+ * a blur, a drop-shadow, a `url()`, a rotated or skewed element and visible overflow are refused by name (GVEC_LOWER_FILTER), and the picture is
+ * drawn without it.
  * @{
  */
 

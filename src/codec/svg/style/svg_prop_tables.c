@@ -30,6 +30,7 @@
 
 const gvec_svg_prop_row gvec_svg_prop_rows[GVEC_SVG_PROP_COUNT] = {
   {"alignment-baseline", GVEC_SVG_PT_KEYWORD, GVEC_SVG_BASIS_NONE, GVEC_SVG_SOURCE_GENERATED, false, "alignment-baseline", NULL, NULL, NULL},
+  {"backdrop-filter", GVEC_SVG_PT_REFS, GVEC_SVG_BASIS_NONE, GVEC_SVG_SOURCE_GENERATED, false, "backdrop-filter", NULL, NULL, NULL},
   {"background", GVEC_SVG_PT_SHORTHAND, GVEC_SVG_BASIS_NONE, GVEC_SVG_SOURCE_GENERATED, false, "background", NULL, NULL, NULL},
   {"background-blend-mode", GVEC_SVG_PT_KEYWORD, GVEC_SVG_BASIS_NONE, GVEC_SVG_SOURCE_GENERATED, false, "background-blend-mode", NULL, NULL, NULL},
   {"background-clip", GVEC_SVG_PT_KEYWORD, GVEC_SVG_BASIS_NONE, GVEC_SVG_SOURCE_GENERATED, false, "background-clip", NULL, NULL, NULL},
@@ -86,6 +87,7 @@ const gvec_svg_prop_row gvec_svg_prop_rows[GVEC_SVG_PROP_COUNT] = {
   {"glyph-orientation-vertical", GVEC_SVG_PT_SHORTHAND, GVEC_SVG_BASIS_NONE, GVEC_SVG_SOURCE_GENERATED, false, "glyph-orientation-vertical", NULL, NULL, NULL},
   {"height", GVEC_SVG_PT_LENGTH, GVEC_SVG_BASIS_HEIGHT, GVEC_SVG_SOURCE_GENERATED, false, "height", NULL, NULL, NULL},
   {"hyphens", GVEC_SVG_PT_KEYWORD, GVEC_SVG_BASIS_NONE, GVEC_SVG_SOURCE_GENERATED, false, "hyphens", NULL, NULL, NULL},
+  {"image-orientation", GVEC_SVG_PT_KEYWORD, GVEC_SVG_BASIS_NONE, GVEC_SVG_SOURCE_GENERATED, false, "image-orientation", NULL, NULL, NULL},
   {"image-rendering", GVEC_SVG_PT_KEYWORD, GVEC_SVG_BASIS_NONE, GVEC_SVG_SOURCE_OVERRIDDEN, true, "image-rendering", "auto", "auto | optimizeSpeed | optimizeQuality | smooth | high-quality | crisp-edges | pixelated", "SVG 2 CR, Appendix H: `auto | optimizeSpeed | optimizeQuality`, initial `auto`, inherited; the pin (CSS Images 3) has `auto | smooth | high-quality | crisp-edges | pixelated` and not the SVG keywords, which browsers and the reference renderer still accept, so the value is their union."},
   {"inline-size", GVEC_SVG_PT_KEYWORD, GVEC_SVG_BASIS_NONE, GVEC_SVG_SOURCE_GENERATED, false, "inline-size", NULL, NULL, NULL},
   {"isolation", GVEC_SVG_PT_KEYWORD, GVEC_SVG_BASIS_NONE, GVEC_SVG_SOURCE_GENERATED, false, "isolation", NULL, NULL, NULL},

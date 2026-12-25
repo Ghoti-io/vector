@@ -2472,6 +2472,35 @@ GVEC_Result gvec_lw_filter_begin(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * in
   return GVEC_OK;
 }
 
+GVEC_Result gvec_lw_backdrop_filter(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, const GSHGEOM_Map * local, const GSHSCENE_Resource ** out) {
+  static const char * const by_pixel[] = {"grayscale(", "sepia(", "saturate(", "hue-rotate(", "invert(", "opacity(", "brightness(", "contrast("};
+  const GVEC_Svg_Element * e = gvec_svg_instance_element(inst);
+  *out = NULL;
+  GVEC_Svg_Style_Value v;
+  bool usable;
+  GVEC_Result r = gvec_lw_read_property(ctx, inst, GVEC_SVG_PROP_BACKDROP_FILTER, GVEC_LOWER_STYLE, &v, &usable);
+  if (r != GVEC_OK || !usable || v.reference_count == 0) {
+    return r;
+  }
+  for (size_t i = 0; i < v.reference_count; i++) {
+    bool known = false;
+    for (size_t k = 0; !v.references[i].is_url && k < sizeof by_pixel / sizeof *by_pixel; k++) {
+      known = known || strncmp(v.references[i].text, by_pixel[k], strlen(by_pixel[k])) == 0;
+    }
+    if (!known) {
+      /* A blur reads past the box, mirrored at its edge, and a shadow or a `url()` reaches further still. */
+      return gvec_lw_refuse(ctx, e, GVEC_LOWER_FILTER, "a backdrop-filter with a blur, a drop-shadow or a url() on a foreignObject is not lowered");
+    }
+  }
+  fmap probe;
+  if (!fmap_make(local, &probe)) {
+    return gvec_lw_refuse(ctx, e, GVEC_LOWER_FILTER, "a backdrop-filter on a rotated or skewed foreignObject is not lowered");
+  }
+  gvec_lw_filter_state state;
+  ctx->filter_source_tainted = false;
+  return make_function_filter(ctx, inst, local, v.references, v.reference_count, NULL, &state, out);
+}
+
 GVEC_Result gvec_lw_filter_of_image(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, const char * const * functions, size_t count, double width, double height,
     gvec_lw_filter_state * state, const GSHSCENE_Resource ** out) {
   const GVEC_Svg_Element * e = gvec_svg_instance_element(inst);

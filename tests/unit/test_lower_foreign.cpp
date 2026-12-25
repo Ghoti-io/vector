@@ -296,6 +296,32 @@ TEST(LowerForeign, AnAnswerThatIsNotAPictureIsRefusedAndTheCallbacksErrorEndsThe
   gshscene_scene_destroy(scene);
 }
 
+TEST(LowerForeign, ABackdropFilterFiltersWhatIsBehindTheBoxAndTheContentGoesOverIt) {
+  for (bool empty : {false, true}) {
+    Callback cb;
+    cb.no_picture = empty;
+    Lowered l;
+    LowerWith(&cb, Fo("x=\"10\" y=\"20\" width=\"60\" height=\"40\" style=\"backdrop-filter: invert(1)\""), l);
+    ASSERT_EQ(l.list_result, GVEC_OK);
+    ASSERT_EQ(l.edit_result, GVEC_OK);
+    ASSERT_EQ(l.Items(), (size_t) (empty ? 4 : 5)) << empty;
+    EXPECT_EQ(l.Item(0).kind, GSHSCENE_ITEM_CLIP_PUSH);
+    ASSERT_EQ(l.Item(1).kind, GSHSCENE_ITEM_GROUP_PUSH);
+    EXPECT_EQ(l.Item(1).group.filter_mode, (uint32_t) GSHSCENE_FILTER_MODE_BACKDROP);
+    EXPECT_NE(l.Item(1).group.filter, nullptr);
+    EXPECT_EQ(l.Refusals(), (size_t) 0);
+  }
+}
+
+TEST(LowerForeign, ABackdropBlurOnAForeignObjectIsRefusedByNameAndTheContentIsDrawn) {
+  Callback cb;
+  Lowered l;
+  LowerWith(&cb, Fo("x=\"10\" y=\"20\" width=\"60\" height=\"40\" style=\"backdrop-filter: blur(2px)\""), l);
+  ASSERT_EQ(l.list_result, GVEC_OK);
+  EXPECT_EQ(l.Items(), (size_t) 3);
+  EXPECT_NE(l.Refusal(GVEC_LOWER_FILTER), nullptr);
+}
+
 TEST(LowerForeign, AnOpacityOnTheElementIsAGroupAroundIt) {
   Callback cb;
   Lowered l;

@@ -244,7 +244,13 @@ GVEC_Result gvec_lw_foreign_node(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * in
   const GVEC_Svg_Element * e = gvec_svg_instance_element(inst);
   const gvec_lw_foreign * f;
   GVEC_Result r = gvec_lw_foreign_get(ctx, inst, local, &f);
-  if (r != GVEC_OK || f->state != GVEC_LW_FOREIGN_READY || !f->picture) {
+  if (r != GVEC_OK || f->state != GVEC_LW_FOREIGN_READY) {
+    return r;
+  }
+  /* `backdrop-filter` is drawn here and not by the callback: the picture it returns has nothing behind it. An empty content still has one. */
+  const GSHSCENE_Resource * backdrop = NULL;
+  r = gvec_lw_backdrop_filter(ctx, inst, local, &backdrop);
+  if (r != GVEC_OK || (!f->picture && !backdrop)) {
     return r;
   }
   GVEC_Svg_Style_Value overflow;
@@ -261,11 +267,12 @@ GVEC_Result gvec_lw_foreign_node(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * in
   if (gshgeom_map_translate(2, f->x, f->y, 0, &shift) != GSHGEOM_OK || !gvec_lw_compose(local, &shift, &at)) {
     return gvec_lw_refuse(ctx, e, GVEC_LOWER_LIMIT, "the foreignObject is placed past the range the waist can carry");
   }
-  gvec_lw_node * use = gvec_lw_new_node(ctx, GVEC_LW_USE);
+  gvec_lw_node * use = gvec_lw_new_node(ctx, f->picture ? GVEC_LW_USE : GVEC_LW_GROUP);
   if (!use) {
     return GVEC_ERR_OOM;
   }
   use->map = at;
+  use->opacity = 1; /* (a group that holds nothing stands where no picture is) */
   use->resource = f->picture;
   use->key = gvec_lw_key(e->key, ctx->chain, GVEC_LW_ROLE_INSTANCE);
   use->container_key = gvec_lw_key(e->key, ctx->chain, GVEC_LW_ROLE_CONTAINER);
@@ -275,14 +282,19 @@ GVEC_Result gvec_lw_foreign_node(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * in
     return GVEC_ERR_OOM;
   }
   /* The picture's items are in the instance's list, and its nodes in a scene's. */
-  use->weight += f->picture_items;
-  use->nodes += f->picture_items;
-  use->occurrences += f->picture_items;
-  use->inner_items = f->picture_items;
+  if (f->picture) {
+    use->weight += f->picture_items;
+    use->nodes += f->picture_items;
+    use->occurrences += f->picture_items;
+    use->inner_items = f->picture_items;
+  }
   use->content = true;
   if (!clips) {
+    if (backdrop) {
+      r = gvec_lw_refuse(ctx, e, GVEC_LOWER_FILTER, "a backdrop-filter on a foreignObject with visible overflow is not lowered");
+    }
     *out = use;
-    return GVEC_OK;
+    return r;
   }
   gvec_lw_geometry g;
   const GSHSCENE_Resource * rect = NULL;
@@ -305,7 +317,30 @@ GVEC_Result gvec_lw_foreign_node(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * in
   if (clip->site == GVEC_LW_NO_SITE) {
     return GVEC_ERR_OOM;
   }
-  r = gvec_lw_append(ctx, clip, use);
+  if (backdrop) {
+    /* The box's clip bounds the backdrop, and the content is drawn over it inside the same group. */
+    gvec_lw_node * behind = gvec_lw_new_node(ctx, GVEC_LW_GROUP);
+    if (!behind) {
+      return GVEC_ERR_OOM;
+    }
+    behind->opacity = 1;
+    behind->filter = backdrop;
+    behind->backdrop = true;
+    behind->isolate = true;
+    behind->content = true; /* it draws with nothing in it */
+    behind->key = gvec_lw_key(e->key, ctx->chain, GVEC_LW_ROLE_FILTER);
+    behind->site = gvec_lw_new_site(ctx, e, behind->key);
+    if (behind->site == GVEC_LW_NO_SITE) {
+      return GVEC_ERR_OOM;
+    }
+    if (f->picture) {
+      r = gvec_lw_append(ctx, behind, use);
+    }
+    use = behind;
+  }
+  if (r == GVEC_OK) {
+    r = gvec_lw_append(ctx, clip, use);
+  }
   if (r != GVEC_OK) {
     return r;
   }

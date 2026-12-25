@@ -34,7 +34,7 @@
  *   image of the lowering together.
  * - EXIF orientation is applied, as browsers do (CSS Images 3, `image-orientation: from-image`, the initial value): by the image
  *   library's decode, which hands back the picture as it is displayed, so the raster interned is the oriented one and the intrinsic
- *   size is its size.
+ *   size is its size. Under `image-orientation: none` the orientation is taken back, and the raster is the picture as it is stored.
  * - The image is placed by the same arithmetic as a `viewBox` (`preserveAspectRatio`, lower_viewport.c), and drawn as the waist
  *   specifies a drawn image (IP14): a fill of the rectangle the paint's window maps to, with the image paint and `PAD`.
  */
@@ -74,19 +74,20 @@ typedef struct gvec_lw_image_entry {
   const GVEC_Svg_Element * element;
   gvec_lw_image_state state;
   gvec_lw_image image;
+  bool as_stored; ///< Decoded without its Exif orientation (`image-orientation: none`).
 } gvec_lw_image_entry;
 
-static const gvec_lw_image_entry * cache_find(const gvec_lw_ctx * ctx, const GVEC_Svg_Element * e) {
+static const gvec_lw_image_entry * cache_find(const gvec_lw_ctx * ctx, const GVEC_Svg_Element * e, bool as_stored) {
   const gvec_lw_image_entry * entries = ctx->images;
   for (size_t i = 0; i < ctx->image_count; i++) {
-    if (entries[i].element == e) {
+    if (entries[i].element == e && entries[i].as_stored == as_stored) {
       return &entries[i];
     }
   }
   return NULL;
 }
 
-static GVEC_Result cache_add(gvec_lw_ctx * ctx, const GVEC_Svg_Element * e, gvec_lw_image_state state, const gvec_lw_image * image) {
+static GVEC_Result cache_add(gvec_lw_ctx * ctx, const GVEC_Svg_Element * e, bool as_stored, gvec_lw_image_state state, const gvec_lw_image * image) {
   if (ctx->image_count == ctx->image_capacity) {
     size_t capacity = ctx->image_capacity ? ctx->image_capacity * 2 : 8, bytes;
     if (!gcu_safe_mul_size(capacity, sizeof(gvec_lw_image_entry), &bytes)) {
@@ -104,6 +105,7 @@ static GVEC_Result cache_add(gvec_lw_ctx * ctx, const GVEC_Svg_Element * e, gvec
   memset(entry, 0, sizeof *entry);
   entry->element = e;
   entry->state = state;
+  entry->as_stored = as_stored;
   if (image) {
     entry->image = *image;
   }
@@ -360,9 +362,37 @@ static bool scene_format(const GIMG_Pixel_Format * f) {
   return f->channel_type == GIMG_CHANNEL_FLOAT && f->bits_per_channel[0] == 32;
 }
 
-/* Decode `bytes` and intern the image. `*state` says what came of it. */
-static GVEC_Result decode_image(gvec_lw_ctx * ctx, const GVEC_Svg_Element * e, const unsigned char * bytes, size_t size, gvec_lw_image * out,
-    gvec_lw_image_state * state) {
+/* Whether the instance says `image-orientation: none`, under which a raster is drawn as it is stored (CSS Images 3). */
+static GVEC_Result image_as_stored(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, bool * out) {
+  GVEC_Svg_Style_Value v;
+  bool usable = false;
+  *out = false;
+  GVEC_Result r = gvec_lw_read_property(ctx, inst, GVEC_SVG_PROP_IMAGE_ORIENTATION, GVEC_LOWER_STYLE, &v, &usable);
+  if (r == GVEC_OK && usable) {
+    *out = gvec_lw_keyword_is(&v, "none");
+  }
+  return r;
+}
+
+/* Take back the Exif orientation that the decoder applied: each is its own inverse but the two quarter turns. */
+static GIMG_Result as_the_file_stores_it(const GIMG_Doc * doc, GIMG_Raster * raster) {
+  const GIMG_Meta_Common * meta = gimg_item_meta_common(gimg_doc_item(doc, 0));
+  if (!meta || gimg_meta_common_orientation(meta) == GIMG_ORIENTATION_UNKNOWN) {
+    meta = gimg_doc_meta_common(doc);
+  }
+  GIMG_Orientation o = meta ? gimg_meta_common_orientation(meta) : GIMG_ORIENTATION_UNKNOWN;
+  if (o == GIMG_ORIENTATION_ROTATE_90_CW) {
+    o = GIMG_ORIENTATION_ROTATE_90_CCW;
+  }
+  else if (o == GIMG_ORIENTATION_ROTATE_90_CCW) {
+    o = GIMG_ORIENTATION_ROTATE_90_CW;
+  }
+  return gimg_ops_apply_orientation(raster, o);
+}
+
+/* Decode `bytes` and intern the image, with its Exif orientation unless `as_stored`. `*state` says what came of it. */
+static GVEC_Result decode_image(gvec_lw_ctx * ctx, const GVEC_Svg_Element * e, const unsigned char * bytes, size_t size, bool as_stored,
+    gvec_lw_image * out, gvec_lw_image_state * state) {
   const GVEC_Limits * limits = &ctx->document->limits;
   *state = GVEC_LW_IMAGE_NOTHING;
   const uint64_t budget = (uint64_t) limits->max_image_decoded_bytes;
@@ -404,6 +434,9 @@ static GVEC_Result decode_image(gvec_lw_ctx * ctx, const GVEC_Svg_Element * e, c
   }
   if (g == GIMG_OK) {
     g = gimg_item_decode(gimg_doc_item(doc, 0), &decode, &raster);
+  }
+  if (g == GIMG_OK && raster && as_stored) {
+    g = as_the_file_stores_it(doc, raster);
   }
   if (g == GIMG_ERR_OOM) {
     result = GVEC_ERR_OOM;
@@ -479,7 +512,7 @@ static GVEC_Result decode_image(gvec_lw_ctx * ctx, const GVEC_Svg_Element * e, c
   ctx->image_decoded += decoded;
   memset(out, 0, sizeof *out);
   out->resource = resource;
-  /* The decoder has applied the Exif orientation: the raster is the picture as it is displayed. A side is at most the pixel limit's 2^28. */
+  /* The raster is the picture as it is displayed: oriented, unless `image-orientation: none` took that back. A side is at most the pixel limit's 2^28. */
   out->width = (double) (int32_t) width;
   out->height = (double) (int32_t) height;
   *state = GVEC_LW_IMAGE_READY;
@@ -755,9 +788,15 @@ GVEC_Result gvec_lw_image_load_url(gvec_lw_ctx * ctx, const GVEC_Svg_Element * e
   if (gvec_svg_parse_reference(url, strlen(url), &pc, &ref, &err) != GVEC_SVG_PARSE_OK || ref.kind == GVEC_SVG_REF_EMPTY) {
     return unusable(ctx, e, GVEC_IMAGE_NO_DATA, "the mask image names no data");
   }
-  GVEC_Result r = image_bytes_of(ctx, e, &ref, &bytes, &size, &svg, &uri, &fragment, &borrowed, &bs);
+  bool as_stored = false;
+  GVEC_Result r = image_as_stored(ctx, inst, &as_stored);
+  if (r != GVEC_OK) {
+    return r;
+  }
+  r = image_bytes_of(ctx, e, &ref, &bytes, &size, &svg, &uri, &fragment, &borrowed, &bs);
   if (r == GVEC_OK && bs == BYTES_READY) {
-    r = svg ? load_svg_image(ctx, e, inst, bytes, size, uri, fragment, borrowed, &result, state) : decode_image(ctx, e, bytes, size, &result, state);
+    r = svg ? load_svg_image(ctx, e, inst, bytes, size, uri, fragment, borrowed, &result, state)
+            : decode_image(ctx, e, bytes, size, as_stored, &result, state);
   }
   else if (bs == BYTES_REFUSED) {
     *state = GVEC_LW_IMAGE_REFUSED;
@@ -786,7 +825,12 @@ GVEC_Result gvec_lw_image_load(gvec_lw_ctx * ctx, const GVEC_Svg_Element * e, co
     memset(out, 0, sizeof *out);
     return GVEC_OK;
   }
-  const gvec_lw_image_entry * known = passed_count ? NULL : cache_find(ctx, e);
+  bool as_stored = false;
+  r = image_as_stored(ctx, inst, &as_stored);
+  if (r != GVEC_OK) {
+    return r;
+  }
+  const gvec_lw_image_entry * known = passed_count ? NULL : cache_find(ctx, e, as_stored);
   if (known) {
     *state = known->state;
     *out = known->image;
@@ -806,7 +850,7 @@ GVEC_Result gvec_lw_image_load(gvec_lw_ctx * ctx, const GVEC_Svg_Element * e, co
       r = load_svg_image(ctx, e, inst, bytes, size, uri, fragment, borrowed, &result, state);
     }
     else {
-      r = decode_image(ctx, e, bytes, size, &result, state);
+      r = decode_image(ctx, e, bytes, size, as_stored, &result, state);
     }
   }
   else if (bs == BYTES_REFUSED) {
@@ -819,7 +863,7 @@ GVEC_Result gvec_lw_image_load(gvec_lw_ctx * ctx, const GVEC_Svg_Element * e, co
     return r;
   }
   if (!passed_count && !result.parameter_count) {
-    r = cache_add(ctx, e, *state, &result);
+    r = cache_add(ctx, e, as_stored, *state, &result);
   }
   *out = result;
   return r;

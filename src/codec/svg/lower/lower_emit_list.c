@@ -121,6 +121,7 @@ static GVEC_Result emit_nodes(gvec_lw_ctx * ctx, GSHSCENE_List * list, size_t ta
       group.opacity = n->opacity;
       group.soft_mask = n->mask;
       group.filter = n->filter;
+      group.filter_mode = n->backdrop ? GSHSCENE_FILTER_MODE_BACKDROP : GSHSCENE_FILTER_MODE_OWN;
       group.composite = n->composite;
       if (n->isolate) {
         group.blend_space.primaries = GCOL_PRIMARIES_SRGB;

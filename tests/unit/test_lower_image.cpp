@@ -493,6 +493,27 @@ TEST(LowerImage, EachExifOrientationIsAppliedAndTheIntrinsicSizeIsTheOrientedOne
   }
 }
 
+TEST(LowerImage, ImageOrientationNoneDrawsTheStoredPictureAndIsInherited) {
+  struct Row {
+    const char * root, * image;
+    uint32_t width, height;
+  };
+  // EXIF 6 is a quarter turn: 2 by 3 as displayed, 3 by 2 as stored.
+  const Row rows[] = {
+      {"", "style=\"image-orientation: none\"", 3, 2},
+      {"style=\"image-orientation: none\"", "", 3, 2},
+      {"style=\"image-orientation: none\"", "style=\"image-orientation: from-image\"", 2, 3},
+  };
+  for (const Row & r : rows) {
+    Lowered l;
+    LowerSvg(Doc(Image(r.image, Data("exif-6.png")), std::string("width=\"40\" height=\"40\" ") + r.root), l);
+    Painted p = Read(ImageFill(l));
+    ASSERT_TRUE(p.ok) << r.root << r.image;
+    EXPECT_EQ(p.image.width, r.width) << r.root << r.image;
+    EXPECT_EQ(p.image.height, r.height) << r.root << r.image;
+  }
+}
+
 //-----------------------------------------------------------------------------
 // image-rendering
 //-----------------------------------------------------------------------------

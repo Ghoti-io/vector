@@ -282,6 +282,7 @@ static GVEC_Result edit_children(gvec_lw_ctx * ctx, GSHSCENE_Edit * edit, uint64
         props.opacity = n->opacity;
         props.soft_mask = n->mask;
         props.filter = n->filter;
+        props.filter_mode = n->backdrop ? GSHSCENE_FILTER_MODE_BACKDROP : GSHSCENE_FILTER_MODE_OWN;
         props.composite = n->composite;
         if (n->isolate) {
           props.blend_space.primaries = GCOL_PRIMARIES_SRGB;
