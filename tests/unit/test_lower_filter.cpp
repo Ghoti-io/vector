@@ -978,3 +978,14 @@ TEST(LowerFilter, TheRegionMayBeACalculation) {
   EXPECT_DOUBLE_EQ(f.region[2], 5.0);
   EXPECT_DOUBLE_EQ(f.region[3], 8.0);
 }
+
+// A negative deviation is none in its own direction only: the other direction is blurred, as both pinned browsers do.
+TEST(LowerFilter, ANegativeDeviationStopsOneDirectionOnly) {
+  Lowered l;
+  LowerSvg(Doc("<filter id=\"f\"><feGaussianBlur stdDeviation=\"1 -1\"/></filter>"), l);
+  GSHSCENE_Filter f;
+  ASSERT_TRUE(FilterOf(l, &f));
+  ASSERT_EQ(f.primitive_count, 1u);
+  EXPECT_EQ(f.primitives[0].sx, 1.0);
+  EXPECT_EQ(f.primitives[0].sy, 0.0);
+}

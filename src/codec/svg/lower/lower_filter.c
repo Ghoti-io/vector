@@ -1199,9 +1199,10 @@ static GVEC_Result primitive(fbuild * b, const GVEC_Svg_Element * el, const GVEC
         b->invalid = true;
         return GVEC_OK;
       }
-      if (v2[0] < 0 || v2[1] < 0) {
-        v2[0] = v2[1] = 0; /* a negative deviation disables the effect: the result is the input (Filter Effects) */
-      }
+      /* A negative deviation is none in its own direction, as zero is (Filter Effects 1 says of the two that they disable the effect, and of a
+         zero in one direction that the other is still blurred; both pinned browsers read a negative one so). */
+      v2[0] = v2[0] < 0 ? 0 : v2[0];
+      v2[1] = v2[1] < 0 ? 0 : v2[1];
       lengths_to_list(b, v2);
       p->sx = v2[0];
       p->sy = v2[1];
