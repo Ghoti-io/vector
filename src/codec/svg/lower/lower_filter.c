@@ -207,7 +207,8 @@ static bool length_attr(gvec_lw_ctx * ctx, const GVEC_Svg_Element * e, const cha
   GVEC_Svg_Length len;
   gvec_svg_parse_error err;
   if (gvec_svg_parse_length(s, n, &len, &err) != GVEC_SVG_PARSE_OK) {
-    return false;
+    /* A `<length-percentage>` may be a calculation (CSS Values 4). In the box's units a percentage is a fraction and a length is a number of those units. */
+    return gvec_lw_calc_length(s, n, box_units ? 1.0 : basis, out);
   }
   if (len.unit == GVEC_SVG_UNIT_PERCENT) {
     *out = box_units ? len.value / 100.0 : len.value * basis / 100.0;

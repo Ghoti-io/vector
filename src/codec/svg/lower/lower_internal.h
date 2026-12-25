@@ -727,6 +727,9 @@ GVEC_INTERNAL_API GVEC_Result gvec_lw_element(
 GVEC_INTERNAL_API GVEC_Result gvec_lw_children(
     gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, const GSHGEOM_Map * frame, gvec_lw_node * parent);
 
+/** A `calc()` of absolute lengths and percentages of `basis` joined by `+` and `-`; false for anything else. */
+GVEC_INTERNAL_API bool gvec_lw_calc_length(const char * s, size_t n, double basis, double * out);
+
 /** A length in user units when its unit is absolute (none, px, in, cm, mm, Q, pt, pc); false for a unit that needs the cascade or a basis. */
 GVEC_INTERNAL_API bool gvec_lw_absolute_length(const GVEC_Svg_Length * length, double * out);
 

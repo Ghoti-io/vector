@@ -961,3 +961,20 @@ TEST(LowerFilterTaint, ATaintedDisplacementMapPassesItsInputThrough) {
     EXPECT_EQ(f.primitives[2].kind, (uint32_t) (i < 2 ? GSHSCENE_FILTER_OFFSET : GSHSCENE_FILTER_DISPLACEMENT_MAP)) << colors[i];
   }
 }
+
+// Filter Effects 1: `x`, `y`, `width` and `height` are `<length-percentage>`s, which a calculation is one of (CSS Values 4). In the box's units a
+// percentage is a fraction of the box and a length is a number of them.
+TEST(LowerFilter, TheRegionMayBeACalculation) {
+  Lowered l;
+  LowerSvg(Doc("<filter id=\"f\" x=\"0\" y=\"0\" width=\"calc(25% + 0.25px)\" height=\"1\"><feFlood flood-color=\"green\"/></filter>"), l);
+  EXPECT_EQ(l.Refusals(), (size_t) 0);
+  GSHSCENE_Filter f;
+  ASSERT_TRUE(FilterOf(l, &f));
+  EXPECT_DOUBLE_EQ(f.region[2], 5.0);  // half of the box's 10
+  Lowered u;
+  LowerSvg(Doc("<filter id=\"f\" filterUnits=\"userSpaceOnUse\" x=\"0\" y=\"0\" width=\"calc(2px + 3px)\" height=\"calc(9px - 1px)\">"
+               "<feFlood flood-color=\"green\"/></filter>"), u);
+  ASSERT_TRUE(FilterOf(u, &f));
+  EXPECT_DOUBLE_EQ(f.region[2], 5.0);
+  EXPECT_DOUBLE_EQ(f.region[3], 8.0);
+}

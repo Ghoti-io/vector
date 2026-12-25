@@ -176,6 +176,18 @@ static lp_status lp(cur * c, double basis, double * out) {
   return s;
 }
 
+bool gvec_lw_calc_length(const char * s, size_t n, double basis, double * out) {
+  cur c;
+  memset(&c, 0, sizeof c);
+  c.p = s;
+  c.end = s + n;
+  ws(&c);
+  if ((size_t) (c.end - c.p) < 5 || strncmp(c.p, "calc(", 5) != 0 || lp(&c, basis, out) != LP_OK) {
+    return false;
+  }
+  return at_end(&c);
+}
+
 typedef enum parse_status { PARSE_OK, PARSE_INVALID, PARSE_REFUSED } parse_status;
 
 /* `<position>`: one to four values, as CSS Values gives them; the result is the point in user space. */

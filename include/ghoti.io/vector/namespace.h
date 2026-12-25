@@ -171,6 +171,7 @@
 #define gvec_lw_begin_in GHOTIIO_VECTOR(gvec_lw_begin_in)
 #define gvec_lw_blend_operator GHOTIIO_VECTOR(gvec_lw_blend_operator)
 #define gvec_lw_box_transform GHOTIIO_VECTOR(gvec_lw_box_transform)
+#define gvec_lw_calc_length GHOTIIO_VECTOR(gvec_lw_calc_length)
 #define gvec_lw_centerline_of GHOTIIO_VECTOR(gvec_lw_centerline_of)
 #define gvec_lw_check_options GHOTIIO_VECTOR(gvec_lw_check_options)
 #define gvec_lw_children GHOTIIO_VECTOR(gvec_lw_children)
