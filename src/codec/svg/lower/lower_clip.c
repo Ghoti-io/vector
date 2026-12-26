@@ -136,7 +136,9 @@ static GVEC_Result inst_drawn(gvec_lw_ctx * ctx, const GVEC_Svg_Element * child,
   if (r != GVEC_OK || !usable) {
     return r;
   }
-  bool shown = !gvec_lw_keyword_is(&v, "none") && !gvec_svg_element_conditional_false(child);
+  /* With no box, a shape or a text is not displayed, and a `use` is what it names. */
+  bool shown = !gvec_lw_keyword_is(&v, "none") && (!gvec_lw_keyword_is(&v, "contents") || gvec_svg_element_kind(child) == GVEC_SVG_KIND_USE) &&
+      !gvec_svg_element_conditional_false(child);
   r = gvec_lw_read_property(ctx, inst, GVEC_SVG_PROP_VISIBILITY, GVEC_LOWER_STYLE, &v, &usable);
   if (r != GVEC_OK || !usable) {
     return r;
@@ -360,8 +362,13 @@ static GVEC_Result gather_children(chain * c, const GVEC_Svg_Element * clip_path
       if (!drawn) {
         continue;
       }
-      bool use_clipped;
-      r = has_clip(ctx, ci, &use_clipped);
+      bool boxless;
+      r = gvec_lw_contents(ctx, ci, &boxless);
+      if (r != GVEC_OK) {
+        return r;
+      }
+      bool use_clipped = false;
+      r = boxless ? GVEC_OK : has_clip(ctx, ci, &use_clipped);
       if (r != GVEC_OK) {
         return r;
       }
@@ -371,6 +378,9 @@ static GVEC_Result gather_children(chain * c, const GVEC_Svg_Element * clip_path
       if (r != GVEC_OK || !usable) {
         *refused = !usable;
         return r;
+      }
+      if (boxless) {
+        t = identity;
       }
       double x = 0, y = 0;
       GVEC_Svg_Style_Value v;
@@ -386,6 +396,9 @@ static GVEC_Result gather_children(chain * c, const GVEC_Svg_Element * clip_path
         return r;
       }
       y = v.kind == GVEC_SVG_STYLE_LENGTH && !v.length_auto ? v.number : 0;
+      if (boxless) {
+        x = y = 0;
+      }
       if (gshgeom_map_translate(2, x, y, 0, &shift) != GSHGEOM_OK || !gvec_lw_compose(&t, &shift, &placed)) {
         *refused = true;
         return gvec_lw_refuse(ctx, e, GVEC_LOWER_LIMIT, "the use is placed past the range the waist can carry");
@@ -1282,7 +1295,12 @@ static GVEC_Result use_box(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, co
     return GVEC_OK;
   }
   double xy[2] = {0, 0};
-  for (int i = 0; i < 2; i++) {
+  bool boxless;
+  GVEC_Result asked = gvec_lw_contents(ctx, inst, &boxless);
+  if (asked != GVEC_OK) {
+    return asked;
+  }
+  for (int i = 0; i < 2 && !boxless; i++) {
     GVEC_Svg_Style_Value v;
     bool usable;
     GVEC_Result r = gvec_lw_read_property(ctx, inst, i == 0 ? GVEC_SVG_PROP_X : GVEC_SVG_PROP_Y, GVEC_LOWER_STYLE, &v, &usable);
@@ -1362,6 +1380,10 @@ static GVEC_Result group_box(gvec_lw_ctx * ctx, const GVEC_Svg_Element * refused
     if (gvec_lw_keyword_is(&v, "none") || gvec_svg_element_conditional_false(child)) {
       continue;
     }
+    const bool boxless = gvec_lw_keyword_is(&v, "contents");
+    if (boxless && !container && !switch_leaf && !viewport_leaf && !use_leaf) {
+      continue;
+    }
     GSHGEOM_Map t, inner;
     r = own_transform(ctx, ci, refused, &t, &usable);
     if (r != GVEC_OK || !usable) {
@@ -1372,7 +1394,10 @@ static GVEC_Result group_box(gvec_lw_ctx * ctx, const GVEC_Svg_Element * refused
       *known = false;
       return GVEC_OK;
     }
-    if (container || switch_leaf) {
+    if (boxless) {
+      inner = *map; /* no transform and no viewport of its own */
+    }
+    if (container || switch_leaf || (boxless && viewport_leaf)) {
       /* A switch draws the first of its children whose conditions hold, and no other: only that one is boxed. */
       const GVEC_Svg_Element * chosen = switch_leaf ? gvec_svg_element_switch_selected(child) : NULL;
       if (switch_leaf && !chosen) {

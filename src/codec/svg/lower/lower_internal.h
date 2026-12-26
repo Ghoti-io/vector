@@ -335,6 +335,10 @@ GVEC_INTERNAL_API bool gvec_lw_normal(const GSHGEOM_Map * map, GSHGEOM_Map * out
 // Reading values and paint (lower_walk.c, lower_paint.c, lower_stroke.c)
 //-----------------------------------------------------------------------------
 
+/* `display: contents` of the instance (css-display-3, "Unboxing"): the element has no box of its own. `svg` that is not the root, `g`,
+ * `a`, `switch`, `use`, `tspan` and `textPath` hoist what they hold; any other element that draws is not displayed. */
+GVEC_INTERNAL_API GVEC_Result gvec_lw_contents(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, bool * contents);
+
 /** Whether a keyword value is `word` (ASCII case-insensitively; `word` is lower case). */
 GVEC_INTERNAL_API bool gvec_lw_keyword_is(const GVEC_Svg_Style_Value * v, const char * word);
 

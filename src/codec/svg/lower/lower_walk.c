@@ -485,6 +485,7 @@ typedef struct common {
   double opacity;
   uint32_t composite;  ///< `mix-blend-mode` as a GSHSCENE_Composite; 0 (source-over) for `normal`.
   bool isolate;        ///< `isolation: isolate`.
+  bool boxless;        ///< `display: contents` on a container: nothing of the element's own applies.
 } common;
 
 uint32_t gvec_lw_blend_operator(const char * name, size_t length) {
@@ -545,6 +546,15 @@ static void mark_rendered(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst) {
   }
 }
 
+GVEC_Result gvec_lw_contents(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, bool * contents) {
+  GVEC_Svg_Style_Value v;
+  bool usable;
+  *contents = false;
+  GVEC_Result r = gvec_lw_read_property(ctx, inst, GVEC_SVG_PROP_DISPLAY, GVEC_LOWER_STYLE, &v, &usable);
+  *contents = r == GVEC_OK && usable && gvec_lw_keyword_is(&v, "contents");
+  return r;
+}
+
 /*
  * The part of an element's preparation every kind shares. Sets `draw` false, with a refusal where one is due, when the element
  * is not drawn.
@@ -561,12 +571,26 @@ static GVEC_Result prepare(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, co
   c->opacity = 1;
   c->composite = 0;
   c->isolate = false;
+  c->boxless = false;
   if (gvec_svg_element_conditional_false(e)) {
     return GVEC_OK;
   }
   r = gvec_lw_read_property(ctx, inst, GVEC_SVG_PROP_DISPLAY, GVEC_LOWER_STYLE, &v, &usable);
   if (r != GVEC_OK || !usable || gvec_lw_keyword_is(&v, "none")) {
     return r;
+  }
+  if (gvec_lw_keyword_is(&v, "contents")) {
+    /* A container that is hoisted draws what it holds in the frame around it, with nothing of its own; a leaf is not displayed. */
+    const GVEC_Svg_Kind kind = gvec_svg_element_kind(e);
+    if (kind == GVEC_SVG_KIND_G || kind == GVEC_SVG_KIND_A || kind == GVEC_SVG_KIND_USE) {
+      c->local = *frame;
+      c->draw = true;
+      c->boxless = true;
+      return GVEC_OK;
+    }
+    if (kind != GVEC_SVG_KIND_SYMBOL) {
+      return GVEC_OK;
+    }
   }
   r = gvec_lw_read_property(ctx, inst, GVEC_SVG_PROP_VISIBILITY, GVEC_LOWER_STYLE, &v, &usable);
   if (r != GVEC_OK || !usable) {
@@ -1625,7 +1649,15 @@ static GVEC_Result group_of_span(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * ow
     const GVEC_Svg_Instance * s = gvec_svg_instance_ordinary(at);
     GVEC_Svg_Style_Value filter, opacity;
     bool usable;
-    GVEC_Result r = gvec_lw_read_property(ctx, s, GVEC_SVG_PROP_FILTER, GVEC_LOWER_STYLE, &filter, &usable);
+    bool boxless;
+    GVEC_Result r = gvec_lw_contents(ctx, s, &boxless);
+    if (r != GVEC_OK) {
+      return r;
+    }
+    if (boxless) {
+      continue; /* a span with no box has no `filter` and no opacity */
+    }
+    r = gvec_lw_read_property(ctx, s, GVEC_SVG_PROP_FILTER, GVEC_LOWER_STYLE, &filter, &usable);
     if (r == GVEC_OK && usable) {
       r = gvec_lw_read_property(ctx, s, GVEC_SVG_PROP_OPACITY, GVEC_LOWER_STYLE, &opacity, &usable);
     }
@@ -2206,15 +2238,17 @@ static GVEC_Result lw_use(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, con
       return GVEC_OK; /* a cycle through the instances: an error of the document, drawn as nothing */
     }
   }
-  double x, y;
-  bool usable;
-  r = read_length(ctx, inst, GVEC_SVG_PROP_X, 0, &x, &usable);
-  if (r != GVEC_OK || !usable) {
-    return r;
-  }
-  r = read_length(ctx, inst, GVEC_SVG_PROP_Y, 0, &y, &usable);
-  if (r != GVEC_OK || !usable) {
-    return r;
+  double x = 0, y = 0;
+  bool usable = true;
+  if (!c.boxless) {
+    r = read_length(ctx, inst, GVEC_SVG_PROP_X, 0, &x, &usable);
+    if (r != GVEC_OK || !usable) {
+      return r;
+    }
+    r = read_length(ctx, inst, GVEC_SVG_PROP_Y, 0, &y, &usable);
+    if (r != GVEC_OK || !usable) {
+      return r;
+    }
   }
   GSHGEOM_Map shift, placement;
   if (gshgeom_map_translate(2, x, y, 0, &shift) != GSHGEOM_OK || !gvec_lw_compose(&c.local, &shift, &placement)) {
@@ -2380,7 +2414,7 @@ static GVEC_Result lw_refused_kind(
     return GVEC_OK;
   }
   GVEC_Result r = gvec_lw_read_property(ctx, inst, GVEC_SVG_PROP_DISPLAY, GVEC_LOWER_STYLE, &v, &usable);
-  if (r != GVEC_OK || !usable || gvec_lw_keyword_is(&v, "none")) {
+  if (r != GVEC_OK || !usable || gvec_lw_keyword_is(&v, "none") || gvec_lw_keyword_is(&v, "contents")) {
     return r;
   }
   if (leaf) {
@@ -2407,9 +2441,17 @@ static GVEC_Result lw_content(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst,
   case GVEC_SVG_KIND_SWITCH:
     r = lw_switch(ctx, inst, frame, parent);
     break;
-  case GVEC_SVG_KIND_SVG:
-    r = lw_viewport(ctx, inst, frame, parent);
+  case GVEC_SVG_KIND_SVG: {
+    bool contents;
+    r = gvec_lw_contents(ctx, inst, &contents);
+    if (r == GVEC_OK && !contents) {
+      r = lw_viewport(ctx, inst, frame, parent);
+    }
+    else if (r == GVEC_OK && inst != gvec_svg_instance_root(ctx->style) && !gvec_svg_element_conditional_false(e)) {
+      r = gvec_lw_children(ctx, inst, frame, parent); /* the outermost `svg` has a box, or none */
+    }
     break;
+  }
   case GVEC_SVG_KIND_SYMBOL: {
     /* A symbol is drawn only as the referent of a use. */
     const GVEC_Svg_Instance * use = gvec_svg_instance_use_context(inst);
@@ -2473,10 +2515,16 @@ static GVEC_Result lw_element(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst,
 }
 
 static GVEC_Result lw_element_body(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, const GSHGEOM_Map * frame, gvec_lw_node * parent) {
+  bool contents;
+  GVEC_Result r = gvec_lw_contents(ctx, inst, &contents);
+  if (r != GVEC_OK || (contents && gvec_svg_element_kind(gvec_svg_instance_element(inst)) != GVEC_SVG_KIND_SYMBOL)) {
+    /* An element with no box has no `clip-path`, `mask` or `filter`. */
+    return r != GVEC_OK ? r : lw_content(ctx, inst, frame, parent);
+  }
   gvec_lw_clip_state state;
   gvec_lw_node * clips[GVEC_LW_CLIP_MAX + 2 + GVEC_LW_FILTER_LIST_MAX]; /* the clips, the mask's group, and the filter's instance and groups */
   size_t count = 0;
-  GVEC_Result r = gvec_lw_clip_begin(ctx, inst, frame, &state, clips, &count);
+  r = gvec_lw_clip_begin(ctx, inst, frame, &state, clips, &count);
   if (r != GVEC_OK || state == GVEC_LW_CLIP_REFUSED || state == GVEC_LW_CLIP_ALL) {
     gvec_svg_instance_release(ctx->style, inst);
     return r;

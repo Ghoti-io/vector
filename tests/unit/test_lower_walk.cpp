@@ -256,3 +256,80 @@ int main(int argc, char ** argv) {
   ::testing::InitGoogleTest(&argc, argv);
   return RUN_ALL_TESTS();
 }
+
+/* `display: contents` (CSS Display 3, "Unboxing"): a container is hoisted with nothing of its own, any other element is not displayed. */
+
+TEST(LowerWalk, DisplayContentsOnAContainerDropsItsTransformAndOpacityAndKeepsWhatItPassesDown) {
+  static const char * const open[] = {"<g", "<a", "<svg x=\"5\" y=\"5\" width=\"2\" height=\"2\" viewBox=\"0 0 1 1\""};
+  static const char * const close[] = {"</g>", "</a>", "</svg>"};
+  for (int i = 0; i < 3; i++) {
+    Lowered l;
+    LowerSvg(Svg("width=\"20\" height=\"20\"",
+                 std::string(open[i]) + " style=\"display:contents\" transform=\"translate(10 0)\" opacity=\"0\" fill=\"#ff0000\">" + kSquare + close[i]),
+        l, 20, 20);
+    ASSERT_EQ(l.Items(), (size_t) 1) << open[i];
+    EXPECT_EQ(l.Item(0).kind, GSHSCENE_ITEM_FILL) << open[i];
+    EXPECT_EQ(l.Item(0).map.t[0], 0.0) << open[i];
+    EXPECT_EQ(l.Item(0).map.m[0][0], 1.0) << open[i];
+    EXPECT_EQ(l.Refusals(), (size_t) 0) << open[i];
+  }
+}
+
+/* The style computes `contents` on a `switch` to `none`, as both pinned browsers do. */
+TEST(LowerWalk, DisplayContentsOnASwitchDisplaysNothing) {
+  Lowered l;
+  LowerSvg(Svg("width=\"20\" height=\"20\"", std::string("<switch style=\"display:contents\">") + kSquare + "</switch>"), l, 20, 20);
+  EXPECT_EQ(l.Items(), (size_t) 0);
+  EXPECT_EQ(l.Refusals(), (size_t) 0);
+}
+
+TEST(LowerWalk, DisplayContentsOnAUseIsWhatItNamesWithoutItsPlaceTransformOrOpacity) {
+  Lowered l;
+  LowerSvg(Svg("width=\"20\" height=\"20\"", std::string("<defs><path id=\"p\" d=\"M0 0H4V4H0Z\"/></defs>") +
+               "<use href=\"#p\" x=\"5\" y=\"6\" transform=\"translate(10 0)\" opacity=\"0\" style=\"display:contents\"/>"),
+      l, 20, 20);
+  EXPECT_EQ(l.Count(GSHSCENE_ITEM_GROUP_PUSH), (size_t) 0);
+  Lowered plain;
+  LowerSvg(Svg("width=\"20\" height=\"20\"", std::string("<defs><path id=\"p\" d=\"M0 0H4V4H0Z\"/></defs><use href=\"#p\"/>")), plain, 20, 20);
+  ASSERT_EQ(l.Items(), plain.Items());
+  for (size_t i = 0; i < l.Items(); i++) {
+    EXPECT_EQ(l.Item(i).kind, plain.Item(i).kind);
+    EXPECT_EQ(l.Item(i).map.t[0], plain.Item(i).map.t[0]);
+    EXPECT_EQ(l.Item(i).map.t[1], plain.Item(i).map.t[1]);
+  }
+}
+
+TEST(LowerWalk, DisplayContentsOnWhatHasNothingToHoistDisplaysNothing) {
+  Lowered l;
+  LowerSvg(Svg("width=\"20\" height=\"20\"",
+               "<path d=\"M0 0H4V4H0Z\" style=\"display:contents\"/><rect width=\"4\" height=\"4\" style=\"display:contents\"/>"
+               "<text y=\"10\" style=\"display:contents\">A</text><image href=\"x.png\" width=\"4\" height=\"4\" style=\"display:contents\"/>"
+               "<foreignObject width=\"4\" height=\"4\" style=\"display:contents\"/><video style=\"display:contents\"/>"),
+      l, 20, 20);
+  EXPECT_EQ(l.Items(), (size_t) 0);
+  EXPECT_EQ(l.Refusals(), (size_t) 0);
+  Lowered root;
+  LowerSvg(Svg("width=\"20\" height=\"20\" style=\"display:contents\"", kSquare), root, 20, 20);
+  EXPECT_EQ(root.Items(), (size_t) 0) << "the outermost svg computes to none";
+}
+
+TEST(LowerWalk, DisplayContentsInAClipPathAndInABoundingBox) {
+  Lowered none;
+  LowerSvg(Svg("width=\"20\" height=\"20\"", std::string("<clipPath id=\"c\"><path d=\"M0 0H2V2H0Z\" style=\"display:contents\"/></clipPath>") +
+               "<path d=\"M0 0H4V4H0Z\" clip-path=\"url(#c)\"/>"),
+      none, 20, 20);
+  EXPECT_EQ(none.Count(GSHSCENE_ITEM_FILL), (size_t) 0) << "a clip path of nothing clips everything";
+  Lowered used;
+  LowerSvg(Svg("width=\"20\" height=\"20\"", std::string("<defs><path id=\"p\" d=\"M0 0H2V2H0Z\"/></defs><clipPath id=\"c\">") +
+               "<use href=\"#p\" x=\"10\" style=\"display:contents\"/></clipPath><path d=\"M0 0H4V4H0Z\" clip-path=\"url(#c)\"/>"),
+      used, 20, 20);
+  ASSERT_EQ(used.Count(GSHSCENE_ITEM_CLIP_PUSH), (size_t) 1);
+  EXPECT_EQ(used.Item(0).map.t[0], 0.0);
+  Lowered box;
+  LowerSvg(Svg("width=\"100\" height=\"100\"",
+               "<clipPath id=\"c\" clipPathUnits=\"objectBoundingBox\"><rect width=\"1\" height=\"1\"/></clipPath>"
+               "<g clip-path=\"url(#c)\"><g style=\"display:contents\" transform=\"translate(50 0)\"><rect width=\"4\" height=\"4\"/></g></g>"),
+      box, 100, 100);
+  ASSERT_EQ(box.Count(GSHSCENE_ITEM_CLIP_PUSH), (size_t) 1);
+  EXPECT_EQ(box.Item(0).map.t[0], 0.0);
+}

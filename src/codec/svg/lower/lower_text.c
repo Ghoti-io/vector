@@ -2028,6 +2028,17 @@ static GVEC_Result add_node(tctx * t, const tspan * span, const char * text, siz
   return GVEC_OK;
 }
 
+/* A span with `display: contents` has no box: what is not inherited is as its parent has it (CSS Display 3, "Unboxing"). */
+static void unbox_style(tctx * t, uint32_t index, uint32_t parent) {
+  tstyle * st = &t->styles[index];
+  const tstyle * up = &t->styles[parent];
+  st->bidi_override = up->bidi_override;
+  st->alignment = up->alignment;
+  st->shift_length = up->shift_length;
+  st->shift_sub = up->shift_sub;
+  st->shift_super = up->shift_super;
+}
+
 /* The element of `span` (its instances are given; its styles are made here) and what is in it. `up` is the span around it, NULL for the text element. */
 static GVEC_Result walk(tctx * t, tspan * span, const tspan * up, size_t depth) {
   gvec_lw_ctx * ctx = t->lw;
@@ -2041,6 +2052,12 @@ static GVEC_Result walk(tctx * t, tspan * span, const tspan * up, size_t depth) 
   if (r == GVEC_OK && !t->refused && span->line) {
     r = span_style(t, span->line, up ? &t->styles[up->line_style] : NULL, &span->line_style);
   }
+  if (r == GVEC_OK && !t->refused && span->boxless) {
+    unbox_style(t, span->style, up->style);
+    if (span->line) {
+      unbox_style(t, span->line_style, up->line_style);
+    }
+  }
   if (r != GVEC_OK || t->refused) {
     return r;
   }
@@ -2052,10 +2069,10 @@ static GVEC_Result walk(tctx * t, tspan * span, const tspan * up, size_t depth) 
   size_t start = t->count;
   size_t first_list = t->list_count;
   static const char * const names[4] = {"x", "y", "dx", "dy"};
-  for (int k = gvec_svg_element_kind(e) == GVEC_SVG_KIND_TEXT_PATH ? 2 : 0; r == GVEC_OK && k < 4; k++) {
+  for (int k = gvec_svg_element_kind(e) == GVEC_SVG_KIND_TEXT_PATH ? 2 : 0; !span->boxless && r == GVEC_OK && k < 4; k++) {
     r = record_list(t, inst, names[k], k, start); /* A textPath has no positions of its own. */
   }
-  if (r == GVEC_OK) {
+  if (r == GVEC_OK && !span->boxless) {
     r = record_rotate(t, inst, start);
   }
   if (r != GVEC_OK) {
@@ -2099,7 +2116,29 @@ static GVEC_Result walk(tctx * t, tspan * span, const tspan * up, size_t depth) 
     }
     GVEC_Svg_Kind kind = gvec_svg_element_kind(child);
     bool on_path = false;
-    if (kind == GVEC_SVG_KIND_TEXT_PATH) {
+    if (kind != GVEC_SVG_KIND_TSPAN && kind != GVEC_SVG_KIND_A && kind != GVEC_SVG_KIND_TEXT_PATH && strcmp(child->name, "tref") != 0) {
+      continue; /* title, desc, metadata and what SVG does not put in text carry no characters. */
+    }
+    if (gvec_svg_element_conditional_false(child)) {
+      continue;
+    }
+    const GVEC_Svg_Instance * ci = NULL;
+    r = instance_made(t, child, gvec_svg_instance_child(ctx->style, inst, child, &ci));
+    if (r != GVEC_OK || t->refused) {
+      return r;
+    }
+    GVEC_Svg_Style_Value dv;
+    bool ok;
+    r = read_style(ctx, ci, GVEC_SVG_PROP_DISPLAY, &dv, &ok);
+    if (r != GVEC_OK || !ok) {
+      t->refused = true;
+      return r;
+    }
+    if (gvec_lw_keyword_is(&dv, "none")) {
+      continue; /* A span that is not displayed has no characters and takes no room. */
+    }
+    const bool boxless = gvec_lw_keyword_is(&dv, "contents"); /* its characters are its parent's, in the styles it passes down */
+    if (kind == GVEC_SVG_KIND_TEXT_PATH && !boxless) {
       if (depth != 0) {
         continue; /* A textPath is a child of the text only; one inside a span or another textPath has no characters. */
       }
@@ -2199,28 +2238,7 @@ static GVEC_Result walk(tctx * t, tspan * span, const tspan * up, size_t depth) 
       t->pending_break = true;
       on_path = true;
     }
-    if (kind != GVEC_SVG_KIND_TSPAN && kind != GVEC_SVG_KIND_A && !on_path && strcmp(child->name, "tref") != 0) {
-      continue; /* title, desc, metadata and what SVG does not put in text carry no characters. */
-    }
-    if (gvec_svg_element_conditional_false(child)) {
-      continue;
-    }
-    const GVEC_Svg_Instance * ci = NULL;
-    r = instance_made(t, child, gvec_svg_instance_child(ctx->style, inst, child, &ci));
-    if (r != GVEC_OK || t->refused) {
-      return r;
-    }
-    GVEC_Svg_Style_Value dv;
-    bool ok;
-    r = read_style(ctx, ci, GVEC_SVG_PROP_DISPLAY, &dv, &ok);
-    if (r != GVEC_OK || !ok) {
-      t->refused = true;
-      return r;
-    }
-    if (gvec_lw_keyword_is(&dv, "none")) {
-      continue; /* A span that is not displayed has no characters and takes no room. */
-    }
-    tspan inside = {ci, NULL, 0, 0};
+    tspan inside = {ci, NULL, 0, 0, boxless};
     if (t->on_line && span->line) {
       r = instance_made(t, child, gvec_svg_instance_on_first_line(ctx->style, ci, span->line, &inside.line));
       if (r != GVEC_OK || t->refused) {
@@ -2240,6 +2258,9 @@ static GVEC_Result walk(tctx * t, tspan * span, const tspan * up, size_t depth) 
     if (t->lists[i].inst == inst) {
       t->lists[i].end = t->count; /* The element's content is done: its lists apply to these characters and no others. */
     }
+  }
+  if (span->boxless) {
+    return GVEC_OK; /* No decoration and no `textLength`: they are of a box. */
   }
   /* A decoration is drawn on the first line with the element's style there. The text element's own is of a box around that line's. */
   size_t rest = start;
@@ -2936,7 +2957,7 @@ static bool make_room(tctx * t) {
 /* Read the content of the text element `inst` into the characters of `t`, with the decorations of the elements it is inside and without the white space at its end. */
 static GVEC_Result read_content(tctx * t, const GVEC_Svg_Instance * inst) {
   gvec_lw_ctx * ctx = t->lw;
-  tspan root = {inst, NULL, 0, 0};
+  tspan root = {inst, NULL, 0, 0, false};
   GVEC_Result r = GVEC_OK;
   if (t->on_line && t->first_line) {
     r = instance_made(t, gvec_svg_instance_element(inst), gvec_svg_instance_first_line(ctx->style, inst, &root.line));
@@ -2955,6 +2976,11 @@ static GVEC_Result read_content(tctx * t, const GVEC_Svg_Instance * inst) {
     chain[depth++] = up;
   }
   for (size_t k = depth; r == GVEC_OK && k-- > 0;) {
+    bool boxless;
+    r = gvec_lw_contents(ctx, chain[k], &boxless);
+    if (r != GVEC_OK || boxless) {
+      continue;
+    }
     /* A decoration of an element outside the text is drawn with the fill and stroke of the element that declares it (SVG 2, 11.? "the fill and
      * stroke of the text decoration are given by the fill and stroke of the text at the point where the text decoration is declared"), and the
      * font of the text. The references draw it with the text's own paint; Chromium and Firefox with the declaring element's. */

@@ -2811,3 +2811,35 @@ TEST(LowerText, TheDxOfACharacterMovesThePenAndSoTheLineAnchorAndWhatFollows) {
   ASSERT_EQ(after.size(), (size_t) 3);
   EXPECT_EQ(after[2], 140.0);
 }
+
+/* Every glyph of the runs, in order. */
+static std::string GlyphPlaces(const Lowered & l) {
+  std::string out;
+  for (size_t i = 0; i < l.Items(); i++) {
+    GSHSCENE_Glyph_Run run;
+    if (ReadRun(l, i, run)) {
+      for (uint64_t g = 0; g < run.glyph_count; g++) {
+        out += std::to_string((int) run.glyphs[g].x) + "," + std::to_string((int) run.glyphs[g].y) + " ";
+      }
+    }
+    else {
+      out += "other ";
+    }
+  }
+  return out;
+}
+
+TEST(LowerText, ASpanWithDisplayContentsHasNoPositionsDecorationOrShiftOfItsOwn) {
+  Fonts f;
+  Lowered l;
+  ASSERT_TRUE(LowerText(f, "x=\"0\" y=\"40\"",
+      "A<tspan style=\"display:contents;opacity:0\" x=\"50\" dx=\"200\" dy=\"30\" rotate=\"40\" baseline-shift=\"super\" text-decoration=\"underline\" textLength=\"300\">A</tspan>A", l));
+  EXPECT_EQ(GlyphPlaces(l), "0,40 60,40 120,40 ") << "its characters stand where they would without it, and there is no line under them and no group";
+}
+
+TEST(LowerText, ATextPathWithDisplayContentsSetsItsCharactersInTheText) {
+  Fonts f;
+  Lowered l;
+  ASSERT_TRUE(LowerText(f, "x=\"0\" y=\"40\"", "A<textPath style=\"display:contents\" href=\"#nothing\">A</textPath>", l));
+  EXPECT_EQ(GlyphPlaces(l), "0,40 60,40 ");
+}

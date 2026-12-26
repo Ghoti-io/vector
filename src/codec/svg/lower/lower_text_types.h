@@ -273,6 +273,7 @@ typedef struct tspan {
   const GVEC_Svg_Instance * line; ///< As it is on the first line; NULL where that is no other.
   uint32_t style;
   uint32_t line_style;
+  bool boxless; ///< `display: contents`: no positions, decorations or other properties of a box of its own.
 } tspan;
 
 typedef struct tctx {

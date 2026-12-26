@@ -180,6 +180,7 @@
 #define gvec_lw_clip_of_element GHOTIIO_VECTOR(gvec_lw_clip_of_element)
 #define gvec_lw_compose GHOTIIO_VECTOR(gvec_lw_compose)
 #define gvec_lw_content_box GHOTIIO_VECTOR(gvec_lw_content_box)
+#define gvec_lw_contents GHOTIIO_VECTOR(gvec_lw_contents)
 #define gvec_lw_context_carry GHOTIIO_VECTOR(gvec_lw_context_carry)
 #define gvec_lw_context_paint GHOTIIO_VECTOR(gvec_lw_context_paint)
 #define gvec_lw_contours_path GHOTIIO_VECTOR(gvec_lw_contours_path)
