@@ -1026,6 +1026,18 @@ TEST(LowerText, ShiftsOfNestedSpansAddUpAndTheShiftOfTheTextItselfIsIgnored) {
   EXPECT_DOUBLE_EQ(run.glyphs[0].y, 50.0);
 }
 
+/* The line is 80 above its baseline and 20 below (the face's ascent and descent at 100), and a span of 20 has 16 and 4 of them. */
+TEST(LowerText, ABaselineShiftOfTopAlignsTheSpanWithTheTopOfTheLine) {
+  Fonts f;
+  Lowered l;
+  GSHSCENE_Glyph_Run run;
+  ASSERT_TRUE(LowerText(f, "y=\"100\"", "A<tspan font-size=\"20\" baseline-shift=\"top\">A</tspan><tspan font-size=\"20\" baseline-shift=\"bottom\">A</tspan>", l));
+  ASSERT_TRUE(ReadRun(l, 1, run));
+  EXPECT_DOUBLE_EQ(run.glyphs[0].y, 36.0);
+  ASSERT_TRUE(ReadRun(l, 2, run));
+  EXPECT_DOUBLE_EQ(run.glyphs[0].y, 116.0);
+}
+
 TEST(LowerText, RightToLeftTextStartsAtTheRightEdgeOfItsAnchor) {
   Fonts f;
   Lowered ltr, rtl;

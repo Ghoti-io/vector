@@ -563,7 +563,46 @@ static double baseline_down(const tctx * t, const tstyle * st, const GLAYINLINE_
   double lift = st->shift_length;
   lift += (double) st->shift_super * (os2 && os2->superscript_y_offset != 0 ? (double) os2->superscript_y_offset * s : size / 3.0);
   lift -= (double) st->shift_sub * (os2 && os2->subscript_y_offset != 0 ? (double) os2->subscript_y_offset * s : size / 5.0);
+  if (st->shift_normal != 0 && st->size > 0) {
+    lift += st->shift_normal / st->size * (ascent - descent + (line->line_gap > 0 ? (double) line->line_gap * s : 0));
+  }
   return down - lift;
+}
+
+/* The top and bottom of a run's inline box, down from the line's baseline: the face's ascent and descent, about which a `line-height` is put evenly. */
+static void run_extent(const tctx * t, const tstyle * st, const GLAYINLINE_LineRun * run, double * top, double * bottom) {
+  GFNT_LineMetrics metrics;
+  double s = 0;
+  const double down = baseline_down(t, st, run, &metrics, &s);
+  const double ascent = (double) metrics.ascent * s, descent = (double) metrics.descent * s;
+  const double half = st->line_normal ? 0 : (st->line_height - (ascent - descent)) / 2; /* (a descent is below the baseline: negative) */
+  *top = down - ascent - half;
+  *bottom = down - descent + half;
+}
+
+/* How far `baseline-shift: top`, `center` or `bottom` moves the run down: the aligned subtree it is in, as far as it is on this line, is put at the top, the
+ * middle or the bottom of the line, which is the reach of every run's box as if each were set on the baseline. */
+static double line_shift(const tctx * t, const tstyle * st, const GLAYINLINE_Line * line, const tpara * p) {
+  double top = 0, bottom = 0, own_top = 0, own_bottom = 0;
+  bool any = false, own = false;
+  for (size_t i = 0; i < line->run_count; i++) {
+    const GLAYINLINE_LineRun * run = &line->runs[i];
+    if (run->hanging) {
+      continue;
+    }
+    const tstyle * other = &t->styles[t->chars[p->char_at[run->start]].style];
+    double a, b;
+    run_extent(t, other, run, &a, &b);
+    top = any && top < a ? top : a;
+    bottom = any && bottom > b ? bottom : b;
+    any = true;
+    if (other->line_root == st->line_root) {
+      own_top = own && own_top < a ? own_top : a;
+      own_bottom = own && own_bottom > b ? own_bottom : b;
+      own = true;
+    }
+  }
+  return st->line_relative == 1 ? top - own_top : st->line_relative == 3 ? bottom - own_bottom : (top + bottom - own_top - own_bottom) / 2;
 }
 
 void gvec_lw_text_para_free(tpara * p) {
@@ -924,7 +963,11 @@ GVEC_Result gvec_lw_text_para_glyphs(tctx * t, const tpara * p, const GLAYINLINE
       const tstyle * st = &t->styles[run_style];
       GFNT_LineMetrics metrics;
       double s = 0;
-      const double down = baseline_down(t, st, run, &metrics, &s);
+      double down = baseline_down(t, st, run, &metrics, &s);
+      if (st->line_relative && !vertical) {
+        const double moved = line_shift(t, st, line, p);
+        down += moved;
+      }
       const bool is_upright = vertical && run->orientation == GLAYINLINE_ORIENT_RUN_UPRIGHT;
       const bool sideways = vertical && !is_upright && !run->combined;
       const GFNT_F2Dot14 * coords = run->variation ? run->variation->coords : NULL;

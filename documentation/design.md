@@ -691,6 +691,8 @@ its `baseline-shift`s and its ancestors'. The positions of the baselines come fr
 descent, `middle` half the x-height, `hanging` four fifths of the ascent, `mathematical` half of it, `ideographic` and `after-edge` the
 descent, `before-edge` the ascent. `sub` and `super` lift by the face's OS/2 offsets, and by a fifth and a third of the font size when it has
 none. The shift of the `text` element itself is ignored; the values of SVG 1.1 that the cascade drops are read from the attribute.
+`top`, `center` and `bottom` align the shifted span and what it holds by the line's top, middle or bottom, and a percentage is of
+the line height (CSS Inline 3).
 
 **H25 Rotation and decoration.** A `rotate` list turns each character about the origin of its glyph; a mark turns about the base of its
 cluster, so that it keeps its place on it. A character that is not the first of its typographic character (a grapheme cluster) takes a value of

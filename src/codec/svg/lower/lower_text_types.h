@@ -73,6 +73,9 @@ typedef struct tstyle {
   int dominant, alignment; ///< The baseline the text is set on (-1: `auto`), and the one a span is aligned by (-1: its parent's): see baseline_kind().
   double shift_length;     ///< The baseline-shifts of the span and its ancestors that are lengths, up positive, in user units.
   int shift_sub, shift_super; ///< How many of them are `sub` and `super`: the face says how far each is.
+  double shift_normal;     ///< The percentages of a `line-height: normal`, in font sizes times user units: the face says how high its line is.
+  int line_relative;       ///< `baseline-shift: top`, `center` or `bottom` of this span or one around it: 1, 2 or 3, else 0.
+  uint32_t line_root;      ///< ...the style of the span that said it, whose aligned subtree moves as one (CSS Inline 3, "Baseline Alignment").
   int italic;
   GFNT_Tag language;  ///< The OpenType language system of the text's `lang`, or 0.
   GLAYINLINE_ContentLanguage content_language; ///< Which of the languages the layout's rules for CJK punctuation and Japanese line breaking know the text's `lang` is, or none.
@@ -182,7 +185,7 @@ static inline bool same_variations(const tstyle * a, const tstyle * b) {
 /* Whether two spans ask for one font: their characters are shaped together, so kerning and joining run across the boundary. */
 static inline bool same_font(const tstyle * a, const tstyle * b) {
   if (a->size != b->size || a->weight != b->weight || a->width != b->width || a->italic != b->italic || a->italic_not_oblique != b->italic_not_oblique || a->orientation != b->orientation || a->language != b->language || a->oblique != b->oblique || a->optical_none != b->optical_none || !same_variations(a, b) || a->family_count != b->family_count || !same_features(a, b) || a->size_adjust != b->size_adjust || a->rtl != b->rtl || a->bidi_override != b->bidi_override || a->dominant != b->dominant || a->alignment != b->alignment ||
-      a->shift_length != b->shift_length || a->shift_sub != b->shift_sub || a->shift_super != b->shift_super || a->caps != b->caps || a->position != b->position ||
+      a->shift_length != b->shift_length || a->shift_sub != b->shift_sub || a->shift_super != b->shift_super || a->shift_normal != b->shift_normal || a->line_root != b->line_root || a->caps != b->caps || a->position != b->position ||
       a->forbid_synthesis != b->forbid_synthesis || a->combine != b->combine) {
     return false;
   }

@@ -1314,6 +1314,9 @@ static GVEC_Result span_style(tctx * t, const GVEC_Svg_Instance * inst, const ts
   st->shift_length = parent ? parent->shift_length : 0;
   st->shift_sub = parent ? parent->shift_sub : 0;
   st->shift_super = parent ? parent->shift_super : 0;
+  st->shift_normal = parent ? parent->shift_normal : 0;
+  st->line_relative = parent ? parent->line_relative : 0;
+  st->line_root = parent ? parent->line_root : 0;
   r = read_style(ctx, inst, GVEC_SVG_PROP_BASELINE_SHIFT, &v, &ok);
   if (r != GVEC_OK || !ok) {
     t->refused = true;
@@ -1328,10 +1331,16 @@ static GVEC_Result span_style(tctx * t, const GVEC_Svg_Instance * inst, const ts
   else if (gvec_lw_keyword_is(&v, "super")) {
     st->shift_super++;
   }
+  else if (gvec_lw_keyword_is(&v, "top") || gvec_lw_keyword_is(&v, "center") || gvec_lw_keyword_is(&v, "bottom")) {
+    st->line_relative = gvec_lw_keyword_is(&v, "top") ? 1 : gvec_lw_keyword_is(&v, "center") ? 2 : 3;
+    st->line_root = (uint32_t) t->style_count; /* this span's own style */
+  }
   else if (!gvec_lw_keyword_is(&v, "baseline")) {
     double shift;
-    if (gvec_lw_text_spacing_of(inst, &v, st->size, true, &shift)) {
-      st->shift_length += shift;
+    /* A percentage is of the `line-height` (CSS Inline 3, `baseline-shift`); of `normal` it waits for the face. */
+    const bool percent = v.kind == GVEC_SVG_STYLE_KEYWORD && v.keyword && v.keyword[0] && v.keyword[strlen(v.keyword) - 1] == '%';
+    if (gvec_lw_text_spacing_of(inst, &v, percent && !st->line_normal ? st->line_height : st->size, true, &shift)) {
+      *(percent && st->line_normal ? &st->shift_normal : &st->shift_length) += shift;
     }
   }
   *index = (uint32_t) t->style_count++;
@@ -2037,6 +2046,9 @@ static void unbox_style(tctx * t, uint32_t index, uint32_t parent) {
   st->shift_length = up->shift_length;
   st->shift_sub = up->shift_sub;
   st->shift_super = up->shift_super;
+  st->shift_normal = up->shift_normal;
+  st->line_relative = up->line_relative;
+  st->line_root = up->line_root;
 }
 
 /* The element of `span` (its instances are given; its styles are made here) and what is in it. `up` is the span around it, NULL for the text element. */
