@@ -81,6 +81,10 @@ static GVEC_Result clip_reference(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * i
     *kind = usable ? 0 : -1;
     return r;
   }
+  /* A `url()` of a whole document, with no fragment, names no `clipPath`: the property is as if it had not been given (CSS Masking 1, `clip-path`). */
+  if (v.reference_count == 1 && v.references[0].is_url && !v.references[0].local && v.references[0].text && !strchr(v.references[0].text, '#')) {
+    return GVEC_OK;
+  }
   for (size_t i = 0; i < v.reference_count; i++) {
     const GVEC_Svg_Style_Reference * ref = &v.references[i];
     if (!ref->is_url || !ref->local) {
@@ -1176,6 +1180,19 @@ GVEC_Result gvec_lw_stroke_bounds(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * i
     GSHGEOM_Bounds * box, bool * ok) {
   enum { SCALE = 16 };
   *ok = true;
+  if (ctx->box_of_transform) {
+    /* A stroke that does not scale is as wide as the space it is seen in, which the transform it is the box of would change: the box is the fill box, as
+     * both pinned browsers take it (CSS Transforms 1, `transform-box`; csswg-drafts 9640). */
+    GVEC_Svg_Style_Value fx;
+    bool usable = false;
+    GVEC_Result read = gvec_lw_read_property(ctx, inst, GVEC_SVG_PROP_VECTOR_EFFECT, GVEC_LOWER_STYLE, &fx, &usable);
+    if (read != GVEC_OK) {
+      return read;
+    }
+    if (usable && gvec_lw_keyword_is(&fx, "non-scaling-stroke")) {
+      return GVEC_OK;
+    }
+  }
   gvec_lw_stroke stroke;
   GSHGEOM_Map placed = *map;
   if (ctx->box_base_known && !gvec_lw_compose(&ctx->box_base, map, &placed)) {
@@ -1473,10 +1490,12 @@ GVEC_Result gvec_lw_box_transform(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * i
   memset(&box, 0, sizeof box);
   box.empty = 1;
   const bool stroke = transform->box == GVEC_SVG_BOX_STROKE || transform->box == GVEC_SVG_BOX_BORDER;
-  const bool saved = ctx->box_stroke;
+  const bool saved = ctx->box_stroke, of_transform = ctx->box_of_transform;
   ctx->box_stroke = stroke;
+  ctx->box_of_transform = true;
   GVEC_Result r = gvec_lw_inner_box(ctx, inst, &box, known);
   ctx->box_stroke = saved;
+  ctx->box_of_transform = of_transform;
   if (r != GVEC_OK || !*known) {
     return r;
   }

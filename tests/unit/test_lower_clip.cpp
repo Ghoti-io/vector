@@ -206,6 +206,13 @@ TEST(LowerClip, AClipOfNothingLetsNothingThroughAndAReferenceToNothingClipsNothi
   EXPECT_EQ(Kinds(not_a_clip), (std::vector<GSHSCENE_Item_Kind>{FILL}));
 }
 
+TEST(LowerClip, AUrlWithNoFragmentNamesNoClipPathAndClipsNothing) {
+  Lowered l;
+  ASSERT_TRUE(Lower("<rect width=\"10\" height=\"10\" clip-path=\"url(other.svg)\"/>", l));
+  EXPECT_EQ(l.Refusals(), (size_t) 0);
+  EXPECT_EQ(l.Items(), (size_t) 1);
+}
+
 TEST(LowerClip, ABoundingBoxOfNoAreaGivesNoClipToPlaceAndTheElementIsNotRendered) {
   Lowered l;
   Lower("<defs><clipPath id=\"c\" clipPathUnits=\"objectBoundingBox\"><rect width=\"1\" height=\"1\"/></clipPath></defs>"

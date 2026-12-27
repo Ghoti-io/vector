@@ -749,11 +749,15 @@ TEST(LowerMaskLayers, AnImageIsTiledAtItsSizeOrTheOneGiven) {
   Lower("mask: url(red-blue-2x1.png)", own);
   ASSERT_TRUE(own.has_mask);
   EXPECT_EQ(Fills(own), (size_t) 400);
-  // one that is not there covers nothing: the element is not seen
+  // a single one that is not there masks nothing, as both pinned browsers draw an SVG element
   Masked missing;
   Lower("mask: url(no-such-image.png)", missing);
   EXPECT_FALSE(missing.has_mask);
-  EXPECT_EQ(missing.l.Items(), (size_t) 0) << "a mask that covers nothing hides the element";
+  EXPECT_EQ(missing.l.Items(), (size_t) 1) << "the element is drawn unmasked";
+  // of several layers it is transparent black, and the other is what is left
+  Masked two;
+  Lower("mask: url(no-such-image.png), url(no-such-image.png)", two);
+  EXPECT_EQ(two.l.Items(), (size_t) 0);
 }
 
 TEST(LowerMaskLayers, WhatThisDoesNotReadIsRefusedNotHalfDrawn) {
@@ -912,6 +916,27 @@ TEST(LowerMaskLayers, ALuminanceLayerBesideAnotherIsMadeIntoItsAlpha) {
   for (const GSHSCENE_Item & item : alpha.items) {
     EXPECT_FALSE(item.kind == GSHSCENE_ITEM_GROUP_PUSH && item.group.soft_mask) << "two alpha layers need no conversion";
   }
+}
+
+/* `no-clip` paints in the view box and the stroke box together, so a repeated image goes on past the element's box. */
+TEST(LowerMaskLayers, NoClipPaintsPastTheElementsBox) {
+  Masked m;
+  Lower("mask: linear-gradient(black, black) no-clip", m);
+  ASSERT_TRUE(m.has_mask);
+  EXPECT_GT(Fills(m), (size_t) 1);
+}
+
+/* An SVG image with no size and no ratio of its own takes the size of the positioning area. */
+TEST(LowerMaskLayers, AnImageWithNoSizeTilesAtTheSizeOfTheArea) {
+  Masked m;
+  Lower("mask: url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22%3E%3Crect width=%22100%25%22 height=%22100%25%22/%3E%3C/svg%3E')", m);
+  ASSERT_TRUE(m.has_mask);
+  EXPECT_EQ(m.l.Refusals(), (size_t) 0);
+  /* One tile the size of the element's 40 by 20 box, as when that size is asked for. */
+  Masked asked;
+  Lower("mask: url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22%3E%3Crect width=%22100%25%22 height=%22100%25%22/%3E%3C/svg%3E') 0 0 / 40px 20px", asked);
+  EXPECT_FALSE(m.items.empty());
+  EXPECT_EQ(m.items.size(), asked.items.size());
 }
 
 int main(int argc, char ** argv) {

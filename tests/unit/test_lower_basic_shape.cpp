@@ -339,10 +339,11 @@ TEST(LowerBasicShape, WhatIsNotAShapeIsAsIfNotSpecifiedAGroupIsMeasuredByWhatItD
   EXPECT_NEAR(b[3], 30 + 50 * n, 0.002);
 }
 
-TEST(LowerBasicShape, TheViewBoxIsRefusedWhenTheViewportDoesNotStartAtTheOrigin) {
+/* The reference box is the viewport's size at the origin of the user space, wherever the `viewBox` starts (CSS Shapes 1, `view-box`). */
+TEST(LowerBasicShape, TheViewBoxStartsAtTheOriginWhereverTheViewBoxAttributeDoes) {
   Lowered l;
   LowerSvg(Svg("viewBox=\"10 10 200 200\" width=\"200\" height=\"200\"", "<rect width=\"5\" height=\"5\" style=\"clip-path: circle() view-box\"/>"), l);
-  EXPECT_NE(l.Refusal(GVEC_LOWER_CLIP_PATH), nullptr);
+  EXPECT_EQ(l.Refusals(), (size_t) 0);
 }
 
 int main(int argc, char ** argv) {

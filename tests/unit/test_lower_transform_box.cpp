@@ -54,6 +54,12 @@ TEST(LowerTransformBox, TheStrokeBoxIsTheFillBoxGrownByTheStroke) {
       "<rect x=\"10\" y=\"20\" width=\"40\" height=\"10\" fill=\"none\" stroke=\"black\" stroke-width=\"10\" transform=\"rotate(20 14 22)\"/>", "the fill box ignores it");
 }
 
+TEST(LowerTransformBox, AStrokeThatDoesNotScaleIsNoPartOfTheStrokeBox) {
+  const std::string rect = "<rect x=\"10\" y=\"20\" width=\"40\" height=\"10\" fill=\"none\" stroke=\"black\" stroke-width=\"10\" vector-effect=\"non-scaling-stroke\" ";
+  ExpectSame(rect + "style=\"transform-box:stroke-box;transform-origin:0 0;transform:scale(2);\"/>",
+      rect + "style=\"transform-box:fill-box;transform-origin:0 0;transform:scale(2);\"/>", "the fill box");
+}
+
 TEST(LowerTransformBox, AnOriginOfZeroPercentIsTheBoxsCornerAndNotTheOriginOfTheUserSpace) {
   ExpectSame("<rect x=\"10\" y=\"20\" width=\"40\" height=\"10\" style=\"transform-box:fill-box;transform-origin:0% 0%;transform:rotate(20deg)\"/>",
       "<rect x=\"10\" y=\"20\" width=\"40\" height=\"10\" transform=\"rotate(20 10 20)\"/>", "0% 0%");

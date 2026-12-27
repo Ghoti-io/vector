@@ -211,6 +211,8 @@ typedef struct gvec_lw_ctx {
   size_t marker_instances;           ///< Marker instances made so far, nested ones included.
   gvec_lw_context context;           ///< What context-fill and context-stroke name.
   bool box_stroke;                   ///< A group's box takes in the strokes of its shapes (the size of a document that gives none).
+  bool mask_unloaded;                ///< A mask or background image of the lists being made could not be used.
+  bool box_of_transform;             ///< The box is a `transform-box`: a stroke that does not scale adds nothing to it.
   bool paint_pre_set;                ///< While the paint of one piece of text is resolved: `paint_pre` takes the paint's space to the piece's own (the inverse of the piece's turn), so that the paint stays where the text's element puts it.
   GSHGEOM_Map paint_pre;
   bool paint_box_set;                ///< While the paint of text is resolved: `paint_box` is the box a paint server is placed in (the text's, whatever span is painted).
@@ -901,6 +903,7 @@ typedef struct gvec_lw_image {
   const GVEC_Link_Parameter * parameters; ///< An SVG document: the link parameters its element and its URL pass it (the context's).
   size_t parameter_count;
   bool fitted;                       ///< gvec_lw_image_fit() has been called.
+  bool no_size;                      ///< An SVG document with no width, height, ratio or `viewBox`: `width` and `height` are the default ones.
 } gvec_lw_image;
 
 /**

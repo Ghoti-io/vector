@@ -1420,6 +1420,7 @@ static GVEC_Result layer_art(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * masked
       return r;
     }
     if (state == 2) {
+      ctx->mask_unloaded = true;
       *ok = true; /* an image that cannot be used covers nothing */
       return GVEC_OK;
     }
@@ -1429,6 +1430,10 @@ static GVEC_Result layer_art(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * masked
       iw /= l->resolution; /* the size in CSS pixels */
       ih /= l->resolution;
     }
+  }
+  const bool no_size = l->kind == LAYER_IMAGE && image.svg && image.no_size;
+  if (no_size) {
+    iw = ih = 0; /* no size of its own: the tile is the area's (CSS Images 3, "Default Sizing Algorithm") */
   }
   double tw, th;
   tile_size(l, aw, ah, iw, ih, &tw, &th);
@@ -1451,6 +1456,10 @@ static GVEC_Result layer_art(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * masked
   if (ax.count == 0 || ay.count == 0) {
     *ok = true;
     return GVEC_OK;
+  }
+  if (no_size) {
+    image.width = pixel_w = tw; /* the document is loaded and drawn at the size of the tile */
+    image.height = pixel_h = th;
   }
   if (ax.count > TILES_MAX || ay.count > TILES_MAX || ax.count * ay.count > TILES_MAX) {
     return gvec_lw_refuse(ctx, e, GVEC_LOWER_LIMIT, "a mask or background image is repeated more times than the lowering draws");
@@ -2019,6 +2028,7 @@ static GVEC_Result border_art(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * maske
       return r;
     }
     if (state == 2) {
+      ctx->mask_unloaded = true;
       *ok = true; /* an image that cannot be used covers nothing */
       return GVEC_OK;
     }
@@ -2539,8 +2549,29 @@ GVEC_Result gvec_lw_mask_layers(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * mas
     *state = GVEC_LW_MASK_NONE;
     return GVEC_OK;
   }
+  /* `no-clip` paints the image wherever it reaches, past the element's box: here as far as that box and the viewport do, which holds what is seen. */
+  GSHGEOM_Bounds unclipped;
+  unclipped.empty = 1;
+  for (size_t i = 0; i < count; i++) {
+    if (layers[i].kind != LAYER_NONE && layers[i].clip == 3) {
+      bool view_known;
+      r = box_of(ctx, masked, 2, &unclipped, &view_known);
+      if (r != GVEC_OK) {
+        return r;
+      }
+      const GSHGEOM_Bounds * stroke = &boxes[1];
+      if (!stroke->empty) {
+        unclipped.min.x = stroke->min.x < unclipped.min.x ? stroke->min.x : unclipped.min.x;
+        unclipped.min.y = stroke->min.y < unclipped.min.y ? stroke->min.y : unclipped.min.y;
+        unclipped.max.x = stroke->max.x > unclipped.max.x ? stroke->max.x : unclipped.max.x;
+        unclipped.max.y = stroke->max.y > unclipped.max.y ? stroke->max.y : unclipped.max.y;
+      }
+      break;
+    }
+  }
   /* The layers, the last first: each is a group that composites it with what is under it. */
   const bool single = live == 1;
+  ctx->mask_unloaded = false;
   gvec_lw_node * accumulated = NULL;
   gvec_lw_node * holder_content = NULL;
   uint32_t final_mode = 1;
@@ -2550,7 +2581,7 @@ GVEC_Result gvec_lw_mask_layers(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * mas
       continue;
     }
     const GSHGEOM_Bounds * origin_box = &boxes[l->origin];
-    const GSHGEOM_Bounds * clip_box = &boxes[l->clip == 3 ? 1 : l->clip];
+    const GSHGEOM_Bounds * clip_box = l->clip == 3 ? &unclipped : &boxes[l->clip];
     if (origin_box->empty || clip_box->empty) {
       continue;
     }
@@ -2704,6 +2735,12 @@ GVEC_Result gvec_lw_mask_layers(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * mas
     holder_content = together;
   }
   (void) holder_content;
+  if (!accumulated && count == 1 && ctx->mask_unloaded) {
+    /* A mask that is one image which cannot be had is no mask, as both pinned browsers draw an SVG element; CSS Masking 1 has it a layer of transparent
+     * black, which hides the element, and both do that for a box of HTML, and they part for a list of two. */
+    *state = GVEC_LW_MASK_NONE;
+    return GVEC_OK;
+  }
   if (!accumulated) {
     *state = GVEC_LW_MASK_ALL; /* Layers that cover nothing: nothing of the element is seen. */
     return GVEC_OK;

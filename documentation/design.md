@@ -1115,7 +1115,9 @@ the root has no border and no padding here, so every `background-origin` and `ba
 one or two positions, an angle or `to` a side or a corner, a circle or an ellipse with a size or a keyword and a center; a gradient is interpolated premultiplied, as CSS does). The
 longhands `mask-mode`, `mask-repeat` (all four), `mask-position`, `mask-size` (`auto`, `contain`, `cover`, lengths and percentages), `mask-origin`, `mask-clip` and `mask-composite` are
 read, a shorter list being used again from its first value. The boxes of an SVG element are the fill-box (`fill-box`, `content-box`, `padding-box`), the stroke-box (`stroke-box`,
-`border-box`, `margin-box`; the stroke's half width on each side) and the view-box; `no-clip` paints in the stroke-box. A layer is drawn as the tiles of its image, each a fill, inside a clip to
+`border-box`, `margin-box`; the stroke's half width on each side) and the view-box; `no-clip` paints in the union of the view box and the stroke box. A single layer whose image
+cannot be loaded masks nothing, as both pinned browsers have it for an SVG element (of several layers it is transparent black).
+An image with no size of its own tiles at the size of the positioning area. A layer is drawn as the tiles of its image, each a fill, inside a clip to
 its painting area: at most 4096 tiles, and more are refused (GVEC_LOWER_LIMIT). The layers are put in one picture, the last first, each over what is under it in a group with its
 composite: `add` is source-over, `subtract` source-out, `intersect` source-in and `exclude` xor. The mask is the picture's alpha; the mode of a layer (`match-source` is luminance for a
 `mask` element and alpha for an image or a gradient) matters when there are several, where a luminance layer is first made into the alpha its luminance is, by a mask of its own; one layer

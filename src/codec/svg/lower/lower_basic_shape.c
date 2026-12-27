@@ -1003,16 +1003,8 @@ static box_status reference_box(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * ins
   const GVEC_Svg_Element * e = gvec_svg_instance_element(inst);
   *result = GVEC_OK;
   if (kind == BOX_VIEW) {
-    for (const GVEC_Svg_Element * a = e; a; a = gvec_svg_element_parent(a)) {
-      GVEC_Svg_Kind k = gvec_svg_element_kind(a);
-      if (k == GVEC_SVG_KIND_SVG || k == GVEC_SVG_KIND_SYMBOL) {
-        const GVEC_Svg_Attribute * vb = gvec_svg_element_find_attribute(a, "viewBox");
-        GVEC_Svg_View_Box v;
-        if (vb && gvec_svg_attribute_class(vb) == GVEC_SVG_ATTR_TYPED && gvec_svg_attribute_view_box(vb, &v) && (v.x != 0 || v.y != 0)) {
-          return BOX_REFUSED; /* The viewport's origin is not the user space's. */
-        }
-      }
-    }
+    /* The box is at the origin of the coordinate system the `viewBox` makes, whatever its own `min-x` and `min-y`, and of its width and height (CSS
+     * Masking 1, `view-box`). */
     double w, h;
     gvec_svg_instance_viewport(inst, &w, &h);
     out->x = out->y = 0;

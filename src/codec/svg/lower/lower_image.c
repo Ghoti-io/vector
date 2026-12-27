@@ -567,6 +567,7 @@ static GVEC_Result svg_intrinsic_size(gvec_lw_ctx * ctx, GVEC_Doc * doc, const c
     out->aspect_height = natural.height;
   }
   gvec_lw_end(&probe);
+  out->no_size = !natural.has_width && !natural.has_height && !natural.has_ratio && !(out->aspect_width > 0 && out->aspect_height > 0);
   out->width = w;
   out->height = h;
   *usable = r == GVEC_OK && w > 0 && h > 0 && w <= 1e9 && h <= 1e9 && w - w == 0 && h - h == 0;
