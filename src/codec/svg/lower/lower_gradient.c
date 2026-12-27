@@ -111,11 +111,7 @@ GVEC_Result gvec_lw_instance_of(gvec_lw_ctx * ctx, const GVEC_Svg_Element * e, c
   if (r != GVEC_OK) {
     return r;
   }
-  r = gvec_svg_instance_child(ctx->style, above, e, out);
-  if (r == GVEC_OK && e == ctx->viewport_element) {
-    gvec_svg_instance_set_viewport(*out, ctx->viewport_width, ctx->viewport_height);
-  }
-  return r;
+  return gvec_svg_instance_child(ctx->style, above, e, out);
 }
 
 static double clamp01(double v) {

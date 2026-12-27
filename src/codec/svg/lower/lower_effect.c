@@ -116,7 +116,6 @@ static void forget(gvec_lw_ctx * ctx) {
   }
   ctx->held_count = 0;
   ctx->foreign_count = 0;
-  ctx->viewport_element = NULL;
   ctx->frame_inst = NULL;
   ctx->site_count = 0;
   size_t count = gvec_svg_element_count(ctx->document);
@@ -159,19 +158,13 @@ static GVEC_Result lower_one(gvec_lw_ctx * ctx, const GVEC_Effect_Request * q, G
     out->state = GVEC_EFFECT_NONE;
     return GVEC_OK;
   }
-  /* The referenced element stands in for the box: its instance is the subject, so that what is reported is reported at it. */
+  /* The referenced element stands in for the box: its instance is the subject, so that what is reported is reported at it. A clip's and a
+     mask's userSpaceOnUse percentages stay those of the viewport of the `svg` that holds the element, as both browsers take them; a
+     filter's are of the box (subject_viewport). */
   const GVEC_Svg_Instance * subject;
   r = gvec_lw_instance_of(ctx, target, &subject);
   if (r != GVEC_OK) {
     return r;
-  }
-  if ((q->kind == GVEC_EFFECT_CLIP || q->kind == GVEC_EFFECT_MASK) && q->width > 0 && q->height > 0) {
-    /* The box's border box is the viewport of the userSpaceOnUse percentages of what is inside (CSS Masking 1, "clipPathUnits"):
-       every instance of the referenced element made for this request takes it, and those below it from there. */
-    ctx->viewport_element = target;
-    ctx->viewport_width = q->width;
-    ctx->viewport_height = q->height;
-    gvec_svg_instance_set_viewport(subject, q->width, q->height);
   }
   ctx->subject = subject;
   ctx->subject_box.empty = 0;

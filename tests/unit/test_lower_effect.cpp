@@ -187,10 +187,11 @@ TEST(LowerEffect, AClipOfABoxIsTheClipsOfTheSameClipPathOnAnElementThatHasTheBox
   gvec_effect_release(&e);
 }
 
-TEST(LowerEffect, ThePercentagesOfAClipInUserSpaceAreTheBoxes) {
+// Both pinned browsers take a box's userSpaceOnUse percentages from the viewport of the `svg` that holds the `clipPath`, whatever the box is.
+TEST(LowerEffect, ThePercentagesOfAClipInUserSpaceAreThoseOfItsSvgViewport) {
   EffectFixture f;
-  f.Make("<svg width=\"0\" height=\"0\"><clipPath id=\"cp\"><rect x=\"50%\" width=\"50%\" height=\"100%\"/></clipPath></svg>"
-         "<clipPath id=\"cn\"><rect x=\"30\" width=\"30\" height=\"40\"/></clipPath>");
+  f.Make("<svg width=\"80\" height=\"60\"><clipPath id=\"cp\"><rect x=\"50%\" width=\"50%\" height=\"100%\"/></clipPath></svg>"
+         "<clipPath id=\"cn\"><rect x=\"40\" width=\"40\" height=\"60\"/></clipPath>");
   GVEC_Effect a{}, b{};
   ASSERT_EQ(f.Ask(GVEC_EFFECT_CLIP, "cp", 0, 0, 60, 40, Identity(), &a), GVEC_OK);
   ASSERT_EQ(f.Ask(GVEC_EFFECT_CLIP, "cn", 0, 0, 60, 40, Identity(), &b), GVEC_OK);
