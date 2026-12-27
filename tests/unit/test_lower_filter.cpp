@@ -989,3 +989,18 @@ TEST(LowerFilter, ANegativeDeviationStopsOneDirectionOnly) {
   EXPECT_EQ(f.primitives[0].sx, 1.0);
   EXPECT_EQ(f.primitives[0].sy, 0.0);
 }
+
+/* A value of a subregion that the element does not give stays zero, also under a map that moves the element. */
+TEST(LowerFilter, AnUngivenPartOfASubregionIsZeroUnderAMapThatMoves) {
+  Lowered l;
+  LowerSvg(Doc("<filter id=\"f\"><feFlood flood-color=\"green\" width=\"5\" height=\"6\"/></filter>",
+               "<rect width=\"10\" height=\"10\" transform=\"translate(5 6) scale(2 3)\" filter=\"url(#f)\""), l);
+  EXPECT_EQ(l.Refusals(), (size_t) 0);
+  GSHSCENE_Filter f;
+  ASSERT_TRUE(FilterOf(l, &f));
+  EXPECT_EQ(f.primitives[0].subregion_mask, 12u);
+  EXPECT_EQ(f.primitives[0].subregion[0], 0.0);
+  EXPECT_EQ(f.primitives[0].subregion[1], 0.0);
+  EXPECT_DOUBLE_EQ(f.primitives[0].subregion[2], 10.0);
+  EXPECT_DOUBLE_EQ(f.primitives[0].subregion[3], 18.0);
+}

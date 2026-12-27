@@ -1393,8 +1393,10 @@ static GVEC_Result primitive(fbuild * b, const GVEC_Svg_Element * el, const GVEC
     default:
       return refuse_with(b, "a filter primitive the waist's sinks do not draw yet is not lowered");
   }
-  if (p->subregion_mask == 0) {
-    memset(p->subregion, 0, sizeof p->subregion);
+  for (int k = 0; k < 4; k++) {
+    if (!(p->subregion_mask & (1u << k))) {
+      p->subregion[k] = 0; /* a value not given is zero in the waist, whatever the map made of it */
+    }
   }
   if (kind == GVEC_SVG_KIND_FE_DISPLACEMENT_MAP && map_tainted) {
     p->kind = GSHSCENE_FILTER_OFFSET; /* by nothing: the input as it is */
