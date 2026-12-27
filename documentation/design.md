@@ -203,7 +203,7 @@ properties). The generator fails when a property of either page is not in the fi
 for each) and `documentation/properties.md`, and `check-tables` fails when they differ.
 
 **C2 Registration and overrides.** Each property is `generated` (the pin the registry of `markup` is made from defines it
-and the definition stands), `registered` (the pin lacks it: `color-rendering`, `glyph-orientation-horizontal`, `shape-subtract`, `text-autospace-size`) or
+and the definition stands), `registered` (the pin lacks it: `color-rendering`, `glyph-orientation-horizontal`, `shape-subtract`) or
 `overridden` (the pin defines it differently from the CR or cannot decide a value for it: `fill` and `stroke`, whose
 `<paint>` has no `<color>` in Fill and Stroke 3; `stroke-width`, which that module makes a list; `stop-color` and
 `stop-opacity`, which have no initial value; `text-spacing-trim`, whose pin is older than CSS Text 4 and refuses most of its keywords, and the shorthand `text-spacing`, which takes that grammar and expands it here). An override is never silent:
@@ -818,7 +818,7 @@ For emphasis it is one character, U+FFFC, which takes one mark. Firefox combines
 is `normal | auto | trim-both | space-all | trim-all | [ trim-start | space-start | space-first ] || [ trim-adjacent | space-adjacent ] || [ trim-end | space-end | allow-end ]`
 (initial `normal`, which the draft defines in its list of values and leaves out of its Value line), `text-autospace-size` is `<number [0,∞]>` (initial 0.125), and the shorthand
 `text-spacing` is `none | auto | <spacing-trim> || <autospace>`. The registry of `markup` has `text-autospace` as the draft has it; its `text-spacing-trim` is older and refuses most of the
-keywords, it has no `text-autospace-size`, and its `text-spacing` takes the older grammar, so this library registers the draft's for the three (two overrides and one registration, `properties.md`).
+keywords, and its `text-spacing` takes the older grammar, so this library registers the draft's for those two (overrides, `properties.md`).
 The shorthand is expanded here: `none` is `space-all` and `no-autospace`, `auto` is `auto` for both, `normal` is `normal` for both (the draft's note says so, its grammar does not list it), and
 a value is its `<autospace>` keywords for `text-autospace` and the others for `text-spacing-trim`, a longhand left out being its initial value; it does not set `text-autospace-size`.
 A value outside a grammar is dropped and reported (`GVEC_DIAG_STYLE_INVALID`), and the inherited value stands, as for any property.

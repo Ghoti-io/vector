@@ -299,7 +299,7 @@ TEST(SvgStyleCascade, TextAutospaceSizeIsANumberOfZeroOrMoreInheritedFromAnIniti
   EXPECT_EQ(s.Get("e", GVEC_SVG_PROP_TEXT_AUTOSPACE_SIZE).number, 10.0);
   EXPECT_EQ(s.Get("c", GVEC_SVG_PROP_TEXT_AUTOSPACE_SIZE).number, 0.75);
   EXPECT_EQ(s.Count(GVEC_DIAG_STYLE_INVALID), 0u);
-  EXPECT_EQ(gvec_svg_property_source(GVEC_SVG_PROP_TEXT_AUTOSPACE_SIZE), GVEC_SVG_PROPERTY_REGISTERED);
+  EXPECT_EQ(gvec_svg_property_source(GVEC_SVG_PROP_TEXT_AUTOSPACE_SIZE), GVEC_SVG_PROPERTY_GENERATED);
   for (const char * bad : {"-1", "-0.001", "2px", "10%", "auto", "normal", "bogus", "0.1 0.2", "ic"}) {
     Styled d(Svg("", std::string("<g style=\"text-autospace-size: 0.5\"><g id=\"t\" style=\"text-autospace-size: ") + bad + "\"/></g>"));
     EXPECT_EQ(d.Get("t", GVEC_SVG_PROP_TEXT_AUTOSPACE_SIZE).number, 0.5) << bad << ": the declaration is dropped, so the inherited value stands";

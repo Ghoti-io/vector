@@ -153,7 +153,7 @@ const gvec_svg_prop_row gvec_svg_prop_rows[GVEC_SVG_PROP_COUNT] = {
   {"text-align-last", GVEC_SVG_PT_KEYWORD, GVEC_SVG_BASIS_NONE, GVEC_SVG_SOURCE_GENERATED, false, "text-align-last", NULL, NULL, NULL},
   {"text-anchor", GVEC_SVG_PT_KEYWORD, GVEC_SVG_BASIS_NONE, GVEC_SVG_SOURCE_GENERATED, false, "text-anchor", NULL, NULL, NULL},
   {"text-autospace", GVEC_SVG_PT_KEYWORD, GVEC_SVG_BASIS_NONE, GVEC_SVG_SOURCE_GENERATED, false, "text-autospace", NULL, NULL, NULL},
-  {"text-autospace-size", GVEC_SVG_PT_NUMBER, GVEC_SVG_BASIS_NONE, GVEC_SVG_SOURCE_REGISTERED, true, "text-autospace-size", "0.125", "<number [0,∞]>", "CSS Text 4 (the pinned Editors' Draft, tools/css-text/fetch.sh), \"Inter-script Spacing Amount: the text-autospace-size property\": `<number [0,∞]>`, initial 0.125, inherited, computed as the specified number. The registry of the pin lacks it. It is the amount of space text-autospace inserts, as a multiple of 1ic, and the text-spacing shorthand does not set it."},
+  {"text-autospace-size", GVEC_SVG_PT_NUMBER, GVEC_SVG_BASIS_NONE, GVEC_SVG_SOURCE_GENERATED, false, "text-autospace-size", NULL, NULL, NULL},
   {"text-combine-upright", GVEC_SVG_PT_KEYWORD, GVEC_SVG_BASIS_NONE, GVEC_SVG_SOURCE_GENERATED, false, "text-combine-upright", NULL, NULL, NULL},
   {"text-decoration", GVEC_SVG_PT_KEYWORD, GVEC_SVG_BASIS_NONE, GVEC_SVG_SOURCE_GENERATED, false, "text-decoration-line", NULL, NULL, NULL},
   {"text-decoration-color", GVEC_SVG_PT_COLOR, GVEC_SVG_BASIS_NONE, GVEC_SVG_SOURCE_GENERATED, false, "text-decoration-color", NULL, NULL, NULL},

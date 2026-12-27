@@ -144,7 +144,7 @@ text-align	KEYWORD	-	text-align-all	G
 text-align-last	KEYWORD	-		G				
 text-anchor	KEYWORD	-		G				
 text-autospace	KEYWORD	-		G				
-text-autospace-size	NUMBER	-		R	yes	0.125	<number [0,∞]>	CSS Text 4 (the pinned Editors' Draft, tools/css-text/fetch.sh), "Inter-script Spacing Amount: the text-autospace-size property": `<number [0,∞]>`, initial 0.125, inherited, computed as the specified number. The registry of the pin lacks it. It is the amount of space text-autospace inserts, as a multiple of 1ic, and the text-spacing shorthand does not set it.
+text-autospace-size	NUMBER	-		G				
 text-combine-upright	KEYWORD	-		G				
 text-decoration	KEYWORD	-	text-decoration-line	G				
 text-decoration-color	COLOR	-		G				

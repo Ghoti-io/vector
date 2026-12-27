@@ -132,7 +132,7 @@ Types: **keyword** is the computed value as text; **length** is in user units; a
 | `text-align-last` | generated | keyword |  |  |
 | `text-anchor` | generated | keyword |  |  |
 | `text-autospace` | generated | keyword |  |  |
-| `text-autospace-size` | registered | number |  |  |
+| `text-autospace-size` | generated | number |  |  |
 | `text-combine-upright` | generated | keyword |  |  |
 | `text-decoration` | generated | keyword |  | `text-decoration-line` |
 | `text-decoration-color` | generated | color |  |  |
@@ -250,13 +250,6 @@ Types: **keyword** is the computed value as text; **length** is in user units; a
 - initial value: `1px`
 - value: `<length-percentage [0,∞]> | <number [0,∞]>`
 - why: CSS Fill and Stroke 3 makes it a comma separated list, one width for each stroke layer, and adds the <line-width> keywords; SVG 2 section 13.3 and the browsers take one <length-percentage> or <number>, and a list is invalid.
-
-### `text-autospace-size` (registered)
-
-- inherited: yes
-- initial value: `0.125`
-- value: `<number [0,∞]>`
-- why: CSS Text 4 (the pinned Editors' Draft, tools/css-text/fetch.sh), "Inter-script Spacing Amount: the text-autospace-size property": `<number [0,∞]>`, initial 0.125, inherited, computed as the specified number. The registry of the pin lacks it. It is the amount of space text-autospace inserts, as a multiple of 1ic, and the text-spacing shorthand does not set it.
 
 ### `text-spacing` (overridden)
 
