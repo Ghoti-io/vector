@@ -235,6 +235,13 @@ GVEC_Result gvec_svg_registry_new(const GVEC_Allocator * allocator, gvec_svg_reg
       return translate(status);
     }
   }
+  /* Both browsers read `-webkit-clip-path` as a name of `clip-path`; the Compatibility Standard and the pinned data list no such alias. */
+  memset(&result, 0, sizeof result);
+  status = gmark_css_registry_register_alias(builder, "-webkit-clip-path", "clip-path", false, &result);
+  if (status != GMARK_CSS_OK) {
+    gmark_css_registry_builder_free(builder);
+    return translate(status);
+  }
   status = gmark_css_registry_freeze(builder, &out->registry, &result);
   if (status != GMARK_CSS_OK) {
     gmark_css_registry_builder_free(builder);

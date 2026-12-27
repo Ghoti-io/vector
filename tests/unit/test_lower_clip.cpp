@@ -44,6 +44,14 @@ TEST(LowerClip, AClipPathOfOneShapeIsOnePushAroundTheElement) {
   EXPECT_EQ(l.Item(0).map.t[0], 0.0);
 }
 
+TEST(LowerClip, TheWebkitNameOfClipPathIsTheProperty) {
+  Lowered l;
+  Lower("<defs><clipPath id=\"c\"><rect width=\"50\" height=\"50\"/></clipPath></defs>"
+      "<rect width=\"100\" height=\"100\" style=\"-webkit-clip-path:url(#c)\"/>",
+      l);
+  EXPECT_EQ(Kinds(l), (std::vector<GSHSCENE_Item_Kind>{PUSH, FILL, POP}));
+}
+
 TEST(LowerClip, TheClipIsInTheElementsOwnSpaceAndTakesTheClipPathsAndTheShapesTransforms) {
   Lowered l;
   Lower("<defs><clipPath id=\"c\" transform=\"translate(10 0)\"><rect width=\"5\" height=\"5\" transform=\"translate(0 7)\"/></clipPath></defs>"
