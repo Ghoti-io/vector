@@ -262,7 +262,7 @@ location. A system color inside a `color-mix()` or a relative color is written t
 document's foreground, which a computation cannot leave open, as black in the light scheme and white in the dark). `Canvas`, `CanvasText` and `light-dark()` follow the element's used color scheme: `color-scheme:
 normal` is light, and the preference of the load options decides only for an element that supports both.
 
-**Wide colors.** `rec2100-pq`, `rec2100-hlg` and `rec2100-linear` are
+**Wide colors.** `color(rec2020 ...)` is decoded by a power of 2.4 (BT.1886); `rec2100-pq`, `rec2100-hlg` and `rec2100-linear` are
 read into linear Rec. 2020 with HDR reference white (203 cd/m^2) as 1, a PQ or HLG signal past 1 being held at 1.
 
 **C9 Other used values.** `transform` is the list of its functions, the origin and the box; with the initial

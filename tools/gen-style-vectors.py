@@ -113,13 +113,9 @@ def dec_pow(x, y):
 
 
 def rec2020_to_linear(v):
-    alpha, beta = Decimal("1.09929682680944"), Decimal("0.018053968510807")
     v = Decimal(v)
-    a = abs(v)
     sign = -1 if v < 0 else 1
-    if a < beta * Decimal("4.5"):
-        return v / Decimal("4.5")
-    return sign * dec_pow((a + alpha - 1) / alpha, Decimal(1) / Decimal("0.45"))
+    return sign * dec_pow(abs(v), Decimal("2.4"))
 
 
 def colors():

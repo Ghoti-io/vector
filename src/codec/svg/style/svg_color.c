@@ -147,16 +147,10 @@ static GVEC_Result refuse(GVEC_Svg_Style_Context * context, const GVEC_Svg_Eleme
   return GVEC_ERR_UNSUPPORTED;
 }
 
-/* CSS Color 4 section 10: the transfer function of Rec. 2020, and of ProPhoto RGB, to linear light (odd functions). Rec. 2020 is decoded by the
- * curve of BT.2020, as both pinned browsers draw it. */
+/* CSS Color 4 section 10: the transfer function of Rec. 2020 (BT.1886: a pure power of 2.4, extended as an odd function), and of ProPhoto
+ * RGB, to linear light. */
 static double rec2020_decode(double v) {
-  const double alpha = 1.09929682680944, beta = 0.018053968510807;
-  double a = gmath_fabs(v);
-  double s = v < 0 ? -1.0 : 1.0;
-  if (a < beta * 4.5) {
-    return v / 4.5;
-  }
-  return s * gmath_pow((a + alpha - 1.0) / alpha, 1.0 / 0.45);
+  return (v < 0 ? -1.0 : 1.0) * gmath_pow(gmath_fabs(v), 2.4);
 }
 
 /* Color HDR 1, "rec2100-pq": SMPTE ST 2084 by BT.2100, with linear light relative to HDR reference white, 203 cd/m^2 of the curve's 10,000.

@@ -525,7 +525,7 @@ PLANTS = [
      "currentColor is always the foreground"),
     ("C7", "src/codec/svg/style/svg_color.c", "  return dark && (!light || context->color_scheme == GVEC_COLOR_SCHEME_DARK);",
      "  return context->color_scheme == GVEC_COLOR_SCHEME_DARK;", "the preference decides the color scheme of a document that does not support dark"),
-    ("C8", "src/codec/svg/style/svg_color.c", "gmath_pow((a + alpha - 1.0) / alpha, 1.0 / 0.45)", "gmath_pow((a + alpha - 1.0) / alpha, 1.0 / 0.5)",
+    ("C8", "src/codec/svg/style/svg_color.c", "gmath_pow(gmath_fabs(v), 2.4)", "gmath_pow(gmath_fabs(v), 2.2)",
      "the Rec. 2020 transfer function is wrong"),
     ("C9", "src/codec/svg/style/svg_transform.c", "        ops[i].v[0] *= instance->viewport_width;", "        ops[i].v[0] *= instance->viewport_height;",
      "a percentage translation is of the wrong side of the viewport"),

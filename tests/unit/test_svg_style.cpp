@@ -633,7 +633,7 @@ TEST(SvgStyleColor, WideGamutsAreCarriedAsTheyAre) {
   GVEC_Svg_Color rec = FillOf(s, "rec");
   EXPECT_EQ(rec.color.space.primaries, GCOL_PRIMARIES_BT2020);
   EXPECT_EQ(rec.color.space.transfer, GCOL_TRANSFER_LINEAR);
-  EXPECT_NEAR(rec.color.rgba[0], std::pow((0.5 + 0.09929682680944) / 1.09929682680944, 1 / 0.45), 1e-12);
+  EXPECT_NEAR(rec.color.rgba[0], std::pow(0.5, 2.4), 1e-12);
   GVEC_Svg_Color pro = FillOf(s, "pro");
   EXPECT_EQ(pro.color.space.primaries, GCOL_PRIMARIES_BT2020);
   EXPECT_NEAR(pro.color.rgba[0], pro.color.rgba[1], 1e-6);  /* a gray stays gray */
