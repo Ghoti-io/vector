@@ -61,6 +61,14 @@ typedef enum GVEC_Svg_Unit {
   GVEC_SVG_UNIT_GRAD,
   GVEC_SVG_UNIT_RAD,
   GVEC_SVG_UNIT_TURN,
+  GVEC_SVG_UNIT_CAP,  ///< `cap`
+  GVEC_SVG_UNIT_IC,   ///< `ic`
+  GVEC_SVG_UNIT_LH,   ///< `lh`
+  GVEC_SVG_UNIT_REX,  ///< `rex`
+  GVEC_SVG_UNIT_RCAP, ///< `rcap`
+  GVEC_SVG_UNIT_RCH,  ///< `rch`
+  GVEC_SVG_UNIT_RIC,  ///< `ric`
+  GVEC_SVG_UNIT_RLH,  ///< `rlh`
   GVEC_SVG_UNIT_COUNT
 } GVEC_Svg_Unit;
 

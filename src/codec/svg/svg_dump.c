@@ -117,7 +117,7 @@ static void number(writer * w, double x) {
 
 static const char * const k_class[] = {"typed", "invalid", "property", "raw", "unknown", "script"};
 static const char * const k_unit[] = {"", "px", "em", "ex", "ch", "rem", "vw", "vh", "vmin", "vmax", "cm", "mm", "q", "in",
-    "pt", "pc", "%", "deg", "grad", "rad", "turn"};
+    "pt", "pc", "%", "deg", "grad", "rad", "turn", "cap", "ic", "lh", "rex", "rcap", "rch", "ric", "rlh"};
 static const char * const k_segment[] = {"M", "L", "Q", "C", "A", "Z"};
 
 static void length(writer * w, const GVEC_Svg_Length * l) {

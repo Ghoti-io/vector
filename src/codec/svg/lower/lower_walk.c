@@ -873,8 +873,6 @@ GVEC_Result gvec_lw_unit_length(gvec_lw_ctx * ctx, const GVEC_Svg_Element * owne
   GVEC_Result r;
   switch (length->unit) {
   case GVEC_SVG_UNIT_EM:
-  case GVEC_SVG_UNIT_EX:
-  case GVEC_SVG_UNIT_CH:
     r = gvec_lw_instance_of(ctx, owner, &at);
     if (r != GVEC_OK) {
       return r;
@@ -884,8 +882,31 @@ GVEC_Result gvec_lw_unit_length(gvec_lw_ctx * ctx, const GVEC_Svg_Element * owne
       *usable = false;
       return r == GVEC_ERR_OOM ? r : GVEC_OK;
     }
-    *out = length->value * v.number * (length->unit == GVEC_SVG_UNIT_EM ? 1.0 : 0.5);
+    *out = length->value * v.number;
     return GVEC_OK;
+  case GVEC_SVG_UNIT_EX:
+  case GVEC_SVG_UNIT_CH:
+  case GVEC_SVG_UNIT_CAP:
+  case GVEC_SVG_UNIT_IC:
+  case GVEC_SVG_UNIT_LH:
+  case GVEC_SVG_UNIT_REX:
+  case GVEC_SVG_UNIT_RCAP:
+  case GVEC_SVG_UNIT_RCH:
+  case GVEC_SVG_UNIT_RIC:
+  case GVEC_SVG_UNIT_RLH: {
+    r = gvec_lw_instance_of(ctx, owner, &at);
+    if (r != GVEC_OK) {
+      return r;
+    }
+    double one = 0;
+    r = gvec_fonts_relative_unit(ctx, at, length->unit, &one);
+    if (r != GVEC_OK) {
+      *usable = false;
+      return r == GVEC_ERR_OOM ? r : GVEC_OK;
+    }
+    *out = length->value * one;
+    return GVEC_OK;
+  }
   case GVEC_SVG_UNIT_REM:
     r = gvec_svg_get(ctx->style, gvec_svg_instance_root(ctx->style), GVEC_SVG_PROP_FONT_SIZE, &v);
     if (r != GVEC_OK) {

@@ -45,6 +45,16 @@ TEST(LowerUnits, TheEmOfALineIsTheFontSizeOfTheLineAndAnExIsHalfOfIt) {
       Doc(std::string("<g font-size=\"10\"><line x1=\"0\" y1=\"0\" x2=\"50\" y2=\"30\"") + kStroke + "/></g>"), "the font size of the line's own cascade");
 }
 
+// Without fonts, the values CSS Values 4 assumes: `cap` 0.8em, `ic` 1em, and a `normal` line height of 1.2em.
+TEST(LowerUnits, TheFontRelativeUnitsOfAnAttributeAreThoseOfTheElementOrOfTheRoot) {
+  ExpectSame(Doc(std::string("<g font-size=\"10\"><line x1=\"1cap\" y1=\"1ic\" x2=\"1lh\" y2=\"1ch\"") + kStroke + "/></g>"),
+      Doc(std::string("<g font-size=\"10\"><line x1=\"8\" y1=\"10\" x2=\"12\" y2=\"5\"") + kStroke + "/></g>"), "cap, ic, lh, ch");
+  ExpectSame(Doc(std::string("<g font-size=\"10\"><line x1=\"1rcap\" y1=\"1ric\" x2=\"1rlh\" y2=\"1rex\"") + kStroke + "/></g>"),
+      Doc(std::string("<g font-size=\"10\"><line x1=\"16\" y1=\"20\" x2=\"24\" y2=\"10\"") + kStroke + "/></g>"), "the root forms");
+  ExpectSame(Doc(std::string("<g style=\"line-height:2\"><line x1=\"0\" y1=\"0\" x2=\"1lh\" y2=\"2rch\"") + kStroke + "/></g>"),
+      Doc(std::string("<g style=\"line-height:2\"><line x1=\"0\" y1=\"0\" x2=\"40\" y2=\"20\"") + kStroke + "/></g>"), "a line height of a number");
+}
+
 TEST(LowerUnits, TheRemIsTheRootsFontSizeWhateverTheElementsOwn) {
   ExpectSame(Doc(std::string("<g font-size=\"10\"><line x1=\"0\" y1=\"0\" x2=\"5rem\" y2=\"2rem\"") + kStroke + "/></g>"),
       Doc(std::string("<g font-size=\"10\"><line x1=\"0\" y1=\"0\" x2=\"100\" y2=\"40\"") + kStroke + "/></g>"), "rem");

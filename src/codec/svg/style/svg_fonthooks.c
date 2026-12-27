@@ -34,6 +34,7 @@
 #include <ghoti.io/markup/css/css_value.h>
 
 #include "svg_style.h"
+#include "svg_used.h"
 #include "../lower/lower_internal.h"
 
 //-----------------------------------------------------------------------------
@@ -207,6 +208,91 @@ static bool fonts_line_height(void * user, const GMARK_CSS_Font_Query * q, doubl
   }
   *px = q->size_px * adjusted(face) * (double) (line.ascent - line.descent + line.line_gap) / (double) upem;
   return true;
+}
+
+/* The computed value of `property` as lower-case keyword text equal to `word`. */
+static bool value_is(const GMARK_CSS_Value * v, const char * word) {
+  return v && v->kind == GMARK_CSS_VAL_KEYWORD && v->text.length == strlen(word) && memcmp(v->text.data, word, v->text.length) == 0;
+}
+
+/* The font query of an instance's computed style, as the style engine would put it (the `font-size-adjust` of it is not passed). */
+static GVEC_Result query_of(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * at, GMARK_CSS_Font_Query * q) {
+  GVEC_Svg_Style_Value v;
+  const GMARK_CSS_Value * raw = NULL;
+  memset(q, 0, sizeof *q);
+  GVEC_Result r = gvec_svg_get(ctx->style, at, GVEC_SVG_PROP_FONT_SIZE, &v);
+  if (r != GVEC_OK) {
+    return r;
+  }
+  q->size_px = v.number;
+  q->weight = 400;
+  q->width_percent = 100;
+  r = gvec_svg_computed(ctx->style, at, GVEC_SVG_PROP_FONT_FAMILY, NULL, &q->family);
+  if (r != GVEC_OK) {
+    return r;
+  }
+  if (gvec_svg_get(ctx->style, at, GVEC_SVG_PROP_FONT_WEIGHT, &v) == GVEC_OK) {
+    if (v.kind == GVEC_SVG_STYLE_NUMBER) {
+      q->weight = v.number;
+    } else if (gvec_lw_keyword_is(&v, "bold")) {
+      q->weight = 700;
+    }
+  }
+  if (gvec_svg_computed(ctx->style, at, GVEC_SVG_PROP_FONT_STYLE, NULL, &raw) == GVEC_OK) {
+    q->style = value_is(raw, "italic") ? GMARK_CSS_FONT_STYLE_ITALIC : GMARK_CSS_FONT_STYLE_NORMAL;
+  }
+  if (gvec_svg_computed(ctx->style, at, GVEC_SVG_PROP_WRITING_MODE, NULL, &raw) == GVEC_OK) {
+    q->writing_mode = value_is(raw, "vertical-rl") ? GMARK_CSS_WRITING_MODE_VERTICAL_RL
+        : value_is(raw, "vertical-lr")             ? GMARK_CSS_WRITING_MODE_VERTICAL_LR
+                                                   : GMARK_CSS_WRITING_MODE_HORIZONTAL_TB;
+  }
+  if (gvec_svg_computed(ctx->style, at, GVEC_SVG_PROP_TEXT_ORIENTATION, NULL, &raw) == GVEC_OK) {
+    q->text_orientation = value_is(raw, "upright") ? GMARK_CSS_TEXT_ORIENTATION_UPRIGHT
+        : value_is(raw, "sideways")                ? GMARK_CSS_TEXT_ORIENTATION_SIDEWAYS
+                                                   : GMARK_CSS_TEXT_ORIENTATION_MIXED;
+  }
+  return GVEC_OK;
+}
+
+GVEC_Result gvec_fonts_relative_unit(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * at, GVEC_Svg_Unit unit, double * px) {
+  const bool root = unit == GVEC_SVG_UNIT_REX || unit == GVEC_SVG_UNIT_RCAP || unit == GVEC_SVG_UNIT_RCH || unit == GVEC_SVG_UNIT_RIC ||
+      unit == GVEC_SVG_UNIT_RLH;
+  if (root) {
+    at = gvec_svg_instance_root(ctx->style);
+  }
+  GMARK_CSS_Font_Query q;
+  GVEC_Result r = query_of(ctx, at, &q);
+  if (r != GVEC_OK) {
+    return r;
+  }
+  if (unit == GVEC_SVG_UNIT_LH || unit == GVEC_SVG_UNIT_RLH) {
+    GVEC_Svg_Style_Value v;
+    r = gvec_svg_get(ctx->style, at, GVEC_SVG_PROP_LINE_HEIGHT, &v);
+    if (r != GVEC_OK) {
+      return r;
+    }
+    if (v.kind == GVEC_SVG_STYLE_NUMBER) {
+      *px = v.number * q.size_px;
+    } else if (v.kind == GVEC_SVG_STYLE_LENGTH) {
+      *px = v.number;
+    } else if (!fonts_line_height(ctx, &q, px)) {
+      *px = 1.2 * q.size_px;
+    }
+    return GVEC_OK;
+  }
+  const GMARK_CSS_Font_Metric metric = unit == GVEC_SVG_UNIT_EX || unit == GVEC_SVG_UNIT_REX ? GMARK_CSS_METRIC_EX
+      : unit == GVEC_SVG_UNIT_CH || unit == GVEC_SVG_UNIT_RCH                                 ? GMARK_CSS_METRIC_CH
+      : unit == GVEC_SVG_UNIT_IC || unit == GVEC_SVG_UNIT_RIC                                 ? GMARK_CSS_METRIC_IC
+                                                                                              : GMARK_CSS_METRIC_CAP;
+  if (fonts_metric(ctx, &q, metric, px)) {
+    return GVEC_OK;
+  }
+  if (metric == GMARK_CSS_METRIC_CAP && fonts_metric(ctx, &q, GMARK_CSS_METRIC_ASCENT, px)) {
+    return GVEC_OK;
+  }
+  /* CSS Values 4, 6.1.1: what to assume where the font cannot say. */
+  *px = q.size_px * (metric == GMARK_CSS_METRIC_IC || set_upright(&q, metric) ? 1.0 : metric == GMARK_CSS_METRIC_CAP ? 0.8 : 0.5);
+  return GVEC_OK;
 }
 
 void gvec_fonts_style_hooks(gvec_lw_ctx * ctx, gvec_svg_font_hooks * hooks) {

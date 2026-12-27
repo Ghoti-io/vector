@@ -108,7 +108,7 @@ void gvec_anim_buf_free(gvec_anim_buf * b) {
 /* ---- values ------------------------------------------------------------------------------------------------------- */
 
 static const char * const k_unit[] = {"", "px", "em", "ex", "ch", "rem", "vw", "vh", "vmin", "vmax", "cm", "mm", "Q", "in",
-    "pt", "pc", "%", "deg", "grad", "rad", "turn"};
+    "pt", "pc", "%", "deg", "grad", "rad", "turn", "cap", "ic", "lh", "rex", "rcap", "rch", "ric", "rlh"};
 
 /* Absolute units in user units (CSS Values 4: 96 per inch); 0 for a unit that needs a context. */
 static double absolute_scale(GVEC_Svg_Unit u) {
@@ -324,7 +324,19 @@ static double resolve(double x, GVEC_Svg_Unit u, const gvec_anim_context * c) {
     return x * c->font_size;
   case GVEC_SVG_UNIT_EX:
   case GVEC_SVG_UNIT_CH:
+  case GVEC_SVG_UNIT_REX:
+  case GVEC_SVG_UNIT_RCH:
     return x * c->font_size / 2;
+  /* An animation has no face to ask: the values CSS Values 4 assumes for a font that cannot say. */
+  case GVEC_SVG_UNIT_CAP:
+  case GVEC_SVG_UNIT_RCAP:
+    return x * c->font_size * 0.8;
+  case GVEC_SVG_UNIT_IC:
+  case GVEC_SVG_UNIT_RIC:
+    return x * c->font_size;
+  case GVEC_SVG_UNIT_LH:
+  case GVEC_SVG_UNIT_RLH:
+    return x * c->font_size * 1.2;
   case GVEC_SVG_UNIT_VW:
     return x / 100 * c->viewport_width;
   case GVEC_SVG_UNIT_VH:

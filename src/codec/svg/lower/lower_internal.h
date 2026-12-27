@@ -521,6 +521,9 @@ typedef enum gvec_lw_clip_state {
 GVEC_INTERNAL_API GVEC_Result gvec_fonts_face(const GVEC_Fonts * fonts, const char * const * families, size_t family_count, double weight,
     int italic, double width, uint32_t codepoint, GFNT_Tag language, const GFNT_Face ** out, bool * found);
 
+/** A font-relative unit (`ex`, `ch`, `cap`, `ic`, `lh` and their root forms) of @p at, as the CSS px of one unit, from the faces its text is set in. */
+GVEC_INTERNAL_API GVEC_Result gvec_fonts_relative_unit(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * at, GVEC_Svg_Unit unit, double * px);
+
 struct gvec_svg_font_hooks;
 /** The hooks that answer a style's font-relative units (`ex`, `ch`, `cap`, `ic`, a `normal` line height) from the faces the text of @p ctx is set in. */
 GVEC_INTERNAL_API void gvec_fonts_style_hooks(gvec_lw_ctx * ctx, struct gvec_svg_font_hooks * hooks);

@@ -16,6 +16,7 @@
 #
 #   F1  A diagnostic of the lowering that is not about text changed: a foreignObject is drawn through the caller's callback and placed (the message of the refusal when none is given).
 
+# EX1            an ex in an attribute is the x-height of the face the text is set in, not half an em.
 # VO1            the vertical origin of an upright glyph of a face with no vertical metrics is at the ascender.
 # N1             a length has every digit of its value; the reference was made from text with six decimals of it.
 # JF1            a word that a line cuts without a hyphen keeps the joining forms it has whole.
@@ -168,3 +169,4 @@ resvg/tests/text/baseline-shift/50percent	*	BS1	any	CSS Inline 3 takes a percent
 resvg/tests/text/baseline-shift/mixed-nested	*	BS1	any	CSS Inline 3 takes a percentage baseline-shift of the used line height; the reference took it of the font size.	2026-12-26
 resvg/tests/text/baseline-shift/nested-with-baseline-1	*	BS1	any	CSS Inline 3 takes a percentage baseline-shift of the used line height; the reference took it of the font size.	2026-12-26
 resvg/tests/text/baseline-shift/nested-with-baseline-2	*	BS1	any	CSS Inline 3 takes a percentage baseline-shift of the used line height; the reference took it of the font size.	2026-12-26
+resvg/tests/text/text/em-and-ex-coordinates	*	EX1	7.1425	CSS Values 4, 6.1.1: an ex is the x-height of the first available font, and half an em only where that cannot be determined; the reference took half an em. Chromium 159 and Firefox 162 put the baseline where the output does.	2026-12-27

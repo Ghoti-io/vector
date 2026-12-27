@@ -1349,11 +1349,11 @@ TEST(LowerText, TheAlternatesOfFontVariantAreTheFeaturesTheFeatureValuesRulesNam
 TEST(LowerText, ATextLengthAndAStartOffsetInFontRelativeUnitsAreTheSameLengthInPixels) {
   Fonts f;
   GSHSCENE_Glyph_Run px, other;
-  // The font size is 100: an em is 100 pixels, an ex and a ch fifty, and a rem the root's.
+  // The font size is 100: an em is 100 pixels, an ex fifty (the face gives no x-height), a ch the advance of "0" in the face (sixty), and a rem the root's.
   Lowered base;
   ASSERT_TRUE(LowerText(f, "x=\"0\" textLength=\"300\"", "AAA", base));
   ASSERT_TRUE(ReadRun(base, 0, px));
-  for (const char * length : {"3em", "6ex", "6ch", "3rem"}) {
+  for (const char * length : {"3em", "6ex", "5ch", "3rem"}) {
     Lowered l;
     ASSERT_TRUE(LowerText(f, std::string("x=\"0\" textLength=\"") + length + "\"", "AAA", l)) << length;
     EXPECT_EQ(l.Refusals(), (size_t) 0) << length;
@@ -1363,12 +1363,12 @@ TEST(LowerText, ATextLengthAndAStartOffsetInFontRelativeUnitsAreTheSameLengthInP
       EXPECT_EQ(other.glyphs[i].x, px.glyphs[i].x) << length << " glyph " << i;
     }
   }
-  for (const char * position : {"1ch", "0.5rem"}) {
+  for (const auto & [position, at] : {std::pair<const char *, double>{"1ch", 60.0}, {"0.5rem", 50.0}}) {
     Lowered l;
     ASSERT_TRUE(LowerText(f, std::string("x=\"") + position + "\" y=\"100\"", "A", l)) << position;
     EXPECT_EQ(l.Refusals(), (size_t) 0) << position;
     ASSERT_TRUE(ReadRun(l, 0, other)) << position;
-    EXPECT_EQ(other.glyphs[0].x, 50.0) << position << ": the position of a character in a unit that is not an em or an ex";
+    EXPECT_EQ(other.glyphs[0].x, at) << position << ": the position of a character in a unit that is not an em or an ex";
   }
   Lowered own;
   ASSERT_TRUE(LowerOnPath(f, "", "font-size=\"50\" startOffset=\"0.2em\"", "A", own));

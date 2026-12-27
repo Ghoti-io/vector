@@ -131,6 +131,8 @@ static const struct {
     {"rem", GVEC_SVG_UNIT_REM}, {"vw", GVEC_SVG_UNIT_VW}, {"vh", GVEC_SVG_UNIT_VH}, {"vmin", GVEC_SVG_UNIT_VMIN},
     {"vmax", GVEC_SVG_UNIT_VMAX}, {"cm", GVEC_SVG_UNIT_CM}, {"mm", GVEC_SVG_UNIT_MM}, {"q", GVEC_SVG_UNIT_Q},
     {"in", GVEC_SVG_UNIT_IN}, {"pt", GVEC_SVG_UNIT_PT}, {"pc", GVEC_SVG_UNIT_PC}, {"%", GVEC_SVG_UNIT_PERCENT},
+    {"cap", GVEC_SVG_UNIT_CAP}, {"ic", GVEC_SVG_UNIT_IC}, {"lh", GVEC_SVG_UNIT_LH}, {"rex", GVEC_SVG_UNIT_REX}, {"rcap", GVEC_SVG_UNIT_RCAP},
+    {"rch", GVEC_SVG_UNIT_RCH}, {"ric", GVEC_SVG_UNIT_RIC}, {"rlh", GVEC_SVG_UNIT_RLH},
     {"deg", GVEC_SVG_UNIT_DEG}, {"grad", GVEC_SVG_UNIT_GRAD}, {"rad", GVEC_SVG_UNIT_RAD}, {"turn", GVEC_SVG_UNIT_TURN},
 };
 
@@ -170,8 +172,8 @@ static bool scan_unit(const char * s, size_t n, size_t * pos, size_t first, size
   return false;
 }
 
-#define LENGTH_UNITS 0, 16
-#define ANGLE_UNITS 16, 20
+#define LENGTH_UNITS 0, 24
+#define ANGLE_UNITS 24, 28
 
 static bool scan_dimension(const char * s, size_t n, size_t * pos, size_t first, size_t last, GVEC_Svg_Length * out,
     gvec_svg_parse_error * err) {

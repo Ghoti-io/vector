@@ -2380,9 +2380,9 @@ static GVEC_Result apply_lists(tctx * t) {
     for (size_t at = l->start; at < l->end && at < t->count && at - l->start < l->count; at++) {
       const size_t j = at - l->start;
       double v;
-      bool font_relative = l->items && (l->items[j].unit == GVEC_SVG_UNIT_EM || l->items[j].unit == GVEC_SVG_UNIT_EX);
+      bool font_relative = l->items && l->items[j].unit == GVEC_SVG_UNIT_EM;
       if (font_relative) {
-        /* An em is the element's font size, an ex half of it (the references take the x-height so). */
+        /* An em is the element's font size. */
         GVEC_Svg_Style_Value fv;
         bool ok;
         GVEC_Result fr = read_style(t->lw, l->inst, GVEC_SVG_PROP_FONT_SIZE, &fv, &ok);
@@ -2390,7 +2390,7 @@ static GVEC_Result apply_lists(tctx * t) {
           t->refused = true;
           return fr;
         }
-        v = l->items[j].value * (fv.kind == GVEC_SVG_STYLE_LENGTH ? fv.number : 16.0) * (l->items[j].unit == GVEC_SVG_UNIT_EX ? 0.5 : 1.0);
+        v = l->items[j].value * (fv.kind == GVEC_SVG_STYLE_LENGTH ? fv.number : 16.0);
       }
       else if (l->items ? !length_of(l->inst, &l->items[j], l->kind == 0 || l->kind == 2, &v) : (v = l->numbers[j], false)) {
         bool usable;
