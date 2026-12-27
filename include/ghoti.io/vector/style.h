@@ -319,11 +319,18 @@ typedef struct GVEC_Svg_Transform {
   GSHGEOM_Map map;             ///< `motion * translate(origin) * ops * translate(-origin)` when `depends_on_box` is false; the identity otherwise.
   bool has_motion;             ///< A lowering at a time: an `animateMotion` moves the element, outside its transform (design.md A7).
   double motion[6];            ///< That motion, `a b c d e f` as SVG writes a matrix.
+  bool has_offset;             ///< `offset-path` is not `none` (Motion Path 1): `depends_on_box` is set, and only a lowering can place the element on its path.
+  bool offset_placed;          ///< `offset` holds that placing, which gvec_svg_transform_resolve() then applies between `scale` and `transform`.
+  size_t offset_at;            ///< How many of `ops` come from `translate`, `rotate` and `scale`: the placing is applied after them.
+  double offset[6];            ///< The placing, `a b c d e f`, in the element's user space.
 } GVEC_Svg_Transform;
 
 /**
  * The map of a transform about its origin: `translate(origin) * ops * translate(-origin)`, a percentage being a fraction of the
  * box: the origin is `box_x + origin + fraction * box_width` and likewise in y.
+ *
+ * An element with an `offset-path` (`has_offset`) is placed on it by a lowering alone, which needs its styles and shapes: without
+ * `offset_placed` the map is the one the element would have with no `offset-path`.
  *
  * @param box_x The reference box (the bounding box, in the element's user space); ignored when the transform does not depend on it.
  * @param out_map Receives the map.

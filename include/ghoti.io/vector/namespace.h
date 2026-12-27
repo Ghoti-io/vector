@@ -240,6 +240,7 @@
 #define gvec_lw_new_node GHOTIIO_VECTOR(gvec_lw_new_node)
 #define gvec_lw_new_site GHOTIIO_VECTOR(gvec_lw_new_site)
 #define gvec_lw_normal GHOTIIO_VECTOR(gvec_lw_normal)
+#define gvec_lw_offset_map GHOTIIO_VECTOR(gvec_lw_offset_map)
 #define gvec_lw_page_faces_free GHOTIIO_VECTOR(gvec_lw_page_faces_free)
 #define gvec_lw_paint_fallback GHOTIIO_VECTOR(gvec_lw_paint_fallback)
 #define gvec_lw_paint_of GHOTIIO_VECTOR(gvec_lw_paint_of)

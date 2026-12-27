@@ -41,6 +41,8 @@
 #include <string.h>
 
 #include <ghoti.io/math/basic.h>
+#include <ghoti.io/math/elementary.h>
+#include <ghoti.io/shape-geometry/along.h>
 #include <ghoti.io/shape-geometry/map.h>
 #include <ghoti.io/shape-geometry/path.h>
 #include <ghoti.io/shape-scene/primitive.h>
@@ -1291,5 +1293,353 @@ GVEC_Result gvec_lw_basic_shape(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * ins
   out->rule = s.rule;
   out->ox = s.ox;
   out->oy = s.oy;
+  return GVEC_OK;
+}
+
+//-----------------------------------------------------------------------------
+// offset-path (Motion Path 1): where an element is put on its path
+//-----------------------------------------------------------------------------
+
+/* The computed value of `property` as text; NULL when it has none. */
+static GVEC_Result offset_text(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, GVEC_Svg_Property property, const char ** out, bool * usable) {
+  GVEC_Svg_Style_Value v;
+  GVEC_Result r = gvec_lw_read_property(ctx, inst, property, GVEC_LOWER_STYLE, &v, usable);
+  *out = r == GVEC_OK && *usable && v.kind == GVEC_SVG_STYLE_KEYWORD ? v.keyword : NULL;
+  return r;
+}
+
+/* The distance from (x, y) along (dx, dy) to where the ray leaves the box; zero from outside it. */
+static double offset_ray_sides(const box * b, double x, double y, double dx, double dy) {
+  if (!(x >= b->x && x <= b->x + b->w && y >= b->y && y <= b->y + b->h)) {
+    return 0;
+  }
+  double best = 1e30;
+  if (dx > 0) {
+    best = min2(best, (b->x + b->w - x) / dx);
+  }
+  if (dx < 0) {
+    best = min2(best, (b->x - x) / dx);
+  }
+  if (dy > 0) {
+    best = min2(best, (b->y + b->h - y) / dy);
+  }
+  if (dy < 0) {
+    best = min2(best, (b->y - y) / dy);
+  }
+  return best;
+}
+
+/* A sine or cosine, with the rounding of a quarter turn taken off: a quarter turn is exact. */
+static double offset_unit(double v) {
+  return abs1(v) < 1e-12 ? 0 : v;
+}
+
+typedef struct offset_ray {
+  double x, y, dx, dy, length;
+  bool contain;
+} offset_ray;
+
+/* `ray(<angle> && <ray-size>? && contain? && [at <position>]?)` in the box `b`, from the offset starting position when it has one. */
+static parse_status offset_ray_read(cur * c, const box * b, bool has_start, double sx, double sy, offset_ray * out) {
+  double bearing = 0;
+  char size[24] = "closest-side";
+  bool has_at = false;
+  memset(out, 0, sizeof *out);
+  while (!at_end(c)) {
+    if (next_is_word(c)) {
+      char w[24];
+      if (!word(c, w, sizeof w)) {
+        return PARSE_INVALID;
+      }
+      if (!strcmp(w, "contain")) {
+        out->contain = true;
+      }
+      else if (!strcmp(w, "at")) {
+        parse_status p = position(c, b, &out->x, &out->y);
+        if (p != PARSE_OK) {
+          return p;
+        }
+        has_at = true;
+      }
+      else {
+        memcpy(size, w, sizeof size);
+      }
+    }
+    else if (angle_deg(c, &bearing) != PARSE_OK) {
+      return PARSE_INVALID;
+    }
+  }
+  if (!has_at) {
+    out->x = has_start ? sx : b->x + b->w / 2;
+    out->y = has_start ? sy : b->y + b->h / 2;
+  }
+  const double turn = bearing * 3.14159265358979323846 / 180.0;
+  out->dx = offset_unit(gmath_sin(turn));
+  out->dy = -offset_unit(gmath_cos(turn));
+  const double l = abs1(out->x - b->x), r = abs1(b->x + b->w - out->x), t = abs1(out->y - b->y), u = abs1(b->y + b->h - out->y);
+  if (!strcmp(size, "closest-side")) {
+    out->length = min2(min2(l, r), min2(t, u));
+  }
+  else if (!strcmp(size, "farthest-side")) {
+    out->length = max2(max2(l, r), max2(t, u));
+  }
+  else if (!strcmp(size, "closest-corner")) {
+    out->length = gmath_hypot(min2(l, r), min2(t, u));
+  }
+  else if (!strcmp(size, "farthest-corner")) {
+    out->length = gmath_hypot(max2(l, r), max2(t, u));
+  }
+  else if (!strcmp(size, "sides")) {
+    out->length = offset_ray_sides(b, out->x, out->y, out->dx, out->dy);
+  }
+  else {
+    return PARSE_INVALID;
+  }
+  return PARSE_OK;
+}
+
+/* The name of the function `value` holds, or NULL. */
+static bool offset_has_function(const char * value, const char * name) {
+  const char * at = strstr(value, name);
+  return at && (at == value || at[-1] == ' ') && at[strlen(name)] == '(';
+}
+
+/*
+ * The equivalent path of an `offset-path` that is no ray (Motion Path 1, 2.3), in the view box: a basic shape, the shape a `url()` names, or for a
+ * `<coord-box>` alone the box's own rectangle. `*known` is false for what this does not read; a NULL `*path` with it true is the path of a URL that
+ * names no shape, `m 0 0`.
+ */
+static GVEC_Result offset_geometry(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, const char * value, bool has_start, double sx, double sy,
+    const GSHSCENE_Resource ** path, double * ox, double * oy, bool * known) {
+  *path = NULL;
+  *ox = *oy = 0;
+  *known = false;
+  const char * url = strstr(value, "url(");
+  if (url) {
+    const char * hash = url + 4;
+    hash += *hash == '"' || *hash == '\'';
+    if (*hash != '#') {
+      return GVEC_OK; /* A shape of another document. */
+    }
+    hash++;
+    size_t n = strcspn(hash, "\"')");
+    char * id = gvec_realloc(ctx->allocator, NULL, n + 1);
+    if (!id) {
+      return GVEC_ERR_OOM;
+    }
+    memcpy(id, hash, n);
+    id[n] = 0;
+    const GVEC_Svg_Element * target = gvec_svg_find_by_id(ctx->document, id);
+    gvec_free(ctx->allocator, id);
+    *known = true;
+    if (!target || !is_geometry(gvec_svg_element_kind(target))) {
+      return GVEC_OK;
+    }
+    const GVEC_Svg_Instance * at;
+    GVEC_Result r = gvec_lw_instance_of(ctx, target, &at);
+    gvec_lw_geometry geometry = GVEC_LW_GEOMETRY_LIMIT;
+    bool usable = false;
+    if (r == GVEC_OK) {
+      r = gvec_lw_centerline_of(ctx, at, &geometry, path, &usable);
+    }
+    if (r != GVEC_OK || !usable || geometry != GVEC_LW_GEOMETRY_PATH) {
+      *path = NULL;
+    }
+    return r;
+  }
+  const bool round = offset_has_function(value, "circle") || offset_has_function(value, "ellipse");
+  const bool shaped = round || offset_has_function(value, "inset") || offset_has_function(value, "polygon") || offset_has_function(value, "path") ||
+      offset_has_function(value, "shape");
+  if (!shaped && strchr(value, '(')) {
+    return GVEC_OK;
+  }
+  /* The function alone, with the view box for its reference box: every `<coord-box>` of an SVG element is the view box. */
+  const size_t length = strlen(value);
+  char * text = gvec_realloc(ctx->allocator, NULL, length + 160);
+  if (!text) {
+    return GVEC_ERR_OOM;
+  }
+  if (!shaped) {
+    strcpy(text, "inset(0) view-box");
+  }
+  else {
+    const char * close = strrchr(value, ')');
+    const size_t upto = (size_t) (close - value);
+    const char * from = value;
+    while (*from && *from != '(') {
+      from++;
+    }
+    while (from > value && from[-1] != ' ') {
+      from--;
+    }
+    int n = snprintf(text, length + 160, "%.*s", (int) (upto - (size_t) (from - value)), from);
+    /* A circle or an ellipse with no centre of its own is centred on the offset starting position (Motion Path 1, 2.3). */
+    if (round && has_start && !strstr(text, " at ") && !strstr(text, "(at ")) {
+      char x[GVEC_SVG_NUMBER_TEXT], y[GVEC_SVG_NUMBER_TEXT];
+      gvec_svg_format_number(x, sx, 9);
+      gvec_svg_format_number(y, sy, 9);
+      n += snprintf(text + n, length + 160 - (size_t) n, " at %spx %spx", x, y);
+    }
+    snprintf(text + n, length + 160 - (size_t) n, ") view-box");
+  }
+  gvec_lw_shape shape;
+  GVEC_Result r = gvec_lw_basic_shape(ctx, inst, text, &shape);
+  gvec_free(ctx->allocator, text);
+  if (r != GVEC_OK) {
+    return r;
+  }
+  if (shape.kind != GVEC_LW_SHAPE_PATH) {
+    return GVEC_OK;
+  }
+  *path = shape.path;
+  *ox = shape.ox;
+  *oy = shape.oy;
+  *known = true;
+  return GVEC_OK;
+}
+
+GVEC_Result gvec_lw_offset_map(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, double rx, double ry, double rw, double rh, double ax, double ay,
+    double bw, double bh, double out[6], bool * known) {
+  *known = false;
+  const char *value, *distance, *rotate, *anchor, *starting;
+  bool usable;
+  GVEC_Result r = offset_text(ctx, inst, GVEC_SVG_PROP_OFFSET_PATH, &value, &usable);
+  if (r == GVEC_OK && usable) {
+    r = offset_text(ctx, inst, GVEC_SVG_PROP_OFFSET_DISTANCE, &distance, &usable);
+  }
+  if (r == GVEC_OK && usable) {
+    r = offset_text(ctx, inst, GVEC_SVG_PROP_OFFSET_ROTATE, &rotate, &usable);
+  }
+  if (r == GVEC_OK && usable) {
+    r = offset_text(ctx, inst, GVEC_SVG_PROP_OFFSET_ANCHOR, &anchor, &usable);
+  }
+  if (r == GVEC_OK && usable) {
+    r = offset_text(ctx, inst, GVEC_SVG_PROP_OFFSET_POSITION, &starting, &usable);
+  }
+  if (r != GVEC_OK || !usable || !value || !distance || !rotate || !anchor || !starting) {
+    return r;
+  }
+  box view = {0, 0, 0, 0};
+  gvec_svg_instance_viewport(inst, &view.w, &view.h);
+  const box reference = {rx, ry, rw, rh};
+  if (strcmp(anchor, "auto")) {
+    cur c = {anchor, anchor + strlen(anchor)};
+    if (position(&c, &reference, &ax, &ay) != PARSE_OK || !at_end(&c)) {
+      return GVEC_OK;
+    }
+  }
+  bool has_start = false;
+  double sx = 0, sy = 0;
+  if (!strcmp(starting, "auto")) {
+    has_start = true; /* The element's own place: where its anchor already is. */
+    sx = ax;
+    sy = ay;
+  }
+  else if (strcmp(starting, "normal")) {
+    cur c = {starting, starting + strlen(starting)};
+    if (position(&c, &view, &sx, &sy) != PARSE_OK || !at_end(&c)) {
+      return GVEC_OK;
+    }
+    has_start = true;
+  }
+  /* offset-rotate: an angle, after `auto` the path's direction there. */
+  bool follow = false;
+  double turn = 0;
+  {
+    cur c = {rotate, rotate + strlen(rotate)};
+    while (!at_end(&c)) {
+      char w[16];
+      double deg;
+      if (next_is_word(&c)) {
+        if (!word(&c, w, sizeof w)) {
+          return GVEC_OK;
+        }
+        follow = follow || !strcmp(w, "auto") || !strcmp(w, "reverse");
+        turn += !strcmp(w, "reverse") ? 180 : 0;
+      }
+      else if (angle_deg(&c, &deg) == PARSE_OK) {
+        turn += deg;
+      }
+      else {
+        return GVEC_OK;
+      }
+    }
+  }
+  double x = 0, y = 0, tx = 1, ty = 0, d = 0;
+  cur dc = {distance, distance + strlen(distance)};
+  if (offset_has_function(value, "ray")) {
+    const char * open = strstr(value, "ray(") + 4;
+    int depth = 0;
+    const char * close = open;
+    while (*close && (depth > 0 || *close != ')')) {
+      depth += *close == '(' ? 1 : *close == ')' ? -1 : 0;
+      close++;
+    }
+    cur c = {open, close};
+    offset_ray ray;
+    if (offset_ray_read(&c, &view, has_start, sx, sy, &ray) != PARSE_OK) {
+      return GVEC_OK;
+    }
+    if (ray.contain) {
+      ray.length = max2(ray.length - max2(bw, bh) / 2, 0);
+    }
+    if (lp(&dc, ray.length, &d) != LP_OK) {
+      return GVEC_OK;
+    }
+    if (ray.contain) {
+      d = min2(max2(d, 0), ray.length);
+    }
+    x = ray.x + d * ray.dx;
+    y = ray.y + d * ray.dy;
+    tx = ray.dx;
+    ty = ray.dy;
+  }
+  else {
+    const GSHSCENE_Resource * path = NULL;
+    double ox, oy;
+    bool read;
+    r = offset_geometry(ctx, inst, value, has_start, sx, sy, &path, &ox, &oy, &read);
+    if (r != GVEC_OK || !read) {
+      return r;
+    }
+    if (path) {
+      GSHGEOM_Measured * measured = NULL;
+      GSHGEOM_Result g = gshgeom_measured_create(NULL, NULL, gshscene_resource_path(path), 0, &measured);
+      if (g != GSHGEOM_OK) {
+        return g == GSHGEOM_ERR_OOM ? GVEC_ERR_OOM : GVEC_OK;
+      }
+      const double total = gshgeom_measured_length(measured);
+      const size_t parts = gshgeom_measured_subpath_count(measured);
+      GSHGEOM_Measured_Subpath last;
+      const bool closed = parts > 0 && gshgeom_measured_subpath(measured, parts - 1, &last) == GSHGEOM_OK && last.closed;
+      if (lp(&dc, total, &d) != LP_OK) {
+        gshgeom_measured_destroy(measured);
+        return GVEC_OK;
+      }
+      if (closed && total > 0) {
+        d -= total * gmath_floor(d / total);
+      }
+      GSHGEOM_Measured_Frame at;
+      if (gshgeom_measured_at_clamped(measured, d, &at) == GSHGEOM_OK) {
+        x = at.point.x + ox;
+        y = at.point.y + oy;
+        if (at.has_tangent) {
+          tx = at.tangent.x;
+          ty = at.tangent.y;
+        }
+      }
+      gshgeom_measured_destroy(measured);
+    }
+  }
+  const double extra = turn * 3.14159265358979323846 / 180.0;
+  const double base = follow ? gmath_atan2(ty, tx) : 0;
+  const double c = offset_unit(gmath_cos(base + extra)), s = offset_unit(gmath_sin(base + extra));
+  out[0] = c;
+  out[1] = s;
+  out[2] = -s;
+  out[3] = c;
+  out[4] = x - (c * ax - s * ay);
+  out[5] = y - (s * ax + c * ay);
+  *known = true;
   return GVEC_OK;
 }

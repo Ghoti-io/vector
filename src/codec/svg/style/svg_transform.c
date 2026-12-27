@@ -308,7 +308,22 @@ GVEC_Result gvec_svg_transform_resolve(const GVEC_Svg_Transform * transform, dou
       return GVEC_ERR_UNSUPPORTED;
     }
   }
-  for (size_t i = 0; i < transform->op_count; i++) {
+  for (size_t i = 0; i <= transform->op_count; i++) {
+    if (i == transform->offset_at && transform->offset_placed) {
+      /* In the element's user space, so out of the origin's frame and back into it. */
+      const double * m = transform->offset;
+      const double rows[4] = {m[0], m[2], m[1], m[3]};
+      const double t[2] = {m[4], m[5]};
+      GSHGEOM_Map offset, back;
+      if (gshgeom_map_translate(2, -ox, -oy, 0, &back) != GSHGEOM_OK || gshgeom_map_compose(&result, &back, &result) != GSHGEOM_OK ||
+          gshgeom_map_from_matrix(2, rows, t, &offset) != GSHGEOM_OK || gshgeom_map_compose(&result, &offset, &result) != GSHGEOM_OK ||
+          gshgeom_map_translate(2, ox, oy, 0, &back) != GSHGEOM_OK || gshgeom_map_compose(&result, &back, &result) != GSHGEOM_OK) {
+        return GVEC_ERR_UNSUPPORTED;
+      }
+    }
+    if (i == transform->op_count) {
+      break;
+    }
     GVEC_Result r = map_of_op(&transform->ops[i], box_width, box_height, &step);
     if (r != GVEC_OK || gshgeom_map_compose(&result, &step, &result) != GSHGEOM_OK) {
       return GVEC_ERR_UNSUPPORTED;
@@ -475,6 +490,15 @@ GVEC_Result gvec_svg_used_transform(GVEC_Svg_Style_Context * context, const GVEC
   const bool has_list = list && !keyword_lower(list, "none");
   const bool has_individual = (translate && !keyword_lower(translate, "none")) || (rotate && !keyword_lower(rotate, "none")) ||
       (scale && !keyword_lower(scale, "none"));
+  /* `offset-path`, which the document's root element, a CSS box, leaves to its host. */
+  const GMARK_CSS_Value * offset = NULL;
+  if (e->node.parent) {
+    r = gvec_svg_computed(context, instance, GVEC_SVG_PROP_OFFSET_PATH, NULL, &offset);
+    if (r != GVEC_OK) {
+      return r;
+    }
+  }
+  out->has_offset = offset && !keyword_lower(offset, "none");
   if (has_list || has_individual) {
     const GMARK_CSS_Value * items = list;
     size_t n = 0;
@@ -493,6 +517,7 @@ GVEC_Result gvec_svg_used_transform(GVEC_Svg_Style_Context * context, const GVEC
     if (!individual_ops(translate, rotate, scale, ops, &count)) {
       goto invalid;
     }
+    out->offset_at = count;
     for (size_t i = 0; i < n; i++) {
       const GMARK_CSS_Value * f = &items[i];
       if (f->kind == GMARK_CSS_VAL_FUNCTION && name_is(f, "skew")) {
@@ -571,6 +596,12 @@ GVEC_Result gvec_svg_used_transform(GVEC_Svg_Style_Context * context, const GVEC
     out->origin[0] += frac[0] * instance->viewport_width;
     out->origin[1] += frac[1] * instance->viewport_height;
     out->origin_fraction[0] = out->origin_fraction[1] = 0;
+  }
+  if (out->has_offset) {
+    /* Where it goes is the lowering's to say; everything else is resolved. */
+    out->depends_on_box = true;
+    gshgeom_map_identity(2, &out->map);
+    return GVEC_OK;
   }
   GVEC_Svg_Transform resolved = *out;
   resolved.depends_on_box = true; /* resolve() composes the ops; the box is irrelevant now. */

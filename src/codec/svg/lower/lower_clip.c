@@ -1493,7 +1493,19 @@ GVEC_Result gvec_lw_box_transform(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * i
   const bool saved = ctx->box_stroke, of_transform = ctx->box_of_transform;
   ctx->box_stroke = stroke;
   ctx->box_of_transform = true;
-  GVEC_Result r = gvec_lw_inner_box(ctx, inst, &box, known);
+  GVEC_Result r = GVEC_OK;
+  *known = true;
+  /* A transform in the view box needs the element's own box only for `ray()`'s `contain`; one that cannot be had is then of no size. */
+  if (transform->box == GVEC_SVG_BOX_VIEW) {
+    r = gvec_lw_inner_box(ctx, inst, &box, known);
+    if (r == GVEC_OK && !*known) {
+      box.empty = 1;
+      *known = true;
+    }
+  }
+  else {
+    r = gvec_lw_inner_box(ctx, inst, &box, known);
+  }
   ctx->box_stroke = saved;
   ctx->box_of_transform = of_transform;
   if (r != GVEC_OK || !*known) {
@@ -1502,7 +1514,24 @@ GVEC_Result gvec_lw_box_transform(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * i
   /* An element that draws nothing has a box of no size at the origin: the percentages are of nothing. */
   const double x = box.empty ? 0 : box.min.x, y = box.empty ? 0 : box.min.y;
   const double w = box.empty ? 0 : box.max.x - box.min.x, h = box.empty ? 0 : box.max.y - box.min.y;
-  if (gvec_svg_transform_resolve(transform, x, y, w, h, out) != GVEC_OK) {
+  GVEC_Svg_Transform placed = *transform;
+  if (transform->has_offset) {
+    double rx = x, ry = y, rw = w, rh = h;
+    if (transform->box == GVEC_SVG_BOX_VIEW) {
+      rx = ry = 0;
+      gvec_svg_instance_viewport(inst, &rw, &rh);
+    }
+    const double ax = (transform->box == GVEC_SVG_BOX_VIEW ? 0 : x) + transform->origin[0] + transform->origin_fraction[0] * rw;
+    const double ay = (transform->box == GVEC_SVG_BOX_VIEW ? 0 : y) + transform->origin[1] + transform->origin_fraction[1] * rh;
+    r = gvec_lw_offset_map(ctx, inst, rx, ry, rw, rh, ax, ay, w, h, placed.offset, known);
+    if (r != GVEC_OK || !*known) {
+      return r;
+    }
+    placed.offset_placed = true;
+  }
+  /* The view box's origin is the user space's. */
+  const bool view = transform->box == GVEC_SVG_BOX_VIEW;
+  if (gvec_svg_transform_resolve(&placed, view ? 0 : x, view ? 0 : y, w, h, out) != GVEC_OK) {
     *known = false;
   }
   return GVEC_OK;

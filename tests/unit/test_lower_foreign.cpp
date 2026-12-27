@@ -598,3 +598,49 @@ TEST(LowerForeign, TheRootRelativeUnitsAreOfTheHostsRootElement) {
   }
   EXPECT_EQ(hashes[0], hashes[1]);
 }
+
+// An element with an `offset-path` is put on it (Motion Path 1): the anchor at the offset position, turned about it, between `scale` and
+// `transform`. Each drawing is the one a `transform` draws.
+TEST(LowerForeign, AnElementOnAnOffsetPathIsDrawnThere) {
+  static const char * const cases[][2] = {
+      {"offset-path: path('M100,100h100'); offset-distance: 30px", "transform: translate(130px, 100px)"},
+      {"offset-path: path('M100,100v100'); offset-distance: 30px", "transform: translate(100px, 130px) rotate(90deg)"},
+      {"offset-path: path('M100,100v100'); offset-rotate: 0deg; offset-anchor: 50px 60px", "transform: translate(50px, 40px)"},
+      {"offset-path: path('M10,10h20v20h-20z'); offset-distance: 90px; offset-rotate: 0deg", "transform: translate(20px, 10px)"},
+      {"offset-path: ray(90deg); offset-distance: 40px; offset-rotate: 0deg", "transform: translate(240px, 150px)"},
+      {"offset-path: ray(180deg closest-side at 100px 100px); offset-distance: 100%", "transform: translate(100px, 200px) rotate(90deg)"},
+      {"offset-path: ray(90deg); offset-position: 20px 30px; offset-distance: 40px; offset-rotate: 0deg", "transform: translate(60px, 30px)"},
+      {"offset-path: circle(50px at 100px 100px); offset-rotate: 0deg", "transform: translate(150px, 100px)"},
+      {"offset-path: circle(50px) content-box; offset-position: 100px 100px; offset-rotate: 0deg", "transform: translate(150px, 100px)"},
+      {"offset-path: inset(10px 20px); offset-rotate: 0deg", "transform: translate(20px, 10px)"},
+      {"offset-path: url(#r); offset-distance: 100px; offset-rotate: 0deg", "transform: translate(110px, 50px)"},
+      {"offset-path: url(#none); offset-rotate: 0deg", "transform: none"},
+      {"offset-path: path('M100,100h100'); offset-rotate: 0deg; translate: 5px; scale: 2; transform: translate(3px, 4px)",
+          "transform: translate(5px) scale(2) translate(100px, 100px) translate(3px, 4px)"},
+  };
+  for (const auto & one : cases) {
+    uint64_t hashes[2] = {0, 0};
+    for (int at = 0; at < 2; at++) {
+      const std::string page = std::string("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"400\" height=\"300\">"
+                                           "<defs><rect id=\"r\" x=\"30\" y=\"30\" width=\"80\" height=\"80\"/></defs>"
+                                           "<rect x=\"50\" y=\"60\" width=\"20\" height=\"10\" style=\"") +
+          one[at] + "\"/></svg>";
+      GMARK_XML_Parse_Options po = gmark_xml_parse_options_default();
+      GMARK_Tree_Document * tree = nullptr;
+      GMARK_XML_Error error;
+      ASSERT_EQ(gmark_xml_parse(page.data(), page.size(), &po, &tree, &error), GMARK_XML_OK);
+      GVEC_Load_Options load;
+      std::memset(&load, 0, sizeof load);
+      Lowered l;
+      l.loaded.result = gvec_doc_load_tree(gmark_tree_document_element(tree), &load, &l.loaded.diagnostics, &l.loaded.doc);
+      ASSERT_EQ(l.loaded.result, GVEC_OK);
+      LowerBoth(l.loaded, l);
+      EXPECT_EQ(l.Refusals(), (size_t) 0) << one[at];
+      ASSERT_NE(l.list, nullptr);
+      ASSERT_EQ(l.Items(), (size_t) 1) << one[at];
+      hashes[at] = gshscene_list_hash(l.list);
+      gmark_tree_document_free(tree);
+    }
+    EXPECT_EQ(hashes[0], hashes[1]) << one[0];
+  }
+}

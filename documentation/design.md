@@ -275,6 +275,14 @@ fallback, `context-fill` or `context-stroke`; a `url()` with no target, or whose
 fallback and otherwise `none`, and is reported. `clip-path`, `mask`, `marker-*` and `filter` are read as lists of
 references.
 
+**Motion paths.** An element with an `offset-path` (Motion Path 1) is put on it between `scale` and `transform`: the lowering makes the path
+(`ray()`, a basic shape, the shape a `url()` names, or a `<coord-box>` alone), measures it, and `gvec_svg_transform_resolve()` applies the placing.
+For an SVG element every `<coord-box>` is the view box, as the module says; the offset anchor is in the element's user space, by default the
+`transform-origin`, so the drawing is `translate(position) rotate(direction) translate(-anchor)`. An `offset-position` of `auto` leaves the anchor
+where it is. Chromium 159 gives a basic shape of an SVG element a reference box of no size, and Firefox 162 takes the element's own place off the
+position; on `path()`, `url()` and `offset-position` lengths they agree with what is built here between them. The root `svg`, a CSS box, is left to
+its host.
+
 **C10 Reference cycles through properties.** `gvec_svg_style_resolve_references()` adds the references of properties
 to the typed document's graph (`href`, containment and the properties) and finds its strongly connected components with
 Tarjan's algorithm, without recursion. A component that holds a reference of a property is a cycle: every element in it

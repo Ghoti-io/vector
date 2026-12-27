@@ -839,6 +839,15 @@ typedef struct gvec_lw_basic_shape {
 /** Read the text of a `clip-path` that is a basic shape, with its reference box, against the element `inst`. */
 GVEC_INTERNAL_API GVEC_Result gvec_lw_basic_shape(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, const char * text, gvec_lw_shape * out);
 
+/**
+ * The offset transform of an element whose `offset-path` is not `none` (Motion Path 1), in its own user space: the anchor point put on the path and
+ * the element turned about it, as `a b c d e f`. `r*` is the reference box of `transform-box` (for `offset-anchor`), (`ax`, `ay`) the transform
+ * origin's point, which `offset-anchor: auto` is, and `b*` the size of the element's own box (for `ray()`'s `contain`). `*known` is false for a
+ * path this does not read.
+ */
+GVEC_INTERNAL_API GVEC_Result gvec_lw_offset_map(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, double rx, double ry, double rw, double rh, double ax,
+    double ay, double bw, double bh, double out[6], bool * known);
+
 /** The path of the rectangle `x`, `y`, `width`, `height` as four lines (a viewport's clip); interned in the store. */
 GVEC_INTERNAL_API GVEC_Result gvec_lw_rect_path(
     gvec_lw_ctx * ctx, double x, double y, double width, double height, gvec_lw_geometry * out_kind, const GSHSCENE_Resource ** out_resource);
