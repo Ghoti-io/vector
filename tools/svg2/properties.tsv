@@ -116,6 +116,8 @@ overflow	KEYWORD	-	overflow-x	G
 overflow-wrap	KEYWORD	-		G				
 paint-order	KEYWORD	-		G				
 path-length	LENGTH	-		G				
+perspective	KEYWORD	-		G				
+perspective-origin	KEYWORD	-		G				
 pointer-events	KEYWORD	-		G				
 r	LENGTH	D		G				
 rotate	KEYWORD	-		G				

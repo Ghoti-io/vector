@@ -644,3 +644,34 @@ TEST(LowerForeign, AnElementOnAnOffsetPathIsDrawnThere) {
     EXPECT_EQ(hashes[0], hashes[1]) << one[0];
   }
 }
+
+// A 3D transform is composed in three dimensions and the plane flattened (CSS Transforms 2): each drawing is the one a `matrix()` draws.
+TEST(LowerForeign, AThreeDimensionalTransformDrawsWhatItsPlaneIsMappedTo) {
+  static const char * const cases[][3] = {
+      // the parent's style, the element's, and the two dimensional equivalent
+      {"", "transform: rotateY(60deg)", "transform: matrix(0.5000000000000001, 0, 0, 1, 0, 0)"},
+      {"", "transform: matrix3d(1,0,0,0, 0,0.5,0,0, 0,0,1,0, 10,20,30,1)", "transform: matrix(1, 0, 0, 0.5, 10, 20)"},
+      {"", "transform: rotateX(90deg) translateY(10px) rotateX(-90deg)", "transform: none"},
+      {"", "transform: perspective(200px) translateZ(-200px); transform-origin: 100px 100px", "transform: matrix(0.5, 0, 0, 0.5, 50, 50)"},
+      {"perspective: 200px", "transform: translateZ(-200px)", "transform: matrix(0.5, 0, 0, 0.5, 100, 75)"},
+      {"perspective: 200px; perspective-origin: 0 0", "transform: translateZ(-200px)", "transform: matrix(0.5, 0, 0, 0.5, 0, 0)"},
+      {"", "translate: 4px 6px 9px; scale: 2 2 3", "transform: matrix(2, 0, 0, 2, 4, 6)"},
+  };
+  for (const auto & one : cases) {
+    uint64_t hashes[2] = {0, 0};
+    for (int at = 0; at < 2; at++) {
+      const std::string page = std::string("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"400\" height=\"300\"><g style=\"") + (at ? "" : one[0]) +
+          "\"><rect x=\"50\" y=\"60\" width=\"20\" height=\"10\" style=\"" + one[at + 1] + "\"/></g></svg>";
+      Lowered l;
+      LowerSvg(page, l);
+      EXPECT_EQ(l.Refusals(), (size_t) 0) << one[at + 1];
+      ASSERT_NE(l.list, nullptr);
+      ASSERT_EQ(l.Items(), (size_t) 1) << one[at + 1];
+      hashes[at] = gshscene_list_hash(l.list);
+    }
+    EXPECT_EQ(hashes[0], hashes[1]) << one[0] << " / " << one[1];
+  }
+  Lowered turned;
+  LowerSvg("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"40\" height=\"40\"><rect width=\"9\" height=\"9\" style=\"transform: perspective(100px) rotateY(60deg)\"/></svg>", turned);
+  EXPECT_EQ(turned.Refusals(), (size_t) 1) << "no affine map is that projection";
+}

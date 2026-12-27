@@ -1456,9 +1456,11 @@ TEST(SvgStyleUsed, TheIndividualTransformPropertiesComeBeforeTheTransformList) {
   GVEC_Svg_Transform all = map("all");
   EXPECT_EQ(all.map.t[0], 10.0);
   EXPECT_EQ(all.map.t[1], 2.0);
-  /* A turn about an axis of the plane is not a drawing in the plane: the transform is not one this can use. */
+  /* A turn about an axis of the plane is flattened (CSS Transforms 2): a quarter turn about x leaves no height. */
   GVEC_Svg_Style_Value v;
-  EXPECT_NE(gvec_svg_get(s.context, s.Of("axis"), GVEC_SVG_PROP_TRANSFORM, &v), GVEC_OK);
+  EXPECT_EQ(gvec_svg_get(s.context, s.Of("axis"), GVEC_SVG_PROP_TRANSFORM, &v), GVEC_OK);
+  EXPECT_EQ(v.transform.map.m[0][0], 1.0);
+  EXPECT_EQ(v.transform.map.m[1][1], 0.0);
   EXPECT_EQ(gvec_svg_get(s.context, s.Of("zaxis"), GVEC_SVG_PROP_TRANSFORM, &v), GVEC_OK);
   EXPECT_EQ(v.transform.map.m[1][0], 1.0) << "a turn about z is a turn in the plane";
 }

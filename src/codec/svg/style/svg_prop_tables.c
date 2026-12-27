@@ -125,6 +125,8 @@ const gvec_svg_prop_row gvec_svg_prop_rows[GVEC_SVG_PROP_COUNT] = {
   {"overflow-wrap", GVEC_SVG_PT_KEYWORD, GVEC_SVG_BASIS_NONE, GVEC_SVG_SOURCE_GENERATED, false, "overflow-wrap", NULL, NULL, NULL},
   {"paint-order", GVEC_SVG_PT_KEYWORD, GVEC_SVG_BASIS_NONE, GVEC_SVG_SOURCE_GENERATED, false, "paint-order", NULL, NULL, NULL},
   {"path-length", GVEC_SVG_PT_LENGTH, GVEC_SVG_BASIS_NONE, GVEC_SVG_SOURCE_GENERATED, false, "path-length", NULL, NULL, NULL},
+  {"perspective", GVEC_SVG_PT_KEYWORD, GVEC_SVG_BASIS_NONE, GVEC_SVG_SOURCE_GENERATED, false, "perspective", NULL, NULL, NULL},
+  {"perspective-origin", GVEC_SVG_PT_KEYWORD, GVEC_SVG_BASIS_NONE, GVEC_SVG_SOURCE_GENERATED, false, "perspective-origin", NULL, NULL, NULL},
   {"pointer-events", GVEC_SVG_PT_KEYWORD, GVEC_SVG_BASIS_NONE, GVEC_SVG_SOURCE_GENERATED, false, "pointer-events", NULL, NULL, NULL},
   {"r", GVEC_SVG_PT_LENGTH, GVEC_SVG_BASIS_DIAGONAL, GVEC_SVG_SOURCE_GENERATED, false, "r", NULL, NULL, NULL},
   {"rotate", GVEC_SVG_PT_KEYWORD, GVEC_SVG_BASIS_NONE, GVEC_SVG_SOURCE_GENERATED, false, "rotate", NULL, NULL, NULL},

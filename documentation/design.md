@@ -283,6 +283,11 @@ where it is. Chromium 159 gives a basic shape of an SVG element a reference box 
 position; on `path()`, `url()` and `offset-position` lengths they agree with what is built here between them. The root `svg`, a CSS box, is left to
 its host.
 
+**Three dimensions.** A transform with a 3D function (or a `translate`, `rotate` or `scale` that leaves the plane, or a parent's `perspective`)
+is composed as a 4 by 4 matrix and the plane z = 0 flattened: the map is the element's if it is affine, and the element is refused if it is
+a projection, the waist being affine. A percentage, and a parent's `perspective`, need `transform-box: view-box`. Chromium 159 does not apply
+`perspective` to an SVG element and Firefox 162 does, as the module says.
+
 **C10 Reference cycles through properties.** `gvec_svg_style_resolve_references()` adds the references of properties
 to the typed document's graph (`href`, containment and the properties) and finds its strongly connected components with
 Tarjan's algorithm, without recursion. A component that holds a reference of a property is a cycle: every element in it

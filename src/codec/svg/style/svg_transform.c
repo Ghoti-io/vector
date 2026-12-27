@@ -29,6 +29,7 @@
 
 #include <string.h>
 
+#include <ghoti.io/math/basic.h>
 #include <ghoti.io/math/elementary.h>
 
 #include "../animate/anim_internal.h"
@@ -145,8 +146,8 @@ static bool keyword_lower(const GMARK_CSS_Value * v, const char * word) {
 
 /* The arguments of a function, in order: the engine nests them in the lists its grammar made (`translate(10, 20)` is one list holding
  * 10 and a list of the comma and 20), so the values that are not commas are collected in a walk of fixed depth. A function of a 2D
- * drawing has at most six. */
-#define MAX_ARGS 6
+ * drawing has at most six, and `matrix3d()` sixteen. */
+#define MAX_ARGS 16
 static size_t flatten(const GMARK_CSS_Value * v, const GMARK_CSS_Value ** out, size_t n, unsigned depth) {
   if (depth > 8 || n > MAX_ARGS) {
     return MAX_ARGS + 1;
@@ -458,6 +459,307 @@ static bool individual_ops(const GMARK_CSS_Value * translate, const GMARK_CSS_Va
   return true;
 }
 
+/* ---- three dimensions, flattened ---- */
+
+/* A 4 by 4 matrix by rows; a point is a column. */
+typedef struct m4 {
+  double v[4][4];
+} m4;
+
+static m4 m4_identity(void) {
+  m4 m;
+  memset(&m, 0, sizeof m);
+  for (int i = 0; i < 4; i++) {
+    m.v[i][i] = 1;
+  }
+  return m;
+}
+
+static void m4_apply(m4 * m, const m4 * b) {
+  m4 out;
+  for (int r = 0; r < 4; r++) {
+    for (int c = 0; c < 4; c++) {
+      out.v[r][c] = 0;
+      for (int k = 0; k < 4; k++) {
+        out.v[r][c] += m->v[r][k] * b->v[k][c];
+      }
+    }
+  }
+  *m = out;
+}
+
+static void m4_translate(m4 * m, double x, double y, double z) {
+  m4 t = m4_identity();
+  t.v[0][3] = x;
+  t.v[1][3] = y;
+  t.v[2][3] = z;
+  m4_apply(m, &t);
+}
+
+static void m4_scale(m4 * m, double x, double y, double z) {
+  m4 t = m4_identity();
+  t.v[0][0] = x;
+  t.v[1][1] = y;
+  t.v[2][2] = z;
+  m4_apply(m, &t);
+}
+
+/* The sine and cosine of `degrees`, exact at quarter turns. */
+static void turn_of(double degrees, double * s, double * c) {
+  *s = gmath_sin(degrees * (PI / 180.0));
+  *c = gmath_cos(degrees * (PI / 180.0));
+  *s = *s < 1e-12 && *s > -1e-12 ? 0 : *s;
+  *c = *c < 1e-12 && *c > -1e-12 ? 0 : *c;
+}
+
+/* A turn about the axis (x, y, z) (CSS Transforms 2, "rotate3d()"); an axis of no length turns nothing. */
+static void m4_rotate(m4 * m, double x, double y, double z, double degrees) {
+  const double length = gmath_hypot(gmath_hypot(x, y), z);
+  if (!(length > 0)) {
+    return;
+  }
+  x /= length;
+  y /= length;
+  z /= length;
+  double s, c;
+  turn_of(degrees, &s, &c);
+  const double t = 1 - c;
+  m4 r = m4_identity();
+  r.v[0][0] = t * x * x + c;
+  r.v[0][1] = t * x * y - s * z;
+  r.v[0][2] = t * x * z + s * y;
+  r.v[1][0] = t * x * y + s * z;
+  r.v[1][1] = t * y * y + c;
+  r.v[1][2] = t * y * z - s * x;
+  r.v[2][0] = t * x * z - s * y;
+  r.v[2][1] = t * y * z + s * x;
+  r.v[2][2] = t * z * z + c;
+  m4_apply(m, &r);
+}
+
+/* `perspective(d)`: a distance below 1px is 1px (CSS Transforms 2). */
+static void m4_perspective(m4 * m, double d) {
+  m4 p = m4_identity();
+  p.v[3][2] = -1.0 / (d < 1 ? 1 : d);
+  m4_apply(m, &p);
+}
+
+/* What the plane z = 0 is mapped to, as `matrix(a, b, c, d, e, f)`; false when that is no affine map, the drawing's waist being one. */
+static bool m4_flatten(const m4 * m, double out[6]) {
+  const double w = m->v[3][3];
+  if (!(w > 0) || gmath_fabs(m->v[3][0]) > 1e-12 || gmath_fabs(m->v[3][1]) > 1e-12) {
+    return false;
+  }
+  out[0] = m->v[0][0] / w;
+  out[1] = m->v[1][0] / w;
+  out[2] = m->v[0][1] / w;
+  out[3] = m->v[1][1] / w;
+  out[4] = m->v[0][3] / w;
+  out[5] = m->v[1][3] / w;
+  return true;
+}
+
+/* A length for a 3D function: a percentage of the view box's side `basis`, refused (`false`) where the box is not the view box (`basis` < 0). */
+static bool length_3d(const GMARK_CSS_Value * v, double basis, double * out) {
+  bool percent = false;
+  if (!length_or_fraction(v, out, &percent) || (percent && basis < 0)) {
+    return false;
+  }
+  if (percent) {
+    *out *= basis;
+  }
+  return true;
+}
+
+/* The arguments of a function or of a list, flattened; 0 for too many. */
+static size_t arguments_of(const GMARK_CSS_Value * f, const GMARK_CSS_Value ** out) {
+  size_t n = 0;
+  for (size_t i = 0; i < f->child_count; i++) {
+    n = flatten(&f->children[i], out, n, 0);
+  }
+  return n > MAX_ARGS ? 0 : n;
+}
+
+/* One function of `transform` onto `m`; false for one not known or a percentage with no basis. */
+static bool function_3d(const GMARK_CSS_Value * f, double width, double height, m4 * m) {
+  if (f->kind != GMARK_CSS_VAL_FUNCTION) {
+    return false;
+  }
+  const GMARK_CSS_Value * a[MAX_ARGS];
+  const size_t n = arguments_of(f, a);
+  double v[16];
+  if (name_is(f, "matrix3d") && n == 16) {
+    for (size_t i = 0; i < 16; i++) {
+      if (!number_of(a[i], &v[i])) {
+        return false;
+      }
+    }
+    m4 t;
+    for (int c = 0; c < 4; c++) {
+      for (int r = 0; r < 4; r++) {
+        t.v[r][c] = v[c * 4 + r];
+      }
+    }
+    m4_apply(m, &t);
+    return true;
+  }
+  if (name_is(f, "translate3d") && n == 3) {
+    if (!length_3d(a[0], width, &v[0]) || !length_3d(a[1], height, &v[1]) || !length_3d(a[2], -1, &v[2])) {
+      return false;
+    }
+    m4_translate(m, v[0], v[1], v[2]);
+    return true;
+  }
+  if (name_is(f, "translatez") && n == 1) {
+    if (!length_3d(a[0], -1, &v[0])) {
+      return false;
+    }
+    m4_translate(m, 0, 0, v[0]);
+    return true;
+  }
+  if (name_is(f, "scale3d") && n == 3) {
+    if (!number_of(a[0], &v[0]) || !number_of(a[1], &v[1]) || !number_of(a[2], &v[2])) {
+      return false;
+    }
+    m4_scale(m, v[0], v[1], v[2]);
+    return true;
+  }
+  if (name_is(f, "scalez") && n == 1) {
+    if (!number_of(a[0], &v[0])) {
+      return false;
+    }
+    m4_scale(m, 1, 1, v[0]);
+    return true;
+  }
+  if ((name_is(f, "rotatex") || name_is(f, "rotatey")) && n == 1) {
+    if (!angle_of(a[0], &v[0])) {
+      return false;
+    }
+    m4_rotate(m, name_is(f, "rotatex") ? 1 : 0, name_is(f, "rotatey") ? 1 : 0, 0, v[0]);
+    return true;
+  }
+  if (name_is(f, "rotate3d") && n == 4) {
+    if (!number_of(a[0], &v[0]) || !number_of(a[1], &v[1]) || !number_of(a[2], &v[2]) || !angle_of(a[3], &v[3])) {
+      return false;
+    }
+    m4_rotate(m, v[0], v[1], v[2], v[3]);
+    return true;
+  }
+  if (name_is(f, "perspective") && n == 1) {
+    if (keyword_lower(a[0], "none")) {
+      return true;
+    }
+    if (!length_3d(a[0], -1, &v[0])) {
+      return false;
+    }
+    m4_perspective(m, v[0]);
+    return true;
+  }
+  GVEC_Svg_Transform_Op op[2];
+  size_t count = 1;
+  if (name_is(f, "skew") && (n == 1 || n == 2)) {
+    memset(op, 0, sizeof op);
+    op[0].kind = GVEC_SVG_TRANSFORM_SKEW_X;
+    op[1].kind = GVEC_SVG_TRANSFORM_SKEW_Y;
+    if (!angle_of(a[0], &op[0].v[0]) || (n == 2 && !angle_of(a[1], &op[1].v[0]))) {
+      return false;
+    }
+    count = n;
+  } else if (!read_function(f, &op[0])) {
+    return false;
+  }
+  for (size_t i = 0; i < count; i++) {
+    m4 t = m4_identity();
+    switch (op[i].kind) {
+    case GVEC_SVG_TRANSFORM_MATRIX:
+      t.v[0][0] = op[i].v[0];
+      t.v[1][0] = op[i].v[1];
+      t.v[0][1] = op[i].v[2];
+      t.v[1][1] = op[i].v[3];
+      t.v[0][3] = op[i].v[4];
+      t.v[1][3] = op[i].v[5];
+      break;
+    case GVEC_SVG_TRANSFORM_TRANSLATE:
+      if ((op[i].percent[0] && width < 0) || (op[i].percent[1] && height < 0)) {
+        return false;
+      }
+      t.v[0][3] = op[i].percent[0] ? op[i].v[0] * width : op[i].v[0];
+      t.v[1][3] = op[i].percent[1] ? op[i].v[1] * height : op[i].v[1];
+      break;
+    case GVEC_SVG_TRANSFORM_SCALE:
+      t.v[0][0] = op[i].v[0];
+      t.v[1][1] = op[i].v[1];
+      break;
+    case GVEC_SVG_TRANSFORM_ROTATE:
+      m4_rotate(&t, 0, 0, 1, op[i].v[0]);
+      break;
+    case GVEC_SVG_TRANSFORM_SKEW_X:
+      t.v[0][1] = gmath_tan(op[i].v[0] * (PI / 180.0));
+      break;
+    case GVEC_SVG_TRANSFORM_SKEW_Y:
+      t.v[1][0] = gmath_tan(op[i].v[0] * (PI / 180.0));
+      break;
+    default:
+      return false;
+    }
+    m4_apply(m, &t);
+  }
+  return true;
+}
+
+/* Whether a function, or `translate`, `rotate` or `scale`, moves anything out of the plane. */
+static bool is_3d(const GMARK_CSS_Value * translate, const GMARK_CSS_Value * rotate, const GMARK_CSS_Value * scale, const GMARK_CSS_Value * items, size_t n) {
+  static const char * const names[] = {"matrix3d", "translate3d", "translatez", "scale3d", "scalez", "rotatex", "rotatey", "rotate3d", "perspective"};
+  for (size_t i = 0; i < n; i++) {
+    for (size_t k = 0; items[i].kind == GMARK_CSS_VAL_FUNCTION && k < sizeof names / sizeof names[0]; k++) {
+      if (name_is(&items[i], names[k])) {
+        return true;
+      }
+    }
+  }
+  GVEC_Svg_Transform_Op ops[3];
+  size_t count = 0;
+  return !individual_ops(translate, rotate, scale, ops, &count);
+}
+
+/* `translate`, `rotate` and `scale` onto `m`; false for one not read. */
+static bool individual_3d(const GMARK_CSS_Value * translate, const GMARK_CSS_Value * rotate, const GMARK_CSS_Value * scale, double width, double height, m4 * m) {
+  const GMARK_CSS_Value * a;
+  double v[4];
+  size_t n;
+  if (translate && !keyword_lower(translate, "none")) {
+    n = items_of(translate, &a);
+    v[1] = v[2] = 0;
+    if (n < 1 || n > 3 || !length_3d(&a[0], width, &v[0]) || (n >= 2 && !length_3d(&a[1], height, &v[1])) || (n == 3 && !length_3d(&a[2], -1, &v[2]))) {
+      return false;
+    }
+    m4_translate(m, v[0], v[1], v[2]);
+  }
+  if (rotate && !keyword_lower(rotate, "none")) {
+    n = items_of(rotate, &a);
+    if (n == 1) {
+      if (!angle_of(&a[0], &v[3])) {
+        return false;
+      }
+      m4_rotate(m, 0, 0, 1, v[3]);
+    } else if (n == 2 && a[0].kind == GMARK_CSS_VAL_LIST && a[0].child_count == 3 && number_of(&a[0].children[0], &v[0]) &&
+        number_of(&a[0].children[1], &v[1]) && number_of(&a[0].children[2], &v[2]) && angle_of(&a[1], &v[3])) {
+      m4_rotate(m, v[0], v[1], v[2], v[3]);
+    } else {
+      return false;
+    }
+  }
+  if (scale && !keyword_lower(scale, "none")) {
+    n = items_of(scale, &a);
+    v[2] = 1;
+    if (n < 1 || n > 3 || !number_of(&a[0], &v[0]) || (n >= 2 ? !number_of(&a[1], &v[1]) : (v[1] = v[0], false)) || (n == 3 && !number_of(&a[2], &v[2]))) {
+      return false;
+    }
+    m4_scale(m, v[0], v[1], v[2]);
+  }
+  return true;
+}
+
 GVEC_Result gvec_svg_used_transform(GVEC_Svg_Style_Context * context, const GVEC_Svg_Instance * instance, GVEC_Svg_Transform * out) {
   context = gvec_svg_owner(context, instance);
   memset(out, 0, sizeof *out);
@@ -485,6 +787,7 @@ GVEC_Result gvec_svg_used_transform(GVEC_Svg_Style_Context * context, const GVEC
   }
   const GVEC_Svg_Element * e = instance->element;
   /* The ops. */
+  bool composed = false; ///< The one op is the whole map, origin included.
   GVEC_Svg_Transform_Op * ops = NULL;
   size_t count = 0;
   const bool has_list = list && !keyword_lower(list, "none");
@@ -499,7 +802,19 @@ GVEC_Result gvec_svg_used_transform(GVEC_Svg_Style_Context * context, const GVEC
     }
   }
   out->has_offset = offset && !keyword_lower(offset, "none");
-  if (has_list || has_individual) {
+  /* `perspective` on the parent (CSS Transforms 2), which applies to its children. */
+  const GMARK_CSS_Value *perspective = NULL, *perspective_origin = NULL;
+  if (instance->parent) {
+    r = gvec_svg_computed(context, instance->parent, GVEC_SVG_PROP_PERSPECTIVE, NULL, &perspective);
+    if (r == GVEC_OK) {
+      r = gvec_svg_computed(context, instance->parent, GVEC_SVG_PROP_PERSPECTIVE_ORIGIN, NULL, &perspective_origin);
+    }
+    if (r != GVEC_OK) {
+      return r;
+    }
+  }
+  const bool viewed = perspective && !keyword_lower(perspective, "none");
+  if (has_list || has_individual || viewed) {
     const GMARK_CSS_Value * items = list;
     size_t n = 0;
     if (has_list) {
@@ -513,6 +828,52 @@ GVEC_Result gvec_svg_used_transform(GVEC_Svg_Style_Context * context, const GVEC
     if (!ops) {
       return GVEC_ERR_OOM;
     }
+    if (viewed || is_3d(translate, rotate, scale, items, n)) {
+      /* The element is drawn as its plane is mapped: the matrices are composed in three dimensions and then flattened, and a map that is no
+       * affine one is refused. A percentage needs the view box, and so does a parent's perspective, whose origin is a place in it. */
+      bool view = !box || !(keyword_lower(box, "fill-box") || keyword_lower(box, "stroke-box") || keyword_lower(box, "content-box") ||
+                             keyword_lower(box, "border-box"));
+      const double width = view ? instance->viewport_width : -1, height = view ? instance->viewport_height : -1;
+      m4 m = m4_identity();
+      double at[2] = {0, 0}, fraction[2] = {0, 0}, z = 0;
+      if (viewed) {
+        double distance;
+        double po[2] = {0, 0}, pf[2] = {0.5, 0.5};
+        if (!view || out->has_offset || !length_3d(perspective, -1, &distance) || (perspective_origin && !read_origin(perspective_origin, po, pf)) ||
+            !read_origin(origin, at, fraction)) {
+          goto invalid;
+        }
+        const double px = po[0] + pf[0] * width, py = po[1] + pf[1] * height;
+        m4_translate(&m, px, py, 0);
+        m4_perspective(&m, distance);
+        m4_translate(&m, -px, -py, 0);
+        at[0] += fraction[0] * width;
+        at[1] += fraction[1] * height;
+      }
+      if (origin && origin->kind == GMARK_CSS_VAL_LIST && origin->child_count == 3 && !length_3d(&origin->children[2], -1, &z)) {
+        goto invalid;
+      }
+      if (out->has_offset) {
+        goto invalid;
+      }
+      m4_translate(&m, at[0], at[1], z);
+      if (!individual_3d(translate, rotate, scale, width, height, &m)) {
+        goto invalid;
+      }
+      for (size_t i = 0; has_list && i < n; i++) {
+        if (!function_3d(&items[i], width, height, &m)) {
+          goto invalid;
+        }
+      }
+      m4_translate(&m, -at[0], -at[1], -z);
+      memset(&ops[0], 0, sizeof ops[0]);
+      ops[0].kind = GVEC_SVG_TRANSFORM_MATRIX;
+      if (!m4_flatten(&m, ops[0].v)) {
+        goto invalid;
+      }
+      count = 1;
+      composed = viewed; /* the origin is in the matrix */
+    } else {
     /* The individual properties come first, in the order CSS Transforms 2 gives: translate, rotate, scale, then `transform`. */
     if (!individual_ops(translate, rotate, scale, ops, &count)) {
       goto invalid;
@@ -543,10 +904,14 @@ GVEC_Result gvec_svg_used_transform(GVEC_Svg_Style_Context * context, const GVEC
       }
       count++;
     }
+    }
   }
   double ox[2], frac[2];
   if (!read_origin(origin, ox, frac)) {
     goto invalid;
+  }
+  if (composed) {
+    ox[0] = ox[1] = frac[0] = frac[1] = 0;
   }
   out->box = GVEC_SVG_BOX_VIEW;
   if (box) {
