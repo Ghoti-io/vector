@@ -412,6 +412,7 @@ void gvec_svg_style_context_free(GVEC_Svg_Style_Context * context) {
       gmark_css_computed_free(context->styles[i]);
     }
   }
+  gmark_css_computed_free(context->host_root);
   gvec_svg_style_animation_free(context);
   for (size_t i = 0; i < GVEC_PSEUDO_COUNT; i++) {
     gmark_css_selector_list_free(context->pseudos[i]);
@@ -942,6 +943,40 @@ static GVEC_Result inherited_styles(
   return gvec_svg_instance_style(context, box->origin, parent); /* an ordinary instance: this goes no deeper */
 }
 
+/* The style of the host document's root element, which the root-relative units of an inline `svg` are of (CSS Values 4, 6.1.2): computed once,
+ * from GVEC_Load_Options::host_root_style. NULL in `*out` where the host gives none. */
+GVEC_Result gvec_svg_host_root(GVEC_Svg_Style_Context * context, const GMARK_CSS_Computed_Style ** out) {
+  *out = context->host_root;
+  if (context->host_root_asked) {
+    return GVEC_OK;
+  }
+  context->host_root_asked = true;
+  const GVEC_Svg_Document * base = context->document->base ? context->document->base : context->document;
+  const char * text = base->host_root_style;
+  const size_t length = text ? strlen(text) : 0;
+  if (!length) {
+    return GVEC_OK;
+  }
+  GMARK_CSS_Style_Entry entry;
+  memset(&entry, 0, sizeof entry);
+  entry.keys.origin = GMARK_CSS_ORIGIN_AUTHOR;
+  entry.text.data = text;
+  entry.text.length = length;
+  GMARK_CSS_Style_Options options = context->style_options;
+  options.sources = 0;
+  GMARK_CSS_Compute_Result result;
+  memset(&result, 0, sizeof result);
+  const GMARK_CSS_Status status = gmark_css_style_compute(context->engine->compute, NULL, NULL, &entry, 1, &options, &context->host_root, &result);
+  if (status == GMARK_CSS_E_OOM) {
+    return GVEC_ERR_OOM;
+  }
+  if (status != GMARK_CSS_OK) {
+    context->host_root = NULL;
+  }
+  *out = context->host_root;
+  return GVEC_OK;
+}
+
 /* One element's style from its parent's. A limit of the `style` attribute drops the attribute and reports it; the element is styled
  * from its presentation attributes. */
 static GVEC_Result compute_one(GVEC_Svg_Style_Context * context, GVEC_Svg_Instance * instance) {
@@ -958,6 +993,9 @@ static GVEC_Result compute_one(GVEC_Svg_Style_Context * context, GVEC_Svg_Instan
     /* The rules that match the pseudo-element are all it has: the attributes, and the user agent's rules, are its element's. */
     options.sources = 0;
     inherits = pseudo_list(context, instance->pseudo, &options.pseudo);
+  }
+  if (inherits == GVEC_OK && !parent) {
+    inherits = gvec_svg_host_root(context, &parent);
   }
   if (inherits != GVEC_OK) {
     return inherits;

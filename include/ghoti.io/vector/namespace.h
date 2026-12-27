@@ -333,6 +333,7 @@
 #define gvec_svg_grammar_name GHOTIIO_VECTOR(gvec_svg_grammar_name)
 #define gvec_svg_has_percentage GHOTIIO_VECTOR(gvec_svg_has_percentage)
 #define gvec_svg_hash64 GHOTIIO_VECTOR(gvec_svg_hash64)
+#define gvec_svg_host_root GHOTIIO_VECTOR(gvec_svg_host_root)
 #define gvec_svg_in_place GHOTIIO_VECTOR(gvec_svg_in_place)
 #define gvec_svg_instance_first_letter GHOTIIO_VECTOR(gvec_svg_instance_first_letter)
 #define gvec_svg_instance_first_line GHOTIIO_VECTOR(gvec_svg_instance_first_line)

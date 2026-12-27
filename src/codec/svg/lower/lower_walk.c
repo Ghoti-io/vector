@@ -884,6 +884,7 @@ GVEC_Result gvec_lw_unit_length(gvec_lw_ctx * ctx, const GVEC_Svg_Element * owne
     }
     *out = length->value * v.number;
     return GVEC_OK;
+  case GVEC_SVG_UNIT_REM:
   case GVEC_SVG_UNIT_EX:
   case GVEC_SVG_UNIT_CH:
   case GVEC_SVG_UNIT_CAP:
@@ -907,14 +908,6 @@ GVEC_Result gvec_lw_unit_length(gvec_lw_ctx * ctx, const GVEC_Svg_Element * owne
     *out = length->value * one;
     return GVEC_OK;
   }
-  case GVEC_SVG_UNIT_REM:
-    r = gvec_svg_get(ctx->style, gvec_svg_instance_root(ctx->style), GVEC_SVG_PROP_FONT_SIZE, &v);
-    if (r != GVEC_OK) {
-      *usable = false;
-      return r == GVEC_ERR_OOM ? r : GVEC_OK;
-    }
-    *out = length->value * v.number;
-    return GVEC_OK;
   case GVEC_SVG_UNIT_VW:
   case GVEC_SVG_UNIT_VH:
   case GVEC_SVG_UNIT_VMIN:

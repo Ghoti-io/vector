@@ -95,6 +95,9 @@ static bool set_upright(const GMARK_CSS_Font_Query * q, GMARK_CSS_Font_Metric me
 /* The face the query asks about, for the character `cp`: the one text of the style is set in, whether the document, the page or the caller's fonts have it.
  * NULL when none does. `*page` is as gvec_lw_font_face() has it. */
 static const GFNT_Face * query_face(gvec_lw_ctx * ctx, const GMARK_CSS_Font_Query * q, uint32_t cp, GVEC_Page_Font * page) {
+  if (!ctx->options || !ctx->options->fonts) {
+    return NULL;
+  }
   const char * names[16];
   bool named[16];
   size_t count = 0;
@@ -215,66 +218,64 @@ static bool value_is(const GMARK_CSS_Value * v, const char * word) {
   return v && v->kind == GMARK_CSS_VAL_KEYWORD && v->text.length == strlen(word) && memcmp(v->text.data, word, v->text.length) == 0;
 }
 
-/* The font query of an instance's computed style, as the style engine would put it (the `font-size-adjust` of it is not passed). */
-static GVEC_Result query_of(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * at, GMARK_CSS_Font_Query * q) {
-  GVEC_Svg_Style_Value v;
-  const GMARK_CSS_Value * raw = NULL;
+/* The computed value of `property` in `style`. */
+static const GMARK_CSS_Value * value_of(const gvec_lw_ctx * ctx, const GMARK_CSS_Computed_Style * style, GVEC_Svg_Property property) {
+  return gmark_css_computed_root(style, ctx->style->engine->reg.reads[property]);
+}
+
+/* A computed length or number; `fallback` for anything else. */
+static double number_of(const GMARK_CSS_Value * v, double fallback) {
+  double out = fallback;
+  bool is_auto = false;
+  return v && v->kind != GMARK_CSS_VAL_KEYWORD && gvec_svg_length_of_value(v, 0, &out, &is_auto) ? out : fallback;
+}
+
+/* The font query of a computed style, as the style engine would put it (the `font-size-adjust` of it is not passed). */
+static void query_of(const gvec_lw_ctx * ctx, const GMARK_CSS_Computed_Style * style, GMARK_CSS_Font_Query * q) {
   memset(q, 0, sizeof *q);
-  GVEC_Result r = gvec_svg_get(ctx->style, at, GVEC_SVG_PROP_FONT_SIZE, &v);
-  if (r != GVEC_OK) {
-    return r;
-  }
-  q->size_px = v.number;
-  q->weight = 400;
+  q->size_px = number_of(value_of(ctx, style, GVEC_SVG_PROP_FONT_SIZE), 16);
+  const GMARK_CSS_Value * weight = value_of(ctx, style, GVEC_SVG_PROP_FONT_WEIGHT);
+  q->weight = value_is(weight, "bold") ? 700 : number_of(weight, 400);
   q->width_percent = 100;
-  r = gvec_svg_computed(ctx->style, at, GVEC_SVG_PROP_FONT_FAMILY, NULL, &q->family);
-  if (r != GVEC_OK) {
-    return r;
-  }
-  if (gvec_svg_get(ctx->style, at, GVEC_SVG_PROP_FONT_WEIGHT, &v) == GVEC_OK) {
-    if (v.kind == GVEC_SVG_STYLE_NUMBER) {
-      q->weight = v.number;
-    } else if (gvec_lw_keyword_is(&v, "bold")) {
-      q->weight = 700;
-    }
-  }
-  if (gvec_svg_computed(ctx->style, at, GVEC_SVG_PROP_FONT_STYLE, NULL, &raw) == GVEC_OK) {
-    q->style = value_is(raw, "italic") ? GMARK_CSS_FONT_STYLE_ITALIC : GMARK_CSS_FONT_STYLE_NORMAL;
-  }
-  if (gvec_svg_computed(ctx->style, at, GVEC_SVG_PROP_WRITING_MODE, NULL, &raw) == GVEC_OK) {
-    q->writing_mode = value_is(raw, "vertical-rl") ? GMARK_CSS_WRITING_MODE_VERTICAL_RL
-        : value_is(raw, "vertical-lr")             ? GMARK_CSS_WRITING_MODE_VERTICAL_LR
-                                                   : GMARK_CSS_WRITING_MODE_HORIZONTAL_TB;
-  }
-  if (gvec_svg_computed(ctx->style, at, GVEC_SVG_PROP_TEXT_ORIENTATION, NULL, &raw) == GVEC_OK) {
-    q->text_orientation = value_is(raw, "upright") ? GMARK_CSS_TEXT_ORIENTATION_UPRIGHT
-        : value_is(raw, "sideways")                ? GMARK_CSS_TEXT_ORIENTATION_SIDEWAYS
-                                                   : GMARK_CSS_TEXT_ORIENTATION_MIXED;
-  }
-  return GVEC_OK;
+  q->family = value_of(ctx, style, GVEC_SVG_PROP_FONT_FAMILY);
+  q->style = value_is(value_of(ctx, style, GVEC_SVG_PROP_FONT_STYLE), "italic") ? GMARK_CSS_FONT_STYLE_ITALIC : GMARK_CSS_FONT_STYLE_NORMAL;
+  const GMARK_CSS_Value * mode = value_of(ctx, style, GVEC_SVG_PROP_WRITING_MODE);
+  q->writing_mode = value_is(mode, "vertical-rl") ? GMARK_CSS_WRITING_MODE_VERTICAL_RL
+      : value_is(mode, "vertical-lr")             ? GMARK_CSS_WRITING_MODE_VERTICAL_LR
+                                                  : GMARK_CSS_WRITING_MODE_HORIZONTAL_TB;
+  const GMARK_CSS_Value * orientation = value_of(ctx, style, GVEC_SVG_PROP_TEXT_ORIENTATION);
+  q->text_orientation = value_is(orientation, "upright") ? GMARK_CSS_TEXT_ORIENTATION_UPRIGHT
+      : value_is(orientation, "sideways")                ? GMARK_CSS_TEXT_ORIENTATION_SIDEWAYS
+                                                         : GMARK_CSS_TEXT_ORIENTATION_MIXED;
 }
 
 GVEC_Result gvec_fonts_relative_unit(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * at, GVEC_Svg_Unit unit, double * px) {
-  const bool root = unit == GVEC_SVG_UNIT_REX || unit == GVEC_SVG_UNIT_RCAP || unit == GVEC_SVG_UNIT_RCH || unit == GVEC_SVG_UNIT_RIC ||
-      unit == GVEC_SVG_UNIT_RLH;
+  const bool root = unit == GVEC_SVG_UNIT_REM || unit == GVEC_SVG_UNIT_REX || unit == GVEC_SVG_UNIT_RCAP || unit == GVEC_SVG_UNIT_RCH ||
+      unit == GVEC_SVG_UNIT_RIC || unit == GVEC_SVG_UNIT_RLH;
+  const GMARK_CSS_Computed_Style * style = NULL;
+  GVEC_Result r = GVEC_OK;
   if (root) {
+    r = gvec_svg_host_root(ctx->style, &style);
     at = gvec_svg_instance_root(ctx->style);
   }
-  GMARK_CSS_Font_Query q;
-  GVEC_Result r = query_of(ctx, at, &q);
+  if (r == GVEC_OK && !style) {
+    r = gvec_svg_instance_style(ctx->style, at, &style);
+  }
   if (r != GVEC_OK) {
     return r;
   }
+  GMARK_CSS_Font_Query q;
+  query_of(ctx, style, &q);
+  if (unit == GVEC_SVG_UNIT_REM) {
+    *px = q.size_px;
+    return GVEC_OK;
+  }
   if (unit == GVEC_SVG_UNIT_LH || unit == GVEC_SVG_UNIT_RLH) {
-    GVEC_Svg_Style_Value v;
-    r = gvec_svg_get(ctx->style, at, GVEC_SVG_PROP_LINE_HEIGHT, &v);
-    if (r != GVEC_OK) {
-      return r;
-    }
-    if (v.kind == GVEC_SVG_STYLE_NUMBER) {
-      *px = v.number * q.size_px;
-    } else if (v.kind == GVEC_SVG_STYLE_LENGTH) {
-      *px = v.number;
+    const GMARK_CSS_Value * line = value_of(ctx, style, GVEC_SVG_PROP_LINE_HEIGHT);
+    if (line && (line->kind == GMARK_CSS_VAL_NUMBER || line->kind == GMARK_CSS_VAL_INTEGER)) {
+      *px = line->number * q.size_px;
+    } else if (line && line->kind != GMARK_CSS_VAL_KEYWORD) {
+      *px = number_of(line, 1.2 * q.size_px);
     } else if (!fonts_line_height(ctx, &q, px)) {
       *px = 1.2 * q.size_px;
     }

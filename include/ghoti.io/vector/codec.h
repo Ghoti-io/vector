@@ -216,6 +216,13 @@ typedef struct GVEC_Load_Options {
   const GVEC_Link_Parameter * parameters;
   size_t parameter_count;
   uint8_t _reserved[8];        ///< Zero.
+  /**
+   * For gvec_doc_load_tree(): the declarations of the host document's root element, as a CSS declaration block of its font properties. The
+   * root-relative units (`rem`, `rex`, `rlh` and the like) of the subtree are then the host's, as they are in an inline `svg` of an HTML page
+   * (CSS Values 4: relative to the root element). NULL (the default) leaves them the subtree's own root's. It must stay valid for the
+   * document's life.
+   */
+  const char * host_root_style;
 } GVEC_Load_Options;
 
 /**

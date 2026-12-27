@@ -196,6 +196,8 @@ struct GVEC_Svg_Style_Context {
   const GVEC_Svg_Instance ** document_instances; ///< Made by gvec_svg_document_instances().
   uint32_t * component;             ///< After gvec_svg_style_resolve_references(): for each element, the number of the reference cycle it is on (from 1), else 0.
   bool references_resolved;
+  GMARK_CSS_Computed_Style * host_root; ///< The style of the host document's root element (GVEC_Load_Options::host_style of NULL); NULL where there is none or before it is asked.
+  bool host_root_asked;
   uint32_t * marker_cut;            ///< Pairs (marker, marker) of element orders: the second is cut from the content of the first (svg_refs.c); NULL when there are none.
   size_t marker_cut_count;          ///< Pairs.
   GMARK_CSS_Rule_Index * rules;     ///< The rules of the document's `style` elements, frozen; NULL when it has none or before gvec_svg_style_sheets().

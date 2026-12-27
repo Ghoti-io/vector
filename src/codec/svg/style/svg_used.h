@@ -42,6 +42,9 @@ GVEC_INTERNAL_API const char * gvec_svg_pool_string(GVEC_Svg_Style_Context * con
 GVEC_INTERNAL_API GVEC_Result gvec_svg_computed(GVEC_Svg_Style_Context * context, const GVEC_Svg_Instance * instance,
     GVEC_Svg_Property property, const GMARK_CSS_Computed_Style ** out_style, const GMARK_CSS_Value ** out_value);
 
+/** The style of the host document's root element (GVEC_Load_Options::host_root_style); NULL in `*out` where there is none. */
+GVEC_INTERNAL_API GVEC_Result gvec_svg_host_root(GVEC_Svg_Style_Context * context, const GMARK_CSS_Computed_Style ** out);
+
 /** The basis a percentage of a property is of, in user units, for an instance (C6). */
 /* A number read from a declaration, kept inside the range of a single-precision float as Chromium does: "2e999" is the largest
  * magnitude there is, not an infinity, so no computed value is ever not finite. */

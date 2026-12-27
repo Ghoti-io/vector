@@ -343,7 +343,7 @@ static GVEC_Result gvec_svg_finish(GVEC_Doc * doc, GMARK_Tree_Document * tree, G
     svg->document->time_begin = fragment.begin;
     svg->document->time_end = fragment.end;
   }
-  if (built == GVEC_OK && (svg->document->has_animation || svg->document->has_foreign_object || (!tree && load_options && load_options->host_style))) {
+  if (built == GVEC_OK && (svg->document->has_animation || svg->document->has_foreign_object || (!tree && load_options && (load_options->host_style || load_options->host_root_style)))) {
     /* A lowering at a time builds the document again from the markup with the animated values in it (design A4); a foreignObject's content is
      * its markup's (design F1). A borrowed tree is the caller's: it is indexed and not owned. */
     built = gvec_svg_keep_markup(svg->document, tree, root, elements, &build);
@@ -354,6 +354,7 @@ static GVEC_Result gvec_svg_finish(GVEC_Doc * doc, GMARK_Tree_Document * tree, G
   if (built == GVEC_OK && !tree && load_options) {
     svg->document->host_style = load_options->host_style;
     svg->document->host_user = load_options->host_user;
+    svg->document->host_root_style = load_options->host_root_style;
   }
   if (tree) {
     drop_tree(tree);

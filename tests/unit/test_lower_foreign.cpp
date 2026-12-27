@@ -567,3 +567,34 @@ TEST(LowerForeign, TheHostDocumentsDeclarationsAreAboveTheSubtreesOwnSheets) {
   EXPECT_GT(host.calls, 0);
   gmark_tree_document_free(tree);
 }
+
+// In an `svg` inline in a page the root-relative units are of the page's root element (CSS Values 4), in properties and in attributes alike.
+TEST(LowerForeign, TheRootRelativeUnitsAreOfTheHostsRootElement) {
+  const char * units = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"100\" font-size=\"20\">"
+                       "<line x1=\"0\" y1=\"0\" x2=\"5rem\" y2=\"1rlh\" stroke=\"black\"/>"
+                       "<rect x=\"0\" y=\"0\" style=\"width: 3rem; height: 2rlh\"/></svg>";
+  const char * pixels = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"100\" font-size=\"20\">"
+                        "<line x1=\"0\" y1=\"0\" x2=\"50\" y2=\"30\" stroke=\"black\"/>"
+                        "<rect x=\"0\" y=\"0\" style=\"width: 30px; height: 60px\"/></svg>";
+  uint64_t hashes[2] = {0, 0};
+  for (int at = 0; at < 2; at++) {
+    const char * page = at ? pixels : units;
+    GMARK_XML_Parse_Options po = gmark_xml_parse_options_default();
+    GMARK_Tree_Document * tree = nullptr;
+    GMARK_XML_Error error;
+    ASSERT_EQ(gmark_xml_parse(page, std::strlen(page), &po, &tree, &error), GMARK_XML_OK);
+    GVEC_Load_Options load;
+    std::memset(&load, 0, sizeof load);
+    load.host_root_style = at ? nullptr : "font-size: 10px; line-height: 3";
+    Lowered l;
+    l.loaded.result = gvec_doc_load_tree(gmark_tree_document_element(tree), &load, &l.loaded.diagnostics, &l.loaded.doc);
+    ASSERT_EQ(l.loaded.result, GVEC_OK);
+    LowerBoth(l.loaded, l);
+    EXPECT_EQ(l.Refusals(), (size_t) 0);
+    ASSERT_NE(l.list, nullptr);
+    ASSERT_EQ(l.Items(), (size_t) 2);
+    hashes[at] = gshscene_list_hash(l.list);
+    gmark_tree_document_free(tree);
+  }
+  EXPECT_EQ(hashes[0], hashes[1]);
+}

@@ -179,6 +179,7 @@ struct GVEC_Svg_Document {
   const void ** markup_nodes;     ///< When a tree is kept: the node of each element of the document as written, by order; else NULL.
   GVEC_Host_Style_Fn host_style;  ///< GVEC_Load_Options::host_style, for a document of a caller's tree; NULL for none.
   void * host_user;
+  const char * host_root_style;   ///< GVEC_Load_Options::host_root_style, for a document of a caller's tree; NULL for none.
   bool has_foreign_object;        ///< A `foreignObject` is in the document: its tree is kept, for its content's markup.
   size_t markup_elements;         ///< The elements of the tree, as the build was told.
   const char * const * languages; ///< The load's languages (copied into the arena), for a build again; NULL for {"en"}.
