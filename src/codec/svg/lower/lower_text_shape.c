@@ -964,7 +964,7 @@ GVEC_Result gvec_lw_text_para_glyphs(tctx * t, const tpara * p, const GLAYINLINE
       GFNT_LineMetrics metrics;
       double s = 0;
       double down = baseline_down(t, st, run, &metrics, &s);
-      if (st->line_relative && !vertical) {
+      if (st->line_relative) {
         const double moved = line_shift(t, st, line, p);
         down += moved;
       }

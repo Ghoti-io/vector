@@ -1038,6 +1038,19 @@ TEST(LowerText, ABaselineShiftOfTopAlignsTheSpanWithTheTopOfTheLine) {
   EXPECT_DOUBLE_EQ(run.glyphs[0].y, 116.0);
 }
 
+/* The same in a column, whose line-over side is to the right. */
+TEST(LowerText, ABaselineShiftOfTopAlignsTheSpanWithTheLineOverSideOfAColumn) {
+  Fonts f;
+  Lowered l;
+  GSHSCENE_Glyph_Run run;
+  ASSERT_TRUE(LowerText(f, "x=\"100\" y=\"20\" writing-mode=\"vertical-rl\"",
+      "A<tspan font-size=\"20\" baseline-shift=\"top\">A</tspan><tspan font-size=\"20\" baseline-shift=\"bottom\">A</tspan>", l));
+  ASSERT_TRUE(ReadRun(l, 1, run));
+  const double over = run.glyphs[0].x;
+  ASSERT_TRUE(ReadRun(l, 2, run));
+  EXPECT_DOUBLE_EQ(over - run.glyphs[0].x, 80.0);
+}
+
 TEST(LowerText, RightToLeftTextStartsAtTheRightEdgeOfItsAnchor) {
   Fonts f;
   Lowered ltr, rtl;
