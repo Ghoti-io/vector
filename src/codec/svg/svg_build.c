@@ -765,6 +765,8 @@ GVEC_Result gvec_svg_build(const void * markup_root, size_t element_count, const
   doc->allocator = allocator;
   doc->viewport_width = options->viewport_width > 0 ? options->viewport_width : GVEC_DEFAULT_VIEWPORT_WIDTH;
   doc->viewport_height = options->viewport_height > 0 ? options->viewport_height : GVEC_DEFAULT_VIEWPORT_HEIGHT;
+  doc->unit_width = options->unit_width > 0 ? options->unit_width : doc->viewport_width;
+  doc->unit_height = options->unit_height > 0 ? options->unit_height : doc->viewport_height;
   doc->color_scheme = options->color_scheme;
   doc->limits = *options->limits;
   gvec_arena_init(&doc->arena, allocator);

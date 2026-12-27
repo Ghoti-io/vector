@@ -192,7 +192,8 @@ GVEC_Result gvec_doc_load(
     /* Written to reject NaN too: a comparison with NaN is false. */
     if (!(options->viewport_width >= 0 && options->viewport_width <= 1e9) ||
         !(options->viewport_height >= 0 && options->viewport_height <= 1e9) ||
-        (unsigned) options->color_scheme >= GVEC_COLOR_SCHEME_COUNT) {
+        !(options->unit_viewport_width >= 0 && options->unit_viewport_width <= 1e9) ||
+        !(options->unit_viewport_height >= 0 && options->unit_viewport_height <= 1e9) || (unsigned) options->color_scheme >= GVEC_COLOR_SCHEME_COUNT) {
       return GVEC_ERR_INVALID;
     }
     if (!parameters_ok(options)) {
@@ -280,7 +281,8 @@ GVEC_Result gvec_doc_load_tree(const GMARK_Tree_Node * svg, const GVEC_Load_Opti
       }
     }
     if (!(options->viewport_width >= 0 && options->viewport_width <= 1e9) || !(options->viewport_height >= 0 && options->viewport_height <= 1e9) ||
-        (unsigned) options->color_scheme >= GVEC_COLOR_SCHEME_COUNT) {
+        !(options->unit_viewport_width >= 0 && options->unit_viewport_width <= 1e9) ||
+        !(options->unit_viewport_height >= 0 && options->unit_viewport_height <= 1e9) || (unsigned) options->color_scheme >= GVEC_COLOR_SCHEME_COUNT) {
       return GVEC_ERR_INVALID;
     }
     if (!parameters_ok(options)) {

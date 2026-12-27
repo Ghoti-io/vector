@@ -172,6 +172,13 @@ typedef struct GVEC_Load_Options {
    */
   double viewport_width;
   double viewport_height;      ///< As `viewport_width`.
+  /**
+   * What `vw`, `vh`, `vmin` and `vmax` in the document's attributes and animations are relative to where that is not the viewport above:
+   * the host document's viewport, for an `svg` inline in a page. Zero (the default) takes `viewport_width` and `viewport_height`. Bounds as
+   * theirs.
+   */
+  double unit_viewport_width;
+  double unit_viewport_height; ///< As `unit_viewport_width`.
   GVEC_Color_Scheme color_scheme; ///< The scheme `light-dark()` and the system colors are resolved in; the default is light.
   /**
    * For gvec_doc_load_tree() (ignored by gvec_doc_load()): the declarations of the host document's style sheets for each element, and for the pseudo-elements of a `text`, applied as

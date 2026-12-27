@@ -1082,8 +1082,8 @@ static void read_animation(actx * c, anim * a) {
     memset(&vc, 0, sizeof vc);
     vc.allocator = c->allocator;
     vc.font_size = 16;
-    vc.viewport_width = c->doc->viewport_width;
-    vc.viewport_height = c->doc->viewport_height;
+    vc.viewport_width = c->doc->unit_width;
+    vc.viewport_height = c->doc->unit_height;
     vc.percent_basis = c->doc->viewport_width;
     gvec_anim_value prev;
     memset(&prev, 0, sizeof prev);
@@ -2007,8 +2007,8 @@ GVEC_Result gvec_svg_animate(const GVEC_Svg_Document * base, double time_ms, GVE
         vc.bounding_box = a->cls == CLS_ATTRIBUTE && bounding_box_units(a->target, a->attr);
         vc.percent_basis = percent_basis(base, a->attr);
         vc.font_size = 16;
-        vc.viewport_width = base->viewport_width;
-        vc.viewport_height = base->viewport_height;
+        vc.viewport_width = base->unit_width;
+        vc.viewport_height = base->unit_height;
         running run;
         memset(&run, 0, sizeof run);
         const GVEC_Svg_Attribute * written = attr_of(a->target, a->attr);
@@ -2071,6 +2071,8 @@ GVEC_Result gvec_svg_animate(const GVEC_Svg_Document * base, double time_ms, GVE
     build.extension_count = base->extension_count;
     build.viewport_width = base->viewport_width;
     build.viewport_height = base->viewport_height;
+    build.unit_width = base->unit_width;
+    build.unit_height = base->unit_height;
     build.color_scheme = base->color_scheme;
     build.rebuild = &rb;
     build.target = base->target;

@@ -898,8 +898,7 @@ GVEC_Result gvec_lw_unit_length(gvec_lw_ctx * ctx, const GVEC_Svg_Element * owne
   case GVEC_SVG_UNIT_VH:
   case GVEC_SVG_UNIT_VMIN:
   case GVEC_SVG_UNIT_VMAX: {
-    double w, h;
-    gvec_svg_instance_viewport(gvec_svg_instance_root(ctx->style), &w, &h);
+    const double w = ctx->document->unit_width, h = ctx->document->unit_height;
     const double side = length->unit == GVEC_SVG_UNIT_VW ? w : length->unit == GVEC_SVG_UNIT_VH ? h : length->unit == GVEC_SVG_UNIT_VMIN ? (w < h ? w : h) : (w > h ? w : h);
     *out = length->value * side / 100.0;
     return GVEC_OK;

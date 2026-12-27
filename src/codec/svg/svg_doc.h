@@ -169,6 +169,7 @@ struct GVEC_Svg_Document {
   bool has_script;
   size_t text_bytes;
   double viewport_width;          ///< The load options' viewport, defaults applied (the style layer's initial containing block).
+  double unit_width, unit_height; ///< What the viewport units are relative to: the viewport, or the host's.
   double viewport_height;
   GVEC_Color_Scheme color_scheme;
   GVEC_Limits limits;             ///< The limits the document was loaded under, defaults applied (the style layer's bounds are among them).
@@ -228,6 +229,7 @@ typedef struct gvec_svg_build_options {
   size_t extension_count;
   double viewport_width;          ///< 0 for the default.
   double viewport_height;
+  double unit_width, unit_height; ///< 0 for the viewport.
   GVEC_Color_Scheme color_scheme;
   const gvec_svg_rebuild * rebuild; ///< NULL for a build of the markup as written.
   const char * target;            ///< The id of the element `:target` matches; NULL for none.

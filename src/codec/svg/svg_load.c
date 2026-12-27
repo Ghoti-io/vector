@@ -294,6 +294,8 @@ static GVEC_Result gvec_svg_finish(GVEC_Doc * doc, GMARK_Tree_Document * tree, G
   build.extension_count = build.extensions ? load_options->extension_count : 0;
   build.viewport_width = load_options ? load_options->viewport_width : 0;
   build.viewport_height = load_options ? load_options->viewport_height : 0;
+  build.unit_width = load_options ? load_options->unit_viewport_width : 0;
+  build.unit_height = load_options ? load_options->unit_viewport_height : 0;
   build.color_scheme = load_options ? load_options->color_scheme : GVEC_COLOR_SCHEME_LIGHT;
   build.rebuild = NULL;
   build.target = fragment.target;

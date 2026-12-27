@@ -57,6 +57,22 @@ TEST(LowerUnits, TheWindowsUnitsAreAHundredthOfTheViewportOfTheLoadOptions) {
       Doc(std::string("<line x1=\"0\" y1=\"0\" x2=\"50\" y2=\"100\"") + kStroke + "/>"), "vmin and vmax", 200, 100);
 }
 
+// In an `svg` inline in a page the viewport units are of the page's viewport, which the caller gives, and not of the box it is drawn in.
+TEST(LowerUnits, TheViewportUnitsAreOfTheHostsViewportWhereOneIsGiven) {
+  GVEC_Load_Options options;
+  std::memset(&options, 0, sizeof(options));
+  options.viewport_width = 200;
+  options.viewport_height = 100;
+  options.unit_viewport_width = 800;
+  options.unit_viewport_height = 600;
+  Lowered a, b;
+  LoadSvgWith(Doc(std::string("<line x1=\"0\" y1=\"0\" x2=\"10vw\" y2=\"10vh\"") + kStroke + "/>"), a.loaded, options);
+  LowerBoth(a.loaded, a);
+  LowerSvg(Doc(std::string("<line x1=\"0\" y1=\"0\" x2=\"80\" y2=\"60\"") + kStroke + "/>"), b, 200, 100);
+  EXPECT_EQ(a.Refusals(), (size_t)0);
+  EXPECT_EQ(gshscene_list_hash(a.list), gshscene_list_hash(b.list));
+}
+
 TEST(LowerUnits, ALinearGradientsCoordinatesTakeTheEmOfTheGradientThatHasThem) {
   const std::string shape = "<rect width=\"200\" height=\"100\" fill=\"url(#g)\"/>";
   ExpectSame(Doc("<defs><linearGradient id=\"g\" gradientUnits=\"userSpaceOnUse\" x1=\"1em\" y1=\"0\" x2=\"9em\" y2=\"2em\">"
