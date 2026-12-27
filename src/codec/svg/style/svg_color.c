@@ -147,7 +147,8 @@ static GVEC_Result refuse(GVEC_Svg_Style_Context * context, const GVEC_Svg_Eleme
   return GVEC_ERR_UNSUPPORTED;
 }
 
-/* CSS Color 4 section 10: the transfer function of Rec. 2020, and of ProPhoto RGB, to linear light (odd functions). */
+/* CSS Color 4 section 10: the transfer function of Rec. 2020, and of ProPhoto RGB, to linear light (odd functions). Rec. 2020 is decoded by the
+ * curve of BT.2020, as both pinned browsers draw it. */
 static double rec2020_decode(double v) {
   const double alpha = 1.09929682680944, beta = 0.018053968510807;
   double a = gmath_fabs(v);
@@ -156,6 +157,24 @@ static double rec2020_decode(double v) {
     return v / 4.5;
   }
   return s * gmath_pow((a + alpha - 1.0) / alpha, 1.0 / 0.45);
+}
+
+/* Color HDR 1, "rec2100-pq": SMPTE ST 2084 by BT.2100, with linear light relative to HDR reference white, 203 cd/m^2 of the curve's 10,000.
+ * The signal's valid range is [0, 1]; past it the curve has a pole, so a magnitude above 1 is taken as 1. */
+static double pq_decode(double v) {
+  const double m1 = 2610.0 / 16384.0, m2 = 2523.0 / 32.0, c1 = 3424.0 / 4096.0, c2 = 2413.0 / 128.0, c3 = 2392.0 / 128.0;
+  const double p = gmath_pow(gmath_fabs(v) < 1.0 ? gmath_fabs(v) : 1.0, 1.0 / m2);
+  return (v < 0 ? -1.0 : 1.0) * gmath_pow((p > c1 ? p - c1 : 0.0) / (c2 - c3 * p), 1.0 / m1) / (203.0 / 10000.0);
+}
+
+/* Color HDR 1, "rec2100-hlg": the curve of BT.2390. A signal of 0.75 is media white, so linear light is relative to what 0.75 decodes to.
+ * The signal's range is [0, 1], as PQ's. */
+static double hlg_scene(double a) {
+  return a <= 0.5 ? a * a / 3.0 : (gmath_exp((a - 0.55991073) / 0.17883277) + 0.28466892) / 12.0;
+}
+
+static double hlg_decode(double v) {
+  return (v < 0 ? -1.0 : 1.0) * hlg_scene(gmath_fabs(v) < 1.0 ? gmath_fabs(v) : 1.0) / hlg_scene(0.75);
 }
 
 static double prophoto_decode(double v) {
@@ -833,6 +852,14 @@ static GVEC_Result color_of(GVEC_Svg_Style_Context * context, const GVEC_Svg_Ins
       case GMARK_CSS_SPACE_REC2020:
         for (int i = 0; i < 3; i++) {
           rgba[i] = rec2020_decode(ch[i]);
+        }
+        solid(out, rgba, GCOL_PRIMARIES_BT2020, GCOL_TRANSFER_LINEAR, 0);
+        return GVEC_OK;
+      case GMARK_CSS_SPACE_REC2100_PQ:
+      case GMARK_CSS_SPACE_REC2100_HLG:
+      case GMARK_CSS_SPACE_REC2100_LINEAR:
+        for (int i = 0; i < 3; i++) {
+          rgba[i] = c->space == GMARK_CSS_SPACE_REC2100_PQ ? pq_decode(ch[i]) : c->space == GMARK_CSS_SPACE_REC2100_HLG ? hlg_decode(ch[i]) : ch[i];
         }
         solid(out, rgba, GCOL_PRIMARIES_BT2020, GCOL_TRANSFER_LINEAR, 0);
         return GVEC_OK;

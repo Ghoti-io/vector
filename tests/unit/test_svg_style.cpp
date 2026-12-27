@@ -596,6 +596,21 @@ TEST(SvgStyleColor, HslAndHwbAreNotRoundedTo8Bits) {
   EXPECT_EQ(FillOf(s, "neg").color.rgba[2], 1.0);
 }
 
+TEST(SvgStyleColor, TheRec2100SpacesAreLinearLightOfRec2020RelativeToReferenceWhite) {
+  Styled s(Svg("", "<rect id=\"lin\" fill=\"color(rec2100-linear 2 0.5 0)\"/><rect id=\"pq\" fill=\"color(rec2100-pq 0.5806888810416109 0 1.5)\"/>"
+                   "<rect id=\"hlg\" fill=\"color(rec2100-hlg 0.75 0 0)\"/>"));
+  GVEC_Svg_Color lin = FillOf(s, "lin");
+  EXPECT_EQ(lin.color.space.primaries, GCOL_PRIMARIES_BT2020);
+  EXPECT_EQ(lin.color.space.transfer, GCOL_TRANSFER_LINEAR);
+  EXPECT_EQ(lin.color.rgba[0], 2.0);
+  EXPECT_EQ(lin.color.rgba[1], 0.5);
+  GVEC_Svg_Color pq = FillOf(s, "pq");
+  EXPECT_NEAR(pq.color.rgba[0], 1.0, 1e-6) << "203 cd/m^2 is white";
+  EXPECT_EQ(pq.color.rgba[1], 0.0);
+  EXPECT_NEAR(pq.color.rgba[2], 10000.0 / 203.0, 1e-9) << "a signal past 1 is held at 1";
+  EXPECT_NEAR(FillOf(s, "hlg").color.rgba[0], 1.0, 1e-12);
+}
+
 TEST(SvgStyleColor, WideGamutsAreCarriedAsTheyAre) {
   Styled s(Svg("", "<rect id=\"p3\" fill=\"color(display-p3 1 0.5 0)\"/><rect id=\"p3l\" fill=\"color(display-p3-linear 0.2 0.3 0.4)\"/>"
                    "<rect id=\"srgb\" fill=\"color(srgb 1.5 -0.25 0.5 / 0.5)\"/><rect id=\"lin\" fill=\"color(srgb-linear 0.5 0.5 0.5)\"/>"
