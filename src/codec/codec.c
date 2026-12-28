@@ -429,3 +429,11 @@ GVEC_Result gvec_doc_natural_size(const GVEC_Doc * doc, GVEC_Natural_Size * out)
   memset(out, 0, sizeof *out);
   return doc->codec == &gvec_svg_codec ? gvec_svg_doc_natural_size(doc, out) : GVEC_ERR_UNSUPPORTED;
 }
+
+GVEC_Result gvec_doc_color_scheme(const GVEC_Doc * doc, GVEC_Color_Scheme * out) {
+  if (!doc || !out) {
+    return GVEC_ERR_INVALID;
+  }
+  *out = GVEC_COLOR_SCHEME_LIGHT;
+  return doc->codec == &gvec_svg_codec ? gvec_svg_doc_color_scheme(doc, out) : GVEC_ERR_UNSUPPORTED;
+}

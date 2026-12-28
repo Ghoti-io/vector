@@ -293,7 +293,7 @@ static void scan_scheme(const GMARK_CSS_Value * v, bool * light, bool * dark, un
 
 /* The used color scheme of an element: the `color-scheme` it computes to is a list of `light`, `dark` and `only`; with both, the
  * preference decides; with `dark` alone, dark; otherwise light (`normal` is light). */
-static bool used_scheme_is_dark(GVEC_Svg_Style_Context * context, const GVEC_Svg_Instance * instance) {
+bool gvec_svg_used_scheme_dark(GVEC_Svg_Style_Context * context, const GVEC_Svg_Instance * instance) {
   const GMARK_CSS_Computed_Style * style = NULL;
   if (gvec_svg_instance_style(context, instance, &style) != GVEC_OK) {
     return false;
@@ -312,7 +312,7 @@ static bool is_name(const GMARK_CSS_Color * c, const char * name) {
 }
 
 /* The system colors (CSS Color 4, 6.2), whose values the user agent chooses. They are Chromium's, light and dark (the two browsers differ from each
- * other, Firefox's being a different set; measured by drawing each name in both): a scheme is the one `used_scheme_is_dark` says. A deprecated name
+ * other, Firefox's being a different set; measured by drawing each name in both): a scheme is the one `gvec_svg_used_scheme_dark` says. A deprecated name
  * is the system color CSS Color 4 maps it to. Canvas and CanvasText are handled where they are used. */
 typedef struct system_color {
   const char * name;
@@ -403,7 +403,7 @@ static bool system_rgba(GVEC_Svg_Style_Context * context, const GVEC_Svg_Instanc
   if (c->kind != GMARK_CSS_COLOR_KEYWORD || (c->keyword != GMARK_CSS_COLOR_KW_SYSTEM && c->keyword != GMARK_CSS_COLOR_KW_DEPRECATED)) {
     return false;
   }
-  const bool dark = used_scheme_is_dark(context, instance);
+  const bool dark = gvec_svg_used_scheme_dark(context, instance);
   if (is_name(c, "canvastext") || one_of(c, canvas_text_names, sizeof canvas_text_names / sizeof *canvas_text_names)) {
     rgba[0] = rgba[1] = rgba[2] = dark ? 1.0 : 0.0;
     rgba[3] = 1;
@@ -672,7 +672,7 @@ static GVEC_Result computed_color(GVEC_Svg_Style_Context * context, const GVEC_S
   size_t length = 0;
   GMARK_CSS_Serialize_Options options = gmark_css_serialize_options_default();
   options.numbers = GMARK_CSS_NUMBERS_EXACT; /* the color is read from the text: no digit is dropped */
-  if (gmark_css_color_compute_text(replaced, used_scheme_is_dark(context, instance), &options, text, &length) != GMARK_CSS_OK || length == 0) {
+  if (gmark_css_color_compute_text(replaced, gvec_svg_used_scheme_dark(context, instance), &options, text, &length) != GMARK_CSS_OK || length == 0) {
     return refuse(context, where, 0, "a color cannot be computed from itself (a system color, a custom space, a unit that needs an element)");
   }
   GMARK_CSS_Color synthetic;

@@ -652,6 +652,16 @@ typedef struct GVEC_Natural_Size {
  */
 GVEC_API GVEC_Result gvec_doc_natural_size(const GVEC_Doc * doc, GVEC_Natural_Size * out);
 
+/**
+ * The used color scheme of the document's root element (CSS Color Adjust 1, 2.3): what its `color-scheme` and the scheme the load options
+ * prefer make, its own style sheets included. A root of `normal` is light whatever is preferred. A caller that shows the document in a frame
+ * needs it: where it is not the embedding element's, the frame's canvas is opaque.
+ *
+ * @param out Receives the scheme; light on a failure.
+ * @return GVEC_OK; GVEC_ERR_INVALID for a NULL argument; GVEC_ERR_UNSUPPORTED when the codec has none; GVEC_ERR_LIMIT, GVEC_ERR_OOM.
+ */
+GVEC_API GVEC_Result gvec_doc_color_scheme(const GVEC_Doc * doc, GVEC_Color_Scheme * out);
+
 #ifdef __cplusplus
 }
 #endif

@@ -331,6 +331,9 @@ GVEC_INTERNAL_API GVEC_Pseudo gvec_svg_instance_pseudo(const GVEC_Svg_Instance *
 /** The instance itself, or the ordinary one of an element made by gvec_svg_instance_on_first_line(): what is not inherited is the same in both. */
 GVEC_INTERNAL_API const GVEC_Svg_Instance * gvec_svg_instance_ordinary(const GVEC_Svg_Instance * instance);
 
+/** Whether the used color scheme of an element is dark: its `color-scheme` and the preference the document was loaded with. */
+GVEC_INTERNAL_API bool gvec_svg_used_scheme_dark(GVEC_Svg_Style_Context * context, const GVEC_Svg_Instance * instance);
+
 /** The computed style of an instance, computing it and its inheritance ancestors' (iteratively) the first time. */
 GVEC_INTERNAL_API GVEC_Result gvec_svg_instance_style(GVEC_Svg_Style_Context * context, const GVEC_Svg_Instance * instance,
     const GMARK_CSS_Computed_Style ** out);

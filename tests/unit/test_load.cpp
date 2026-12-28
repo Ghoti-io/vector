@@ -745,6 +745,41 @@ TEST(Load, AFragmentIsReadAsTheGrammarSays) {
   EXPECT_EQ(gvec_doc_natural_size(nullptr, &size), GVEC_ERR_INVALID);
 }
 
+// CSS Color Adjust 1, 2.3: the root's used color scheme, which a frame's canvas depends on.
+TEST(Load, TheRootsUsedColorSchemeIsReported) {
+  const struct {
+    const char * attributes;
+    const char * content;
+    GVEC_Color_Scheme preferred, used;
+  } rows[] = {
+      {"", "", GVEC_COLOR_SCHEME_DARK, GVEC_COLOR_SCHEME_LIGHT},
+      {"color-scheme=\"dark\"", "", GVEC_COLOR_SCHEME_LIGHT, GVEC_COLOR_SCHEME_LIGHT}, // no presentation attribute
+      {"style=\"color-scheme:dark\"", "", GVEC_COLOR_SCHEME_LIGHT, GVEC_COLOR_SCHEME_DARK},
+      {"", "<style>:root{color-scheme:light dark}</style>", GVEC_COLOR_SCHEME_LIGHT, GVEC_COLOR_SCHEME_LIGHT},
+      {"", "<style>:root{color-scheme:light dark}</style>", GVEC_COLOR_SCHEME_DARK, GVEC_COLOR_SCHEME_DARK},
+      {"", "<style>@media (prefers-color-scheme:dark){svg{color-scheme:dark}}</style>", GVEC_COLOR_SCHEME_DARK, GVEC_COLOR_SCHEME_DARK},
+      {"", "<g style=\"color-scheme:dark\"/>", GVEC_COLOR_SCHEME_DARK, GVEC_COLOR_SCHEME_LIGHT}, // the root's, not a child's
+  };
+  for (const auto & row : rows) {
+    const std::string svg = std::string("<svg xmlns=\"http://www.w3.org/2000/svg\" ") + row.attributes + ">" + row.content + "</svg>";
+    GVEC_Load_Options options;
+    std::memset(&options, 0, sizeof options);
+    options.color_scheme = row.preferred;
+    GVEC_Stream * stream = nullptr;
+    ASSERT_EQ(gvec_stream_create_memory(svg.data(), svg.size(), &stream), GVEC_OK);
+    GVEC_Doc * doc = nullptr;
+    ASSERT_EQ(gvec_doc_load(stream, &options, nullptr, &doc), GVEC_OK) << svg;
+    GVEC_Color_Scheme used = GVEC_COLOR_SCHEME_COUNT;
+    EXPECT_EQ(gvec_doc_color_scheme(doc, &used), GVEC_OK);
+    EXPECT_EQ(used, row.used) << svg << " preferred " << row.preferred;
+    EXPECT_EQ(gvec_doc_color_scheme(doc, nullptr), GVEC_ERR_INVALID);
+    gvec_doc_free(doc);
+    gvec_stream_destroy(stream);
+  }
+  GVEC_Color_Scheme used;
+  EXPECT_EQ(gvec_doc_color_scheme(nullptr, &used), GVEC_ERR_INVALID);
+}
+
 // CSS Linked Parameters 1.
 TEST(Load, LinkParametersAreCopiedAndChecked) {
   const std::string svg = "<svg xmlns=\"http://www.w3.org/2000/svg\"/>";

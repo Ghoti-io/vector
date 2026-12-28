@@ -113,6 +113,9 @@ GVEC_INTERNAL_API GVEC_Result gvec_svg_doc_size(const GVEC_Doc * doc, double * w
 /** The `viewBox` of an element, which may have no area; false for none or one that is not valid. */
 GVEC_INTERNAL_API bool gvec_svg_view_box_of(const GVEC_Svg_Element * element, GVEC_Svg_View_Box * out);
 
+/** gvec_doc_color_scheme(). */
+GVEC_INTERNAL_API GVEC_Result gvec_svg_doc_color_scheme(const GVEC_Doc * doc, GVEC_Color_Scheme * out);
+
 /** gvec_doc_natural_size(). */
 GVEC_INTERNAL_API GVEC_Result gvec_svg_doc_natural_size(const GVEC_Doc * doc, GVEC_Natural_Size * out);
 

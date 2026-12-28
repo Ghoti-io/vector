@@ -178,3 +178,26 @@ GVEC_Result gvec_svg_doc_natural_size(const GVEC_Doc * doc, GVEC_Natural_Size * 
   gshscene_store_destroy(store);
   return r;
 }
+
+GVEC_Result gvec_svg_doc_color_scheme(const GVEC_Doc * doc, GVEC_Color_Scheme * out) {
+  GSHSCENE_Store * store = NULL;
+  GSHSCENE_Result sr = gshscene_store_create(NULL, NULL, &store);
+  if (sr != GSHSCENE_OK) {
+    return sr == GSHSCENE_ERR_OOM ? GVEC_ERR_OOM : GVEC_ERR_INTERNAL;
+  }
+  gvec_lw_ctx ctx;
+  GVEC_Result r = gvec_lw_begin(&ctx, doc, NULL, store, NULL);
+  if (r == GVEC_OK) {
+    const GVEC_Svg_Instance * root = NULL;
+    r = gvec_lw_sheets(&ctx);
+    if (r == GVEC_OK && !(root = gvec_svg_instance_root(ctx.style))) {
+      r = GVEC_ERR_OOM;
+    }
+    if (r == GVEC_OK) {
+      *out = gvec_svg_used_scheme_dark(ctx.style, root) ? GVEC_COLOR_SCHEME_DARK : GVEC_COLOR_SCHEME_LIGHT;
+    }
+    gvec_lw_end(&ctx);
+  }
+  gshscene_store_destroy(store);
+  return r;
+}

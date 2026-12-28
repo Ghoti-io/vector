@@ -260,7 +260,8 @@ draws such a declaration as if it were not written and a document that uses one 
 refused, not found, not an ICC profile, not RGB, CMYK or gray, with no table for the intent, or with other channels than the color writes): reading one is `GVEC_ERR_UNSUPPORTED` and a `GVEC_DIAG_UNSUPPORTED_COLOR_SPACE` with the element's
 location. A system color inside a `color-mix()` or a relative color is written to the engine as the `rgb()` color the table gives in the element's scheme (`CanvasText`, the
 document's foreground, which a computation cannot leave open, as black in the light scheme and white in the dark). `Canvas`, `CanvasText` and `light-dark()` follow the element's used color scheme: `color-scheme:
-normal` is light, and the preference of the load options decides only for an element that supports both.
+normal` is light, and the preference of the load options decides only for an element that supports both. `gvec_doc_color_scheme()` reports the root's
+used scheme: a caller that shows the document in a frame paints an opaque canvas where it is not the embedding element's (CSS Color Adjust 1).
 
 **Wide colors.** `color(rec2020 ...)` is decoded by a power of 2.4 (BT.1886); `rec2100-pq`, `rec2100-hlg` and `rec2100-linear` are
 read into linear Rec. 2020 with HDR reference white (203 cd/m^2) as 1, a PQ or HLG signal past 1 being held at 1.
