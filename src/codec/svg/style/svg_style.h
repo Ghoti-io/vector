@@ -188,6 +188,8 @@ struct GVEC_Svg_Style_Context {
   gvec_arena arena;                 ///< Instances, strings and the arrays the values point into.
   gvec_svg_engine * engine;
   GMARK_CSS_Style_Options style_options;
+  const GMARK_Tree_Node ** clone_parents; ///< The last list given to GVEC_Load_Options::host_style.
+  size_t clone_parent_capacity;
   double viewport_width, viewport_height;
   GVEC_Color_Scheme color_scheme;
   size_t instances;                 ///< Made so far, for the bound.

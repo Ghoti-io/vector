@@ -423,6 +423,7 @@ void gvec_svg_style_context_free(GVEC_Svg_Style_Context * context) {
   gvec_svg_style_profiles_free(context);
   gmark_css_conditions_free(context->conditions);
   gvec_free(context->allocator, context->styles);
+  gvec_free(context->allocator, context->clone_parents);
   gvec_svg_engine_release(context->engine);
   gvec_arena_destroy(&context->arena);
   gvec_free(context->allocator, context);
@@ -636,20 +637,64 @@ static GVEC_Result pseudo_list(GVEC_Svg_Style_Context * context, GVEC_Pseudo pse
   return GVEC_OK;
 }
 
-/* What the host document's style sheets declare (GVEC_Load_Options::host_style) for an element or a pseudo-element of it; NULL for nothing. */
-static const char * host_declarations(const GVEC_Svg_Style_Context * context, const GVEC_Svg_Element * e, GVEC_Pseudo pseudo, size_t * length) {
+/* The elements of the host's tree that `instance`, of an element in the clone a `use` makes, inherits from (GVEC_Host_Style_Fn), in the context's
+ * buffer. `*count` is 0 for an instance in no clone. */
+static GVEC_Result clone_parents(GVEC_Svg_Style_Context * context, const GVEC_Svg_Instance * instance, size_t * count) {
+  *count = 0;
+  for (const GVEC_Svg_Instance * p = instance->use ? instance->parent : NULL; p; p = p->parent) {
+    const GMARK_Tree_Node * node = gvec_svg_element_markup(p->owner->document, p->element);
+    if (!node) {
+      *count = 0; /* Not of the host's tree: there is nothing it could compute the chain from. */
+      break;
+    }
+    if (*count == context->clone_parent_capacity) {
+      const size_t capacity = context->clone_parent_capacity ? context->clone_parent_capacity * 2 : 16;
+      const GMARK_Tree_Node ** grown = gvec_realloc(context->allocator, context->clone_parents, capacity * sizeof *grown);
+      if (!grown) {
+        return GVEC_ERR_OOM;
+      }
+      context->clone_parents = grown;
+      context->clone_parent_capacity = capacity;
+    }
+    context->clone_parents[(*count)++] = node;
+    if (!p->use) {
+      break; /* The outermost `use`: it inherits as the tree says. */
+    }
+  }
+  return GVEC_OK;
+}
+
+/* What the host document's style sheets declare (GVEC_Load_Options::host_style) for an instance, which is of an element, or for its pseudo-element
+ * `pseudo`; `*text` NULL for nothing. */
+static GVEC_Result host_declarations(
+    GVEC_Svg_Style_Context * context, const GVEC_Svg_Instance * instance, GVEC_Pseudo pseudo, const char ** text, size_t * length) {
   const GVEC_Svg_Document * base = context->document->base ? context->document->base : context->document;
-  const GMARK_Tree_Node * node = base->host_style ? gvec_svg_element_markup(context->document, e) : NULL;
+  const GMARK_Tree_Node * node = base->host_style ? gvec_svg_element_markup(context->document, instance->element) : NULL;
+  *text = NULL;
   *length = 0;
-  const char * text = node ? base->host_style(base->host_user, node, pseudo, length) : NULL;
-  return text && *length ? text : NULL;
+  if (!node) {
+    return GVEC_OK;
+  }
+  size_t count;
+  GVEC_Result r = clone_parents(context, instance, &count);
+  if (r != GVEC_OK) {
+    return r;
+  }
+  const char * said = base->host_style(base->host_user, node, pseudo, count ? context->clone_parents : NULL, count, length);
+  *text = said && *length ? said : NULL;
+  return GVEC_OK;
 }
 
 GVEC_Result gvec_svg_pseudo_declared(GVEC_Svg_Style_Context * context, const GVEC_Svg_Instance * text, GVEC_Pseudo pseudo, bool * out) {
   size_t length;
   context = gvec_svg_owner(context, text);
-  *out = host_declarations(context, text->element, pseudo, &length) != NULL;
-  GVEC_Result r = *out ? GVEC_OK : gvec_svg_style_sheets(context);
+  const char * declared;
+  GVEC_Result r = host_declarations(context, text, pseudo, &declared, &length);
+  if (r != GVEC_OK) {
+    return r;
+  }
+  *out = declared != NULL;
+  r = *out ? GVEC_OK : gvec_svg_style_sheets(context);
   if (r != GVEC_OK || *out || !context->rules || !gmark_css_rule_index_has_pseudo_element_rules(context->rules)) {
     return r == GVEC_ERR_OOM ? r : GVEC_OK; /* What is wrong with a sheet is said where a style is computed. */
   }
@@ -1030,7 +1075,12 @@ static GVEC_Result compute_one(GVEC_Svg_Style_Context * context, GVEC_Svg_Instan
   size_t host_first = SIZE_MAX;
   {
     size_t length;
-    const char * text = host_declarations(context, element ? e : instance->origin->element, instance->pseudo, &length);
+    const char * text;
+    /* A pseudo-element, and an element as it is on a first line, are asked about as their ordinary instance. */
+    GVEC_Result declared = host_declarations(context, instance->origin ? instance->origin : instance, instance->pseudo, &text, &length);
+    if (declared != GVEC_OK) {
+      return declared;
+    }
     if (text) {
       /* The `style` attribute is an entry too, above every rule and below the host's: an entry is never above the attribute itself. */
       const GVEC_Svg_Attribute * own = element ? gvec_svg_element_find_attribute(e, "style") : NULL;

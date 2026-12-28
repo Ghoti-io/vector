@@ -1334,6 +1334,9 @@ and the map the element is drawn under; the answer is a rectangle and a picture 
   declarations it has through `GVEC_Load_Options.host_style`, which are above the document's own sheets (author origin,
   `!important` as the text says, no sheet's specificity beats them). It is asked about a `text` for its `::first-line` and its
   `::first-letter` too, for which it answers with what the page's rules declare for them, and nothing they inherit.
+  Of an element drawn in the clone a `use` makes, it is told what that element inherits from there (the elements from its parent in
+  the clone out to the outermost `use`), since its computed style in the page is the one under the `use`, not the one it has
+  where it was written (SVG 2, 5.5, "The use-element shadow tree").
 - **The URL's fragment.** `GVEC_Load_Options.fragment` is the fragment the document was fetched by (SVG 2, "Linking"): a `view`
   element's id or an `svgView(...)` gives the root its `viewBox` and `preserveAspectRatio`, and any other element's id makes it the
   one `:target` matches. The markup (the caller's tree) is not changed, and a build again for an animation takes the same.

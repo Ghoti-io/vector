@@ -8,6 +8,8 @@
 #include "../lower_helpers.h"
 
 #include <cmath>
+#include <set>
+#include <string>
 
 #include <ghoti.io/markup/xml.h>
 
@@ -473,7 +475,7 @@ namespace {
 struct HostStyle {
   const GMARK_Tree_Node * fo;
   int calls;
-  static const char * Run(void * user, const GMARK_Tree_Node * element, GVEC_Pseudo /* pseudo */, size_t * length) {
+  static const char * Run(void * user, const GMARK_Tree_Node * element, GVEC_Pseudo /* pseudo */, const GMARK_Tree_Node * const *, size_t, size_t * length) {
     HostStyle * h = static_cast<HostStyle *>(user);
     h->calls++;
     if (element != h->fo) {
@@ -499,7 +501,7 @@ TEST(LowerForeign, AnAnimationIsAboveTheHostsDeclarationsButTheImportantOnes) {
   for (int at = 0; at < 3; at++) {
     static const char * const declared[] = {"fill: #0f0", "fill: #0f0 !important", "fill: #0f0"};
     struct Host {
-      static const char * Run(void * user, const GMARK_Tree_Node * element, GVEC_Pseudo /* pseudo */, size_t * length) {
+      static const char * Run(void * user, const GMARK_Tree_Node * element, GVEC_Pseudo /* pseudo */, const GMARK_Tree_Node * const *, size_t, size_t * length) {
         const char * text = static_cast<const char *>(user);
         *length = std::strlen(text);
         return std::strcmp(gmark_tree_element_local_name(element), "rect") == 0 ? text : nullptr;
@@ -565,6 +567,49 @@ TEST(LowerForeign, TheHostDocumentsDeclarationsAreAboveTheSubtreesOwnSheets) {
     l.loaded.doc = nullptr;
   }
   EXPECT_GT(host.calls, 0);
+  gmark_tree_document_free(tree);
+}
+
+// An element in the clone a `use` makes inherits from the `use`, so the host is told what it inherits from there.
+TEST(LowerForeign, TheHostIsToldWhatAClonedElementInheritsFrom) {
+  const char * page = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100\" height=\"100\"><defs>"
+                      "<g id=\"t\"><rect id=\"r\" width=\"9\" height=\"9\"/></g><use id=\"inner\" href=\"#t\"/></defs>"
+                      "<use id=\"outer\" href=\"#inner\"/></svg>";
+  GMARK_XML_Parse_Options po = gmark_xml_parse_options_default();
+  GMARK_XML_Error error;
+  std::memset(&error, 0, sizeof error);
+  GMARK_Tree_Document * tree = nullptr;
+  ASSERT_EQ(gmark_xml_parse(page, std::strlen(page), &po, &tree, &error), GMARK_XML_OK);
+  struct Host {
+    static const char * Run(void * user, const GMARK_Tree_Node * element, GVEC_Pseudo /* pseudo */, const GMARK_Tree_Node * const * clone_parents,
+        size_t clone_parent_count, size_t * /* length */) {
+      auto name = [](const GMARK_Tree_Node * n) {
+        GMARK_Tree_Attribute id;
+        return gmark_tree_element_get_attribute(n, nullptr, "id", &id) ? std::string(id.value, id.value_length)
+                                                                       : std::string(gmark_tree_element_local_name(n));
+      };
+      std::string said = name(element);
+      for (size_t i = 0; i < clone_parent_count; i++) {
+        said += " " + name(clone_parents[i]);
+      }
+      static_cast<std::set<std::string> *>(user)->insert(said);
+      return nullptr;
+    }
+  };
+  std::set<std::string> asked;
+  GVEC_Load_Options load;
+  std::memset(&load, 0, sizeof load);
+  load.host_style = Host::Run;
+  load.host_user = &asked;
+  Lowered l;
+  l.loaded.result = gvec_doc_load_tree(gmark_tree_document_element(tree), &load, &l.loaded.diagnostics, &l.loaded.doc);
+  ASSERT_EQ(l.loaded.result, GVEC_OK);
+  LowerBoth(l.loaded, l);
+  ASSERT_EQ(l.Items(), (size_t) 1);
+  EXPECT_TRUE(asked.count("outer"));
+  EXPECT_TRUE(asked.count("inner outer"));
+  EXPECT_TRUE(asked.count("t inner outer"));
+  EXPECT_TRUE(asked.count("r t inner outer"));
   gmark_tree_document_free(tree);
 }
 

@@ -137,10 +137,16 @@ typedef enum GVEC_Pseudo {
  * @param user GVEC_Load_Options::host_user.
  * @param element The element of the caller's tree.
  * @param pseudo The pseudo-element of it whose declarations are asked for; a `text` alone is asked for one.
+ * @param clone_parents Where the element is drawn as part of the clone a `use` makes, the elements of the caller's tree it inherits from
+ *   in that clone, nearest first, ending with the outermost `use` (the one that is in no clone). Each entry inherits from the next, so
+ *   the host computes the styles from the last to the first, and then `element`'s, each with the one before as its parent. Of a
+ *   pseudo-element, they are those of its `text`. Valid for the call only; NULL where the count is 0.
+ * @param clone_parent_count Their number; 0 for an element drawn where it is in the tree.
  * @param length Receives the length of the returned text.
  * @return A CSS declaration block (`fill: red !important; stroke: none`), which need stay valid only until the next call, or NULL for none.
  */
-typedef const char * (*GVEC_Host_Style_Fn)(void * user, const GMARK_Tree_Node * element, GVEC_Pseudo pseudo, size_t * length);
+typedef const char * (*GVEC_Host_Style_Fn)(void * user, const GMARK_Tree_Node * element, GVEC_Pseudo pseudo,
+    const GMARK_Tree_Node * const * clone_parents, size_t clone_parent_count, size_t * length);
 
 /** A link parameter of a load. */
 typedef struct GVEC_Link_Parameter {
