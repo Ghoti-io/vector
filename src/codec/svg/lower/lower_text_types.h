@@ -336,6 +336,7 @@ typedef struct tglyph {
   double trail;     ///< The spacing after the glyph's cluster (letter-spacing, word-spacing), which its cell holds and the text's box does not (CSS Text: no space at the end).
   bool sideways;    ///< Vertical text: a glyph of a script that lies on its side.
   size_t ch;        ///< The character the glyph is of (its cluster's first).
+  bool hyphen;      ///< The hyphen of a line broken at a soft hyphen: it stands for that soft hyphen (U+00AD).
   double base;      ///< The baseline the glyph sits on.
   double rotate;    ///< Degrees about the origin of the glyph at the start of the glyph's cluster.
   size_t pivot;     ///< That glyph's index in the text's glyphs.

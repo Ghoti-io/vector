@@ -916,7 +916,8 @@ the glyphs are visible (an invisible text counts, as the test of that name says)
 The fill of each run of glyphs carries the characters it stands for (the scene's run text), in logical order, for a sink that keeps
 text as text; a run that only strokes carries them on its stroke. It changes no pixel and no content hash. The characters are those
 laid out (after white-space processing and `text-transform`). A second draw of a run (the stroke, a synthetic bold) has a text of no
-characters. A color glyph drawn as an image, a stroke drawn as a path, a mark that is not a glyph and text used as a clip have none.
+characters. The hyphen of a line broken at a soft hyphen stands for that soft hyphen (U+00AD), whatever it is drawn as
+(ISO 32000-1, 14.8.2.2.3); a hyphen the text wrote is itself. A color glyph drawn as an image, a stroke drawn as a path, a mark that is not a glyph and text used as a clip have none.
 
 ## Images (R1 to R11)
 

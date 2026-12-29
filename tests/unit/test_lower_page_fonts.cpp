@@ -401,3 +401,15 @@ TEST(LowerRunText, TheCharactersAreGivenOnceWhereARunIsDrawnMoreThanOnce) {
   EXPECT_EQ(texts("fill=\"black\" stroke=\"red\" paint-order=\"stroke\"", "AB"), "-;AB[0,1];");
   EXPECT_EQ(texts("fill=\"none\" stroke=\"red\"", "AB"), "AB[0,1];");
 }
+
+TEST(LowerRunText, TheHyphenOfABrokenLineIsTheSoftHyphenAndAWrittenOneIsItself) {
+  Fonts f;
+  Page page;
+  auto texts = [&](const std::string & content) {
+    Lowered l;
+    Lower(f, page, Text("x=\"10\" y=\"100\" style=\"inline-size: 200px\"", content), l);
+    return RunTexts(l.list);
+  };
+  EXPECT_EQ(texts("AB&#xAD;AB"), "AB\xC2\xAD" "AB[0,1,2,4,5];") << "one soft hyphen, under the drawn hyphen";
+  EXPECT_EQ(texts("AB-AB"), "AB-AB[0,1,2,3,4];");
+}

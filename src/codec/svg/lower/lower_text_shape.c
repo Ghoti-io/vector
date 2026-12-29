@@ -1004,6 +1004,7 @@ GVEC_Result gvec_lw_text_para_glyphs(tctx * t, const tpara * p, const GLAYINLINE
         out->id = t->chars[ch].tab || t->chars[ch].newline || (pg->glyph == 0 && layout_character(t->chars[ch].cp, false) == ' ') ? GFNT_GLYPH_NONE : pg->glyph;
         out->style = t->chars[ch].style;
         out->ch = ch;
+        out->hyphen = run->hyphen;
         if (run->combined) {
           /* A composition of `text-combine-upright` (CSS Writing Modes 4, "Layout Rules"): one upright character of the column, an em square whose middle
            * is the column's middle; its glyphs, composed left to right and fitted into the em, are centered in it across the column and their em box

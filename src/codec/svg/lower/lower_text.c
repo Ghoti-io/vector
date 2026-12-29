@@ -3001,6 +3001,16 @@ static size_t cluster_end(const size_t * starts, size_t n, size_t ch, size_t las
   return lo < n ? starts[lo] : last;
 }
 
+/* Whether a glyph of `g` to `h` is the hyphen of the character `ch`. */
+static bool hyphen_at(const tglyph * glyphs, size_t g, size_t h, size_t ch) {
+  for (size_t k = g; k < h; k++) {
+    if (glyphs[k].hyphen && glyphs[k].ch == ch) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /*
  * The characters of the `drawn` glyphs that are the run of the glyphs `g` to `h`, and a text of none for the draws after the first. A
  * character cluster's characters come with its first glyph, so that runs that share a cluster say them once; an emphasis mark stands
@@ -3039,7 +3049,12 @@ static GVEC_Result run_texts(gvec_lw_ctx * ctx, const GVEC_Svg_Element * e, cons
   size_t length = 0, last = 0;
   for (size_t k = 0; k < count; k++) {
     const size_t begin = length;
-    const size_t end = cluster_end(starts, start_count, owners[k].ch, t->count);
+    size_t end = cluster_end(starts, start_count, owners[k].ch, t->count);
+    if (hyphen_at(glyphs, g, h, owners[k].ch)) {
+      /* The drawn hyphen of a soft hyphen is that soft hyphen (ISO 32000-1, 14.8.2.2.3), whatever it is drawn as. */
+      length += guni_utf8_encode(0xAD, bytes + length);
+      end = owners[k].ch;
+    }
     for (size_t c = owners[k].ch; c < end; c++) {
       if (!t->chars[c].newline && t->styles[t->chars[c].style].size != 0) {
         length += guni_utf8_encode(t->chars[c].cp, bytes + length);
