@@ -77,6 +77,11 @@ FL = "src/codec/svg/lower/lower_text_flow.c"
 
 # (rule, source file, text, replacement, what the defect is)
 PLANTS = [
+    # The characters beside the runs of SVG text: what text-transform makes is not what a copy has.
+    ("RT", "src/codec/svg/lower/lower_text.c", "ch->written ? ch->written : ch->cp", "ch->cp", "the mapped characters are copied"),
+    ("RT", "src/codec/svg/lower/lower_text.c", "written[out] = k ? GVEC_LW_NOT_WRITTEN :", "written[out] = 0 ? GVEC_LW_NOT_WRITTEN :", "a mapping of two characters copies its first twice"),
+    ("RT", "src/codec/svg/lower/lower_text.c", "owners[k].start = joined ? owners[k - 1].start : (uint32_t) begin;", "owners[k].start = joined && !k ? owners[k - 1].start : (uint32_t) begin;",
+     "the second letter of an expansion takes the next character's cluster"),
     ("L1", "src/core/core.c", 'return "input or output failed";', 'return "ok";',
      "two results share a name"),
     ("L2", "src/stream/stream.c", "    if (n < size && s->source_pos == s->size) {\n      s->eof = true;\n    }\n", "",
