@@ -1530,6 +1530,7 @@ static GVEC_Result text_pieces(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst
       if (r != GVEC_OK) {
         return r;
       }
+      fill_node->text = text.pieces[i].text;
       if (text.pieces[i].embolden > 0) {
         /* Synthetic bold: the outline grown by a stroke in the fill's own paint, drawn with the fill. */
         const GSHSCENE_Resource * bold_style = NULL;
@@ -1541,6 +1542,7 @@ static GVEC_Result text_pieces(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst
         if (r != GVEC_OK) {
           return r;
         }
+        bold_node->text = text.pieces[i].no_text;
       }
     }
     if (stroke.decision == GVEC_LW_PAINT_DRAW) {
@@ -1552,6 +1554,10 @@ static GVEC_Result text_pieces(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst
       r = shape_node(ctx, e, &stroke.map, stroked, &stroke.paint, GSHGEOM_FILL_NONZERO, stroke.style, &stroke_node);
       if (r != GVEC_OK) {
         return r;
+      }
+      /* A stroke that draws the run itself says its characters where no fill does. */
+      if (stroked == text.pieces[i].run) {
+        stroke_node->text = fill_node ? text.pieces[i].no_text : text.pieces[i].text;
       }
     }
     }

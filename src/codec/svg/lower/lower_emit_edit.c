@@ -130,6 +130,7 @@ static GVEC_Result picture_nodes(gvec_lw_ctx * ctx, GSHSCENE_Edit * edit, uint64
       gshscene_node_init(GSHSCENE_NODE_SHAPE, &props);
       props.map = item->map;
       props.resource = item->resource;
+      props.text = item->text;
       props.fill_rule = item->fill_rule;
       props.paint = item->paint;
       props.antialias = item->antialias;
@@ -138,6 +139,7 @@ static GVEC_Result picture_nodes(gvec_lw_ctx * ctx, GSHSCENE_Edit * edit, uint64
       gshscene_node_init(GSHSCENE_NODE_STROKE, &props);
       props.map = item->map;
       props.resource = item->resource;
+      props.text = item->text;
       props.style = item->style;
       props.paint = item->paint;
       props.antialias = item->antialias;
@@ -255,6 +257,7 @@ static GVEC_Result edit_children(gvec_lw_ctx * ctx, GSHSCENE_Edit * edit, uint64
       gshscene_node_init(GSHSCENE_NODE_SHAPE, &props);
       props.map = n->map;
       props.resource = n->resource;
+      props.text = n->text;
       props.fill_rule = n->rule;
       props.paint = n->paint;
       props.antialias = n->crisp ? GSHSCENE_ANTIALIAS_NONE : GSHSCENE_ANTIALIAS_AREA;
@@ -267,6 +270,7 @@ static GVEC_Result edit_children(gvec_lw_ctx * ctx, GSHSCENE_Edit * edit, uint64
       gshscene_node_init(GSHSCENE_NODE_STROKE, &props);
       props.map = n->map;
       props.resource = n->resource;
+      props.text = n->text;
       props.style = n->style;
       props.paint = n->paint;
       props.antialias = n->crisp ? GSHSCENE_ANTIALIAS_NONE : GSHSCENE_ANTIALIAS_AREA;

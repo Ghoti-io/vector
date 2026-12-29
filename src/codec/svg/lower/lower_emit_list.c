@@ -105,12 +105,18 @@ static GVEC_Result emit_nodes(gvec_lw_ctx * ctx, GSHSCENE_List * list, size_t ta
     switch (n->kind) {
     case GVEC_LW_FILL:
       r = scene_failure(ctx, n, gshscene_list_fill_antialias(list, n->resource, &n->map, n->rule, &n->paint, n->crisp ? GSHSCENE_ANTIALIAS_NONE : GSHSCENE_ANTIALIAS_AREA, 0, 0.0), &skipped);
+      if (r == GVEC_OK && !skipped && n->text) {
+        r = scene_failure(ctx, n, gshscene_list_set_text(list, gshscene_list_count(list) - 1, n->text), &skipped);
+      }
       if (r == GVEC_OK && !skipped) {
         r = gvec_lw_table_add(ctx, table, n->site, 0);
       }
       break;
     case GVEC_LW_STROKE:
       r = scene_failure(ctx, n, gshscene_list_stroke_antialias(list, n->resource, n->style, &n->map, &n->paint, n->crisp ? GSHSCENE_ANTIALIAS_NONE : GSHSCENE_ANTIALIAS_AREA, 0, 0.0), &skipped);
+      if (r == GVEC_OK && !skipped && n->text) {
+        r = scene_failure(ctx, n, gshscene_list_set_text(list, gshscene_list_count(list) - 1, n->text), &skipped);
+      }
       if (r == GVEC_OK && !skipped) {
         r = gvec_lw_table_add(ctx, table, n->site, 0);
       }

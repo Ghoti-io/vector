@@ -108,6 +108,7 @@ struct gvec_lw_node {
   GSHGEOM_Map map;                   ///< FILL, STROKE: the item's map. CLIP: the clip's map. USE: the instance's map. GROUP: the identity.
   const GSHSCENE_Resource * resource; ///< FILL, STROKE, CLIP: the path (held by the context).
   const GSHSCENE_Resource * style;   ///< STROKE: the stroke style (held by the context).
+  const GSHSCENE_Resource * text;    ///< FILL, STROKE of a glyph run: its characters (GSHSCENE_Run_Text, held by the context), or NULL.
   GSHGEOM_Fill_Rule rule;
   GSHSCENE_Paint paint;
   bool crisp;                        ///< FILL, STROKE: the item asks for no antialiasing (`shape-rendering` crispEdges or optimizeSpeed).
@@ -569,6 +570,8 @@ typedef struct gvec_lw_text_piece {
   GSHGEOM_Map image_map;              ///< The image's pixels to the element's space: the strike's scale, and the glyph's place by the bearings of the bitmap.
   GSHGEOM_Map map;                    ///< The map of the run in the element's space: the identity, or the stretch of a textLength that scales the glyphs.
   GSHGEOM_Bounds box;                 ///< The cells of the glyphs of the run, as the text's box takes them (empty for a decoration): what a filter on the span is placed in.
+  const GSHSCENE_Resource * text;     ///< The characters of `run`'s glyphs (held by the context), or NULL: not known. It changes no pixel.
+  const GSHSCENE_Resource * no_text;  ///< A text of no characters for the glyphs of `run`, for the draws after the first; NULL with `text`.
   double embolden;                    ///< Synthetic bold: the outline of the run grows by half of this on each side (a stroke of this width in the fill's paint); 0 for none.
 } gvec_lw_text_piece;
 

@@ -911,6 +911,13 @@ back so that its top is on the side the line comes from). The pen continues from
 the glyphs are visible (an invisible text counts, as the test of that name says). That is what a context gradient on a `use` and an
 `objectBoundingBox` clip or mask on a group are placed in.
 
+### The characters beside the runs of text
+
+The fill of each run of glyphs carries the characters it stands for (the scene's run text), in logical order, for a sink that keeps
+text as text; a run that only strokes carries them on its stroke. It changes no pixel and no content hash. The characters are those
+laid out (after white-space processing and `text-transform`). A second draw of a run (the stroke, a synthetic bold) has a text of no
+characters. A color glyph drawn as an image, a stroke drawn as a path, a mark that is not a glyph and text used as a clip have none.
+
 ## Images (R1 to R11)
 
 `image` and `feImage` read a raster. `lower_image.c` and `lower_image_file.c` read the bytes, decode them under the document's limits and

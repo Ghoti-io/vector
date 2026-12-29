@@ -2966,6 +2966,142 @@ static bool make_room(tctx * t) {
   return t->lists && t->chars && t->lengths && t->decors;
 }
 
+/* A glyph that carries its character cluster's characters, and where they begin in the text of its run. */
+typedef struct text_owner {
+  size_t ch;
+  size_t glyph; /* among the drawn glyphs of the run */
+  uint32_t start;
+} text_owner;
+
+static int by_character(const void * a, const void * b) {
+  const size_t x = *(const size_t *) a, y = *(const size_t *) b;
+  return x < y ? -1 : x > y;
+}
+
+static int by_owner(const void * a, const void * b) {
+  const text_owner * x = a, * y = b;
+  if (x->ch != y->ch) {
+    return x->ch < y->ch ? -1 : 1;
+  }
+  return x->glyph < y->glyph ? -1 : x->glyph > y->glyph;
+}
+
+/* Where the cluster that begins at character `ch` ends: the next character any glyph begins at. `starts` is sorted. */
+static size_t cluster_end(const size_t * starts, size_t n, size_t ch, size_t last) {
+  size_t lo = 0, hi = n;
+  while (lo < hi) {
+    const size_t mid = lo + (hi - lo) / 2;
+    if (starts[mid] > ch) {
+      hi = mid;
+    }
+    else {
+      lo = mid + 1;
+    }
+  }
+  return lo < n ? starts[lo] : last;
+}
+
+/*
+ * The characters of the `drawn` glyphs that are the run of the glyphs `g` to `h`, and a text of none for the draws after the first. A
+ * character cluster's characters come with its first glyph, so that runs that share a cluster say them once; an emphasis mark stands
+ * for none.
+ */
+static GVEC_Result run_texts(gvec_lw_ctx * ctx, const GVEC_Svg_Element * e, const tctx * t, const tglyph * glyphs, size_t g, size_t h, size_t drawn,
+    const size_t * starts, size_t start_count, const GSHSCENE_Resource ** text, const GSHSCENE_Resource ** none) {
+  if (!drawn) {
+    return GVEC_OK;
+  }
+  text_owner * owners = gvec_arena_array(&ctx->arena, drawn, sizeof *owners, sizeof(double));
+  size_t * chs = gvec_arena_array(&ctx->arena, drawn, sizeof *chs, sizeof(double));
+  uint32_t * clusters = gvec_arena_array(&ctx->arena, drawn, sizeof *clusters, sizeof(double));
+  if (!owners || !chs || !clusters) {
+    return GVEC_ERR_OOM;
+  }
+  size_t count = 0, at = 0, characters = 0;
+  for (size_t k = g; k < h; k++) {
+    if (glyphs[k].id == GFNT_GLYPH_NONE) {
+      continue;
+    }
+    chs[at] = glyphs[k].ch;
+    if (!glyphs[k].mark && (k == 0 || glyphs[k - 1].ch != glyphs[k].ch || glyphs[k - 1].id == GFNT_GLYPH_NONE || glyphs[k - 1].mark)) {
+      owners[count].ch = glyphs[k].ch;
+      owners[count].glyph = at;
+      characters += cluster_end(starts, start_count, glyphs[k].ch, t->count) - glyphs[k].ch;
+      count++;
+    }
+    at++;
+  }
+  char * bytes = gvec_arena_array(&ctx->arena, characters * 4 + 1, 1, sizeof(double));
+  if (!bytes) {
+    return GVEC_ERR_OOM;
+  }
+  qsort(owners, count, sizeof *owners, by_owner);
+  size_t length = 0, last = 0;
+  for (size_t k = 0; k < count; k++) {
+    const size_t begin = length;
+    const size_t end = cluster_end(starts, start_count, owners[k].ch, t->count);
+    for (size_t c = owners[k].ch; c < end; c++) {
+      if (!t->chars[c].newline && t->styles[t->chars[c].style].size != 0) {
+        length += guni_utf8_encode(t->chars[c].cp, bytes + length);
+      }
+    }
+    owners[k].start = (uint32_t) begin;
+    if (length > begin) {
+      last = begin;
+    }
+  }
+  for (size_t k = 0; k < count; k++) {
+    if (length && owners[k].start >= length) {
+      owners[k].start = (uint32_t) last;
+    }
+  }
+  memset(clusters, 0, drawn * sizeof *clusters);
+  GSHSCENE_Run_Text desc = {bytes, 0, clusters, drawn};
+  GSHSCENE_Result s = gshscene_store_intern_run_text(ctx->store, &desc, none);
+  if (s == GSHSCENE_OK) {
+    GVEC_Result r = gvec_lw_hold(ctx, *none);
+    if (r != GVEC_OK) {
+      return r;
+    }
+  }
+  if (s == GSHSCENE_OK && length) {
+    for (size_t i = 0; i < drawn; i++) {
+      size_t lo = 0, hi = count;
+      while (lo < hi) {
+        const size_t mid = lo + (hi - lo) / 2;
+        if (owners[mid].ch < chs[i]) {
+          lo = mid + 1;
+        }
+        else {
+          hi = mid;
+        }
+      }
+      /* A glyph whose cluster another run carries joins its neighbor's. */
+      clusters[i] = lo < count && owners[lo].ch == chs[i] ? owners[lo].start : i ? clusters[i - 1] : 0;
+    }
+    desc.length = length;
+    s = gshscene_store_intern_run_text(ctx->store, &desc, text);
+    if (s == GSHSCENE_OK) {
+      GVEC_Result r = gvec_lw_hold(ctx, *text);
+      if (r != GVEC_OK) {
+        return r;
+      }
+    }
+  }
+  else if (s == GSHSCENE_OK) {
+    *text = *none;
+  }
+  if (s == GSHSCENE_ERR_INVALID) { /* characters that are no UTF-8 (a lone surrogate): the run is left without a text */
+    *text = NULL;
+    *none = NULL;
+    return GVEC_OK;
+  }
+  if (s != GSHSCENE_OK) {
+    return s == GSHSCENE_ERR_OOM ? GVEC_ERR_OOM : gvec_lw_refuse(ctx, e, GVEC_LOWER_LIMIT, "the text is past what the waist can carry");
+  }
+  return GVEC_OK;
+}
+
 /* Read the content of the text element `inst` into the characters of `t`, with the decorations of the elements it is inside and without the white space at its end. */
 static GVEC_Result read_content(tctx * t, const GVEC_Svg_Instance * inst) {
   gvec_lw_ctx * ctx = t->lw;
@@ -3842,6 +3978,8 @@ static GVEC_Result text_layout(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst
           continue;
         }
         out->pieces[out->count].run = rect;
+        out->pieces[out->count].text = NULL;
+        out->pieces[out->count].no_text = NULL;
         out->pieces[out->count].inst = rects[k].inst;
         out->pieces[out->count].decoration = true;
         out->pieces[out->count].has_color = rects[k].has_color;
@@ -3853,6 +3991,18 @@ static GVEC_Result text_layout(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst
       }
       continue;
     }
+    /* Where the characters of the glyphs' clusters begin, in order: each cluster ends where the next begins. */
+    size_t * starts = gvec_arena_array(&ctx->arena, glyph_count ? glyph_count : 1, sizeof *starts, sizeof(double));
+    size_t start_count = 0;
+    if (!starts) {
+      return GVEC_ERR_OOM;
+    }
+    for (size_t g = 0; g < glyph_count; g++) {
+      if (!glyphs[g].mark) {
+        starts[start_count++] = glyphs[g].ch;
+      }
+    }
+    qsort(starts, start_count, sizeof *starts, by_character);
     for (size_t g = 0; r == GVEC_OK && g < glyph_count;) {
       size_t h = g + 1;
       /* FL: a glyph of colour pixels is a piece of its own, an image where the others are an outline run (CBDT) */
@@ -3895,6 +4045,7 @@ static GVEC_Result text_layout(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst
         continue;
       }
       const GSHSCENE_Resource * resource = NULL;
+      const GSHSCENE_Resource * text = NULL, * no_text = NULL;
       if (glyphs[g].mark == 2) {
         /* A mark no face has: the shape it names, drawn here. */
         r = synthetic_mark(ctx, e, &glyphs[g], &resource);
@@ -3949,9 +4100,15 @@ static GVEC_Result text_layout(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst
       if (r != GVEC_OK) {
         break;
       }
+      r = run_texts(ctx, e, &t, glyphs, g, h, drawn, starts, start_count, &text, &no_text);
+      if (r != GVEC_OK) {
+        break;
+      }
       }
       gvec_lw_text_piece * piece = &out->pieces[out->count];
       piece->run = resource;
+      piece->text = text;
+      piece->no_text = no_text;
       piece->inst = st->inst;
       piece->decoration = false;
       /* An emphasis mark is painted with `text-emphasis-color` alone; a character's glyphs with the span's fill and stroke. */

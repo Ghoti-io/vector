@@ -336,3 +336,68 @@ int main(int argc, char ** argv) {
   ::testing::InitGoogleTest(&argc, argv);
   return RUN_ALL_TESTS();
 }
+
+/** Each run of glyphs of `list`, pictures included: its text, its clusters and `;`, `-` for a text of no characters, `?` for none. */
+static std::string RunTexts(const GSHSCENE_List * list) {
+  std::string out;
+  for (size_t i = 0; i < gshscene_list_count(list); i++) {
+    const GSHSCENE_Item * item = nullptr;
+    GSHSCENE_Run_Text t;
+    if (gshscene_list_item(list, i, &item) != GSHSCENE_OK || !item->resource) {
+      continue;
+    }
+    if (gshscene_resource_kind(item->resource) == GSHSCENE_RESOURCE_PICTURE) {
+      out += RunTexts(gshscene_resource_picture(item->resource));
+    }
+    if (gshscene_resource_kind(item->resource) != GSHSCENE_RESOURCE_GLYPH_RUN) {
+      continue;
+    }
+    if (!item->text || gshscene_resource_run_text(item->text, &t) != GSHSCENE_OK) {
+      out += "?;";
+    }
+    else if (!t.length) {
+      out += "-;";
+    }
+    else {
+      out += std::string(t.text, t.length) + "[";
+      for (size_t k = 0; k < t.cluster_count; k++) {
+        out += (k ? "," : "") + std::to_string(t.clusters[k]);
+      }
+      out += "];";
+    }
+  }
+  return out;
+}
+
+TEST(LowerRunText, ALigatureCombiningMarksAndRightToLeftTextKeepTheirCharacters) {
+  Fonts f;
+  Face gsub("tests/data/fonts-features/layout-gsub.ttf"), joined("tests/data/text-diff/fonts/arabic-join.ttf");
+  Page page;
+  page.families["Liga"] = {Plain(gsub)};
+  page.families["Arabic"] = {Plain(joined)};
+  auto texts = [&](const std::string & attributes, const std::string & content) {
+    Lowered l;
+    Lower(f, page, Text("x=\"10\" y=\"100\" " + attributes, content), l);
+    EXPECT_EQ(RunTexts(l.emitted), RunTexts(l.list)) << "the retained scene carries them too";
+    return RunTexts(l.list);
+  };
+  EXPECT_EQ(texts("font-family=\"Liga\"", "fi"), "fi[0];") << "one glyph of two characters";
+  EXPECT_EQ(texts("", "A\xCC\x81\x42"), "A\xCC\x81\x42[0,0,3];") << "a mark is of its base's cluster";
+  EXPECT_EQ(texts("font-family=\"Arabic\" direction=\"rtl\"", "\xD8\xA8\xD8\xA8\xD8\xA8"), "\xD8\xA8\xD8\xA8\xD8\xA8[4,2,0];")
+      << "the characters in logical order, the glyphs as they are drawn";
+}
+
+TEST(LowerRunText, TheCharactersAreGivenOnceWhereARunIsDrawnMoreThanOnce) {
+  Fonts f;
+  Page page;
+  auto texts = [&](const std::string & attributes, const std::string & content) {
+    Lowered l;
+    Lower(f, page, Text("x=\"10\" y=\"100\" " + attributes, content), l);
+    EXPECT_EQ(RunTexts(l.emitted), RunTexts(l.list)) << "the retained scene carries them too";
+    return RunTexts(l.list);
+  };
+  page.fallback = nullptr;
+  EXPECT_EQ(texts("fill=\"black\" stroke=\"red\"", "AB"), "AB[0,1];-;");
+  EXPECT_EQ(texts("fill=\"black\" stroke=\"red\" paint-order=\"stroke\"", "AB"), "-;AB[0,1];");
+  EXPECT_EQ(texts("fill=\"none\" stroke=\"red\"", "AB"), "AB[0,1];");
+}
