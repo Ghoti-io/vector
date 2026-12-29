@@ -691,9 +691,11 @@ TEST(LowerAnimate, AKeywordAttributeIsDiscrete) {
   At(body, 600, after);
   GSHSCENE_Gradient g;
   ASSERT_EQ(gshscene_resource_gradient(FirstFill(before)->paint.resource, &g), GSHSCENE_OK);
-  EXPECT_EQ(g.extend, (uint32_t) GSHSCENE_EXTEND_PAD);
+  EXPECT_EQ(g.extend_start, (uint32_t) GSHSCENE_EXTEND_PAD);
+  EXPECT_EQ(g.extend_end, (uint32_t) GSHSCENE_EXTEND_PAD);
   ASSERT_EQ(gshscene_resource_gradient(FirstFill(after)->paint.resource, &g), GSHSCENE_OK);
-  EXPECT_EQ(g.extend, (uint32_t) GSHSCENE_EXTEND_REPEAT);
+  EXPECT_EQ(g.extend_start, (uint32_t) GSHSCENE_EXTEND_REPEAT);
+  EXPECT_EQ(g.extend_end, (uint32_t) GSHSCENE_EXTEND_REPEAT);
 }
 
 TEST(LowerAnimate, AStaticLoweringSamplesNoCssAnimation) {

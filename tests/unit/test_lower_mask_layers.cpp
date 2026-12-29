@@ -97,7 +97,8 @@ TEST(LowerMaskLayers, ALinearGradientIsAnAlphaMaskOfTheElementsBox) {
   ASSERT_TRUE(GradientOf(fill, g));
   EXPECT_EQ(g.kind, (uint32_t) GSHSCENE_GRADIENT_LINEAR);
   EXPECT_EQ(g.premultiplied, (uint32_t) 1) << "CSS gradients interpolate premultiplied";
-  EXPECT_EQ(g.extend, (uint32_t) GSHSCENE_EXTEND_PAD);
+  EXPECT_EQ(g.extend_start, (uint32_t) GSHSCENE_EXTEND_PAD);
+  EXPECT_EQ(g.extend_end, (uint32_t) GSHSCENE_EXTEND_PAD);
   EXPECT_NEAR(g.p0[0], 0.0, 1e-9);
   EXPECT_NEAR(g.p1[0], 40.0, 1e-9) << "the line is the tile's width";
   EXPECT_NEAR(g.p0[1], 10.0, 1e-9);
@@ -164,7 +165,8 @@ TEST(LowerMaskLayers, ARepeatingGradientRepeatsItsStops) {
   ASSERT_TRUE(m.has_mask);
   GSHSCENE_Gradient g;
   ASSERT_TRUE(GradientOf(FillsOf(m)[0], g));
-  EXPECT_EQ(g.extend, (uint32_t) GSHSCENE_EXTEND_REPEAT);
+  EXPECT_EQ(g.extend_start, (uint32_t) GSHSCENE_EXTEND_REPEAT);
+  EXPECT_EQ(g.extend_end, (uint32_t) GSHSCENE_EXTEND_REPEAT);
   EXPECT_NEAR(g.p1[0] - g.p0[0], 10.0, 1e-9) << "the period is the span of the stops";
 }
 
@@ -258,7 +260,8 @@ TEST(LowerMaskLayers, AConicGradientIsTheWaistsSweepFromTheTopClockwise) {
   EXPECT_EQ(g.angle_unit, (uint32_t) GSHGEOM_ANGLE_DEGREES);
   EXPECT_NEAR(g.a0, 0.0, 1e-9) << "CSS starts at the top; the sweep at +x: from 90deg is the sweep's 0";
   EXPECT_NEAR(g.a1, 360.0, 1e-9);
-  EXPECT_EQ(g.extend, (uint32_t) GSHSCENE_EXTEND_REPEAT) << "the turn wraps";
+  EXPECT_EQ(g.extend_start, (uint32_t) GSHSCENE_EXTEND_REPEAT) << "the turn wraps";
+  EXPECT_EQ(g.extend_end, (uint32_t) GSHSCENE_EXTEND_REPEAT) << "the turn wraps";
   EXPECT_NEAR(g.center[0], 10.0, 1e-9) << "25% of a 40 wide tile";
   EXPECT_NEAR(g.center[1], 10.0, 1e-9);
   Masked top;

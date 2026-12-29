@@ -881,7 +881,7 @@ static GVEC_Result make_gradient(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * in
   }
   g->map = identity;
   g->premultiplied = 1;
-  g->extend = repeating ? GSHSCENE_EXTEND_REPEAT : GSHSCENE_EXTEND_PAD;
+  g->extend_start = g->extend_end = repeating ? GSHSCENE_EXTEND_REPEAT : GSHSCENE_EXTEND_PAD;
   GVEC_Result r;
   char method[96];
   method[0] = '\0';
@@ -1167,7 +1167,7 @@ static GVEC_Result make_gradient(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * in
     g->angle_unit = GSHGEOM_ANGLE_DEGREES;
     g->a0 = a0;
     g->a1 = a0 + 360.0 * (end - start);
-    g->extend = GSHSCENE_EXTEND_REPEAT;
+    g->extend_start = g->extend_end = GSHSCENE_EXTEND_REPEAT;
   }
   bool expanded;
   r = expand_stops(ctx, inst, e, stops, method[0] ? method : NULL, offset_start, offset_end, &expanded);

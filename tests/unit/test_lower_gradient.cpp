@@ -56,7 +56,8 @@ TEST(LowerGradient, ALinearGradientIsPlacedInTheBoundingBoxByDefault) {
   EXPECT_EQ(g.g.map.m[1][1], 40.0);
   EXPECT_EQ(g.g.map.t[0], 20.0);
   EXPECT_EQ(g.g.map.t[1], 20.0);
-  EXPECT_EQ(g.g.extend, (uint32_t) GSHSCENE_EXTEND_PAD);
+  EXPECT_EQ(g.g.extend_start, (uint32_t) GSHSCENE_EXTEND_PAD);
+  EXPECT_EQ(g.g.extend_end, (uint32_t) GSHSCENE_EXTEND_PAD);
   EXPECT_EQ(g.stops.size(), (size_t) 2);
 }
 
@@ -95,7 +96,8 @@ TEST(LowerGradient, TheSpreadMethodIsTheExtendMode) {
     ASSERT_TRUE(Lower(std::string("<linearGradient id=\"g\" spreadMethod=\"") + c.word + "\">" + kStops + "</linearGradient>", l));
     Gradient g;
     ASSERT_TRUE(Read(l, g));
-    EXPECT_EQ(g.g.extend, c.extend) << c.word;
+    EXPECT_EQ(g.g.extend_start, c.extend) << c.word;
+    EXPECT_EQ(g.g.extend_end, c.extend) << c.word;
   }
 }
 
@@ -189,7 +191,8 @@ TEST(LowerGradient, AReferenceChainGivesAttributesAndStopsFromTheFirstThatHasThe
   EXPECT_EQ(g.g.p0[0], 0.25) << "x1 from b";
   EXPECT_EQ(g.g.p1[0], 0.5) << "x2 from g itself, which wins over b's";
   EXPECT_EQ(g.g.p1[1], 1.0) << "y2 from c";
-  EXPECT_EQ(g.g.extend, (uint32_t) GSHSCENE_EXTEND_REPEAT);
+  EXPECT_EQ(g.g.extend_start, (uint32_t) GSHSCENE_EXTEND_REPEAT);
+  EXPECT_EQ(g.g.extend_end, (uint32_t) GSHSCENE_EXTEND_REPEAT);
   EXPECT_EQ(g.stops.size(), (size_t) 2) << "the stops of c";
 }
 
@@ -203,7 +206,8 @@ TEST(LowerGradient, ARadialGradientTakesOnlyTheStopsAndSharedAttributesOfALinear
   EXPECT_EQ(g.g.kind, (uint32_t) GSHSCENE_GRADIENT_RADIAL);
   EXPECT_EQ(g.g.c1[0], 0.5);
   EXPECT_EQ(g.g.r1, 0.5);
-  EXPECT_EQ(g.g.extend, (uint32_t) GSHSCENE_EXTEND_REFLECT);
+  EXPECT_EQ(g.g.extend_start, (uint32_t) GSHSCENE_EXTEND_REFLECT);
+  EXPECT_EQ(g.g.extend_end, (uint32_t) GSHSCENE_EXTEND_REFLECT);
   EXPECT_EQ(g.stops.size(), (size_t) 2);
 }
 
