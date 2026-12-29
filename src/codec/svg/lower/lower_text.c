@@ -1370,7 +1370,7 @@ static GVEC_Result preserves(gvec_lw_ctx * ctx, const GVEC_Svg_Instance * inst, 
   return r;
 }
 
-static void add_characters_as_written(tctx * t, const char * text, size_t n, int preserve, uint32_t style, const uint32_t * sources);
+static void add_characters_as_written(tctx * t, const char * text, size_t n, int preserve, uint32_t style, const uint32_t * sources, const uint32_t * written);
 
 /* Whether the character before is of a word (a letter, a number or a mark): the next letter then does not begin one. */
 static bool word_character(uint32_t cp) {
@@ -1383,15 +1383,16 @@ static bool word_character(uint32_t cp) {
 static void add_characters(tctx * t, const char * text, size_t n, size_t from, size_t to, int preserve, uint32_t style) {
   const tstyle * st = &t->styles[style];
   if ((st->transform == 0 && !st->full_width) || from >= to) {
-    add_characters_as_written(t, text + from, to - from, preserve, style, NULL);
+    add_characters_as_written(t, text + from, to - from, preserve, style, NULL, NULL);
     return;
   }
   uint32_t * cps = gvec_arena_array(&t->lw->arena, n * GUNI_CASE_MAX_EXPANSION + 1, sizeof *cps, sizeof *cps);
   uint32_t * source = gvec_arena_array(&t->lw->arena, n + 1, sizeof *source, sizeof *source);
   uint32_t * made_from = gvec_arena_array(&t->lw->arena, n * GUNI_CASE_MAX_EXPANSION + 1, sizeof *made_from, sizeof *made_from);
+  uint32_t * written = gvec_arena_array(&t->lw->arena, n * GUNI_CASE_MAX_EXPANSION + 1, sizeof *written, sizeof *written);
   char * bytes = gvec_arena_array(&t->lw->arena, n * GUNI_CASE_MAX_EXPANSION * 4 + 1, 1, 1);
-  if (!cps || !source || !made_from || !bytes) {
-    add_characters_as_written(t, text + from, to - from, preserve, style, NULL);
+  if (!cps || !source || !made_from || !written || !bytes) {
+    add_characters_as_written(t, text + from, to - from, preserve, style, NULL, NULL);
     return;
   }
   size_t count = 0, first = 0, last = 0;
@@ -1427,6 +1428,7 @@ static void add_characters(tctx * t, const char * text, size_t n, size_t from, s
         cp = cp >= 0x21 && cp <= 0x7E ? cp + 0xFEE0 : cp; /* a space stays, for the white space to collapse */
       }
       made_from[out] = t->source + (uint32_t) (i - first);
+      written[out] = k ? GVEC_LW_NOT_WRITTEN : cp != source[i] ? source[i] : 0;
       cps[out++] = cp;
     }
   }
@@ -1435,7 +1437,7 @@ static void add_characters(tctx * t, const char * text, size_t n, size_t from, s
     length += guni_utf8_encode(cps[i], bytes + length);
   }
   const uint32_t after = t->source + (uint32_t) (last - first);
-  add_characters_as_written(t, bytes, length, preserve, style, made_from);
+  add_characters_as_written(t, bytes, length, preserve, style, made_from, written);
   t->source = after;
 }
 
@@ -1453,13 +1455,15 @@ static bool segment_break_removed(uint32_t before, uint32_t after) {
   return wide_b && wide_a && guni_script(before) != GUNI_SCRIPT_HANGUL && guni_script(after) != GUNI_SCRIPT_HANGUL;
 }
 
-/* The characters of `text`, white space collapsed. `sources` says which character of the content each was made from; NULL: they are the next ones of the content. */
-static void add_characters_as_written(tctx * t, const char * text, size_t n, int preserve, uint32_t style, const uint32_t * sources) {
+/* The characters of `text`, white space collapsed. `sources` says which character of the content each was made from; NULL: they are the next ones of the
+ * content. `written` is each one's tchar::written; NULL: they are as written. */
+static void add_characters_as_written(tctx * t, const char * text, size_t n, int preserve, uint32_t style, const uint32_t * sources, const uint32_t * written) {
   const uint32_t base = t->source;
   size_t read = 0;
   for (size_t i = 0; i < n;) {
     t->source = base + (uint32_t) read + 1;
     const uint32_t source = sources ? sources[read] : base + (uint32_t) read;
+    const uint32_t original = written ? written[read] : 0;
     read++;
     unsigned char c = (unsigned char) text[i];
     uint32_t cp;
@@ -1548,6 +1552,7 @@ static void add_characters_as_written(tctx * t, const char * text, size_t n, int
     }
     t->chars[t->count].cp = cp;
     t->chars[t->count].source = source;
+    t->chars[t->count].written = original;
     t->chars[t->count].newline = newline;
     t->chars[t->count].tab = tab;
     t->chars[t->count].line_start = false;
@@ -3056,11 +3061,14 @@ static GVEC_Result run_texts(gvec_lw_ctx * ctx, const GVEC_Svg_Element * e, cons
       end = owners[k].ch;
     }
     for (size_t c = owners[k].ch; c < end; c++) {
-      if (!t->chars[c].newline && t->styles[t->chars[c].style].size != 0) {
-        length += guni_utf8_encode(t->chars[c].cp, bytes + length);
+      const tchar * ch = &t->chars[c];
+      if (!ch->newline && t->styles[ch->style].size != 0 && ch->written != GVEC_LW_NOT_WRITTEN) {
+        length += guni_utf8_encode(ch->written ? ch->written : ch->cp, bytes + length);
       }
     }
-    owners[k].start = (uint32_t) begin;
+    /* What `text-transform` made of one character with the one before shares its cluster: the drawn glyphs stand for it together. */
+    const bool joined = k && owners[k - 1].ch + 1 == owners[k].ch && t->chars[owners[k].ch].written == GVEC_LW_NOT_WRITTEN;
+    owners[k].start = joined ? owners[k - 1].start : (uint32_t) begin;
     if (length > begin) {
       last = begin;
     }

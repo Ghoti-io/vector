@@ -413,3 +413,24 @@ TEST(LowerRunText, TheHyphenOfABrokenLineIsTheSoftHyphenAndAWrittenOneIsItself) 
   EXPECT_EQ(texts("AB&#xAD;AB"), "AB\xC2\xAD" "AB[0,1,2,4,5];") << "one soft hyphen, under the drawn hyphen";
   EXPECT_EQ(texts("AB-AB"), "AB-AB[0,1,2,3,4];");
 }
+
+/* CSS Text 3, 2: text-transform changes what is drawn and no character of the content, so the runs carry the content's. */
+TEST(LowerRunText, TransformedTextKeepsTheCharactersOfTheContent) {
+  Fonts f;
+  Page page;
+  auto texts = [&](const std::string & attributes, const std::string & content) {
+    Lowered l;
+    Lower(f, page, Text("x=\"10\" y=\"100\" " + attributes, content), l);
+    EXPECT_EQ(RunTexts(l.emitted), RunTexts(l.list)) << "the retained scene carries them too";
+    return RunTexts(l.list);
+  };
+  EXPECT_EQ(texts("style=\"text-transform: uppercase\"", "ab"), "ab[0,1];");
+  EXPECT_EQ(texts("style=\"text-transform: lowercase\"", "AB"), "AB[0,1];");
+  EXPECT_EQ(texts("style=\"text-transform: capitalize\"", "ab cd"), "ab cd[0,1,2,3,4];");
+  EXPECT_EQ(texts("style=\"text-transform: full-width\"", "ab"), "ab[0,1];");
+  EXPECT_EQ(texts("style=\"text-transform: uppercase\"", "a\xC3\x9Fz"), "a\xC3\x9Fz[0,1,1,3];") << "the two letters one character makes are one cluster";
+  EXPECT_EQ(texts("style=\"text-transform: uppercase\"", "a\xC3\x9F"), "a\xC3\x9F[0,1,1];") << "and at the end of the run";
+  EXPECT_EQ(texts("lang=\"tr\" style=\"text-transform: uppercase\"", "i\xC4\xB1"), "i\xC4\xB1[0,1];");
+  EXPECT_EQ(texts("", "<tspan style=\"text-transform: uppercase\">a</tspan>  b"), "a[0]; b[0,1];") << "white space collapses as without it";
+  EXPECT_EQ(texts("style=\"inline-size: 200px; text-transform: uppercase\"", "ab&#xAD;ab"), "ab\xC2\xAD" "ab[0,1,2,4,5];");
+}

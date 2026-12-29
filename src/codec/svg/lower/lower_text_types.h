@@ -197,10 +197,14 @@ static inline bool same_font(const tstyle * a, const tstyle * b) {
   return true;
 }
 
+/** tchar::written of a character that stands for nothing of its own in the content. */
+#define GVEC_LW_NOT_WRITTEN UINT32_MAX
+
 typedef struct tchar {
   uint32_t cp;
   uint32_t style;
   uint32_t source;    ///< Which character of the text's content, as it is written, it was made from: the same in the two readings of a wrapped text with a `::first-line`.
+  uint32_t written;   ///< Where `text-transform` made `cp` of another character, that character, which a copy of the text has; ::GVEC_LW_NOT_WRITTEN for the second and later characters made of one; 0: `cp` itself.
   bool has_x, has_y, has_dy, has_rotate;
   bool chunk_start;   ///< A textPath begins or ends before the character: a new chunk.
   bool newline;       ///< A line feed the white space keeps: a forced line break (CSS Text 3, 5.1), with no glyph and no room.
