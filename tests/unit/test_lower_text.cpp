@@ -214,6 +214,31 @@ TEST(LowerText, ALineBreakInTheTextIsASpaceExceptBetweenWideCharactersOrBesideAZ
   EXPECT_EQ(glyphs("\u4EBA \n \u4EBA"), (size_t) 2) << "with the spaces about it";
   EXPECT_EQ(glyphs("\u4EBA\nA"), (size_t) 3) << "an ideograph and a Latin letter: a space";
   EXPECT_EQ(glyphs("A\u200B\nB"), (size_t) 3) << "after a zero width space: removed (A, the zero width space, B)";
+  EXPECT_EQ(glyphs("A\n\u200BB"), (size_t) 3) << "before one too";
+  EXPECT_EQ(glyphs("\u2E80\n\u4EBA"), (size_t) 2) << "the space-discarding set: a radical beside an ideograph";
+  EXPECT_EQ(glyphs("\uD55C\n\uAE00"), (size_t) 3) << "Hangul keeps its space";
+  EXPECT_EQ(glyphs("\u201C\n\u4EBA"), (size_t) 3) << "ambiguous punctuation, no content language";
+  EXPECT_EQ(glyphs("<tspan xml:lang=\"ja\">\u201C\n\u4EBA</tspan>"), (size_t) 2) << "the same in Japanese";
+  EXPECT_EQ(glyphs("\u4EBA\u00AD\n\u4EBA"), glyphs("\u4EBA\u00AD\u4EBA")) << "a soft hyphen is passed over";
+  EXPECT_EQ(glyphs("\u4EBA\n<tspan>\u4EBA</tspan>"), (size_t) 2) << "the next character is in another element";
+  EXPECT_EQ(glyphs("<tspan>\u4EBA\n</tspan>\u4EBA"), (size_t) 2) << "the break ends its element";
+  EXPECT_EQ(glyphs("<tspan>\u4EBA </tspan><tspan>\n</tspan><tspan> \u4EBA</tspan>"), (size_t) 2) << "a run of white space over three";
+  EXPECT_EQ(glyphs("<tspan>A\n</tspan>\u4EBA"), (size_t) 3) << "a Latin letter before keeps it";
+  EXPECT_EQ(glyphs("\u4EBA<tspan xml:space=\"preserve\"> </tspan>\n\u4EBA"), (size_t) 3) << "a preserved space stays";
+  /* The lists of an element that follows a removed break are of its own characters. */
+  Lowered moved;
+  GSHSCENE_Glyph_Run run;
+  ASSERT_TRUE(LowerText(f, "y=\"50\"", "\u4EBA\n<tspan dy=\"7\">\u4EBA</tspan>", moved));
+  std::vector<double> ys;
+  for (size_t i = 0; i < moved.Items(); i++) {
+    if (ReadRun(moved, i, run)) {
+      for (size_t g = 0; g < run.glyph_count; g++) {
+        ys.push_back(run.glyphs[g].y);
+      }
+    }
+  }
+  ASSERT_EQ(ys.size(), (size_t) 2);
+  EXPECT_EQ(ys[1] - ys[0], 7.0);
 }
 
 TEST(LowerText, WhiteSpaceIsCollapsedUnlessItIsPreserved) {

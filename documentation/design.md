@@ -646,10 +646,11 @@ makes none.
 **H21 Text: fonts, chunks and glyph runs.** The caller gives the fonts (`GVEC_Fonts` over a `GFNT_FontSet`; the library scans nothing and reads no
 environment, so a drawing of text is a function of the document and the fonts). The content of a `text` element is read in tree order into
 characters: a text node's, with the white space of `xml:space` (stripped at the ends, runs collapsed, the collapse running on across spans and
-after a preserved space; a newline is a segment break, which CSS Text 3 4.1.3 makes a space, or removes with the spaces about it after or before a zero
-width space and between two East Asian wide, full-width or half-width characters that are not Hangul: SVG 2's `white-space` and its user-agent sheet,
-which maps only `xml:space="preserve"`, replace SVG 1.1's removal of every newline, and both browsers draw a space; Firefox removes the break where
-those rules say and Chromium makes it a space there too), and each `tspan` and `a` (a span that is not displayed, or whose conditions fail, adds nothing). Each
+after a preserved space; a newline is a segment break, which CSS Text 3 4.1.3 makes a space or removes with the white space about it, by the rule the paragraph layout applies to every
+segment break (`glayinline_segment_break_removed()`: beside a zero width space, between two characters of the space-discarding set or of East Asian
+wide, full-width or half-width characters that are not Hangul, and beside ambiguous-width punctuation in Chinese or Japanese), looking past default
+ignorable characters and across spans: SVG 2's `white-space` and its user-agent sheet, which maps only `xml:space="preserve"`, replace SVG 1.1's
+removal of every newline; Chromium draws a space everywhere and Firefox removes the break between wide characters), and each `tspan` and `a` (a span that is not displayed, or whose conditions fail, adds nothing). Each
 character knows the span it is in, and the `x`, `y`, `dx` and `dy` lists of the elements apply to the characters of their own content in order (a character is a Unicode code point, as SVG 2 section 11.1.1 says: one beyond plane 0 takes one value, not two; the references index by UTF-16 unit and so differ on such text),
 an inner list after an outer one so that it wins. A character with an absolute `x` or `y` begins a **text chunk** (as does the start of the text),
 at that position, the other coordinate continuing from the pen. A chunk is one paragraph of the paragraph layout (`layout-inline`: the CSS text layout step

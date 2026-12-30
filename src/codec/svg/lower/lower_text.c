@@ -1441,18 +1441,65 @@ static void add_characters(tctx * t, const char * text, size_t n, size_t from, s
   t->source = after;
 }
 
-/* Whether a segment break between `before` and `after` (0 for none) is removed rather than made a space (CSS Text 3, 4.1.3). */
-static bool segment_break_removed(uint32_t before, uint32_t after) {
-  if (before == 0x200B || after == 0x200B) {
-    return true;
+/* A position past a character that is taken out moves back with what followed it. */
+static void shift_position(size_t * position, size_t at) {
+  if (*position != SIZE_MAX && *position > at) {
+    --*position;
   }
-  if (before == 0 || after == 0) {
-    return false;
+}
+
+/* Take the character at `at` out of the text, and out of every range of characters recorded so far. */
+static void drop_character(tctx * t, size_t at) {
+  const bool chunk_start = t->chars[at].chunk_start;
+  memmove(t->chars + at, t->chars + at + 1, (t->count - at - 1) * sizeof *t->chars);
+  t->count--;
+  if (chunk_start) {
+    if (at < t->count) {
+      t->chars[at].chunk_start = true;
+    }
+    else {
+      t->pending_break = true;
+    }
   }
-  const GUNI_EastAsianWidth wb = guni_east_asian_width(before), wa = guni_east_asian_width(after);
-  const bool wide_b = wb == GUNI_EAW_F || wb == GUNI_EAW_W || wb == GUNI_EAW_H;
-  const bool wide_a = wa == GUNI_EAW_F || wa == GUNI_EAW_W || wa == GUNI_EAW_H;
-  return wide_b && wide_a && guni_script(before) != GUNI_SCRIPT_HANGUL && guni_script(after) != GUNI_SCRIPT_HANGUL;
+  for (size_t i = 0; i < t->list_count; i++) {
+    shift_position(&t->lists[i].start, at);
+    shift_position(&t->lists[i].end, at);
+  }
+  for (size_t i = 0; i < t->decor_count; i++) {
+    shift_position(&t->decors[i].start, at);
+    shift_position(&t->decors[i].end, at);
+  }
+  for (size_t i = 0; i < t->length_count; i++) {
+    shift_position(&t->lengths[i].start, at);
+    shift_position(&t->lengths[i].end, at);
+  }
+  shift_position(&t->punctuation_start, at);
+  shift_position(&t->punctuation_end, at);
+  shift_position(&t->line_end, at);
+}
+
+/* Whether a character is passed over when the segment break rule looks beside a break: a default ignorable one, but U+200B, which the rule asks about. */
+static bool passed_over(uint32_t cp) {
+  return cp != 0x200B && guni_has_property(cp, GUNI_PROP_DEFAULT_IGNORABLE_CODE_POINT);
+}
+
+/* The segment break transformation (CSS Text 3, 4.1.3), which SVG 2 takes through `white-space`: `after` is the first character that follows a collapsible
+ * space made of a segment break, and the break is removed, with its space, where layout-inline's rule says so of the characters on its two sides, in the
+ * content language of the break. The characters may be of different text nodes and elements. */
+static void resolve_break(tctx * t, uint32_t after) {
+  if (!t->open_break || passed_over(after)) {
+    return;
+  }
+  const size_t at = t->open_break - 1;
+  t->open_break = 0;
+  size_t back = at;
+  while (back > 0 && passed_over(t->chars[back - 1].cp)) {
+    back--;
+  }
+  if (back > 0 && glayinline_segment_break_removed(t->chars[back - 1].cp, after, t->styles[t->chars[at].style].content_language)) {
+    drop_character(t, at);
+    t->last_space = false;
+  }
 }
 
 /* The characters of `text`, white space collapsed. `sources` says which character of the content each was made from; NULL: they are the next ones of the
@@ -1489,49 +1536,28 @@ static void add_characters_as_written(tctx * t, const char * text, size_t n, int
     if (cp == '\r') {
       continue;
     }
-    if (cp == '\n' && preserve == 0) {
-      /* A segment break where white space collapses (CSS Text 3, 4.1.3, which SVG 2 takes through `white-space`: its user-agent sheet maps only
-       * `xml:space="preserve"`, so SVG 1.1's removal of newlines is not SVG 2's): with the collapsible spaces about it, it is removed after a zero
-       * width space or before one, and between two East Asian wide, full-width or half-width characters neither of which is Hangul; elsewhere it
-       * is a space. */
-      size_t j = i, passed = 0;
-      uint32_t next = 0;
-      while (j < n) {
-        uint32_t c2 = 0;
-        size_t used = guni_utf8_decode(text + j, n - j, &c2, NULL);
-        if (used == 0) {
-          break;
-        }
-        if (c2 != ' ' && c2 != '\t' && c2 != '\n' && c2 != '\r') {
-          next = c2;
-          break;
-        }
-        j += used;
-        passed++;
-      }
-      size_t back = t->count;
-      while (back > 0 && t->chars[back - 1].cp == ' ') {
-        back--;
-      }
-      const uint32_t before = back > 0 ? t->chars[back - 1].cp : 0;
-      if (segment_break_removed(before, next)) {
-        if (t->count > back && t->count > 0 && t->chars[t->count - 1].cp == ' ') {
-          t->count = back; /* the space before it goes with it */
-        }
-        t->last_space = t->count == 0 || (t->count > 0 && t->chars[t->count - 1].cp == ' ');
-        i = j; /* and the spaces after it */
-        read += passed;
-        t->source = base + (uint32_t) read;
-        continue;
-      }
-      /* a space: collapsed below with the white space about it */
-    }
     bool newline = false;
+    const bool segment_break = cp == '\n' && preserve == 0;
     const bool tab = cp == '\t' && preserve == 2; /* elsewhere a tab is turned into a space (CSS Text 4, 3) */
     if (cp == '\n' || cp == '\t' || cp == ' ') {
+      if (preserve != 0) {
+        t->open_break = 0; /* a preserved space or break: nothing is looked for past it */
+      }
       newline = cp == '\n' && preserve >= 2; /* a forced line break; elsewhere a line feed is a space, as `xml:space="preserve"` has it (SVG 2, 11.10.3.2) */
       cp = ' ';
       if (preserve == 0 && (t->last_space || t->count == 0)) {
+        if (segment_break && t->count && t->chars[t->count - 1].collapsible) {
+          t->open_break = t->count; /* the break is in the run of white space that made the space before */
+        }
+        else if (segment_break && t->open_break == 0) {
+          size_t back = t->count;
+          while (back > 0 && passed_over(t->chars[back - 1].cp)) {
+            back--;
+          }
+          if (back > 0 && t->chars[back - 1].collapsible) {
+            t->open_break = back;
+          }
+        }
         continue; /* The leading white space of the text, and each run after a space (a preserved one too), are dropped. */
       }
       if (preserve == 3) {
@@ -1548,8 +1574,13 @@ static void add_characters_as_written(tctx * t, const char * text, size_t n, int
       t->last_space = true;
     }
     else {
+      resolve_break(t, cp);
       t->last_space = false;
     }
+    if (segment_break) {
+      t->open_break = t->count + 1;
+    }
+    t->chars[t->count].collapsible = preserve == 0 && cp == ' ' && !newline && !tab;
     t->chars[t->count].cp = cp;
     t->chars[t->count].source = source;
     t->chars[t->count].written = original;

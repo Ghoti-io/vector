@@ -206,6 +206,7 @@ typedef struct tchar {
   uint32_t source;    ///< Which character of the text's content, as it is written, it was made from: the same in the two readings of a wrapped text with a `::first-line`.
   uint32_t written;   ///< Where `text-transform` made `cp` of another character, that character, which a copy of the text has; ::GVEC_LW_NOT_WRITTEN for the second and later characters made of one; 0: `cp` itself.
   bool has_x, has_y, has_dy, has_rotate;
+  bool collapsible;   ///< A space white space that collapses left, which a segment break in its run may remove.
   bool chunk_start;   ///< A textPath begins or ends before the character: a new chunk.
   bool newline;       ///< A line feed the white space keeps: a forced line break (CSS Text 3, 5.1), with no glyph and no room.
   bool tab;           ///< A tab the white space keeps: room up to the next tab stop (CSS Text 3, 4.1.2), and nothing drawn even where the face's space has an outline.
@@ -313,6 +314,7 @@ typedef struct tctx {
   size_t tpath_count;
   uint32_t current_tpath;
   bool pending_break;
+  size_t open_break; ///< One more than the collapsible space a segment break made whose following character is not known yet; 0 for none.
   bool vertical_lr; ///< ...and the lines go to the right (`vertical-lr`), not to the left.
   bool vertical; ///< `writing-mode` of the text is vertical: the layout is made in a frame turned a quarter, and the glyphs are put back.
   /** A wrapped text (gvec_lw_text_flow() laid it out): its glyphs are placed already, and a text chunk is a line. `line_glyph_end[k]` is the number of glyphs there are

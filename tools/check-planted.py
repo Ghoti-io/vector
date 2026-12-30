@@ -1265,10 +1265,12 @@ PLANTS += [
     ('EM7', 'src/codec/svg/lower/lower_text.c', '    const double m = st->size / 2;', '    const double m = st->size;', 'a mark is drawn at the full size'),
     ('EM8', 'src/codec/svg/lower/lower_text.c', '    RING(0.3 * m, mk->mark_open);', '    RING(0.15 * m, mk->mark_open);', 'a circle is drawn as a dot'),
     # a segment break where white space collapses (design.md H21)
-    ('NL1', 'src/codec/svg/lower/lower_text.c', '      if (segment_break_removed(before, next)) {', '      if (before != 0x110000u && next != 0x110000u) {', 'every line break is removed, as SVG 1.1 did'),
-    ('NL2', 'src/codec/svg/lower/lower_text.c', '  if (before == 0x200B || after == 0x200B) {', '  if (before == 0x200C || after == 0x200C) {', 'a break beside a zero width space is a space'),
-    ('NL3', 'src/codec/svg/lower/lower_text.c', '  return wide_b && wide_a && guni_script(before)', '  return wide_b && wide_a && false && guni_script(before)', 'a break between two ideographs is a space'),
-    ('NL4', 'src/codec/svg/lower/lower_text.c', '        i = j; /* and the spaces after it */', '        (void) j; /* and the spaces after it */', 'the spaces after a removed break are kept'),
+    ('NL1', 'src/codec/svg/lower/lower_text.c', '  if (back > 0 && glayinline_segment_break_removed(', '  if (back > 0) {\n    drop_character(t, at);\n    t->last_space = false;\n  }\n  if (0 && glayinline_segment_break_removed(', 'every line break is removed, as SVG 1.1 did'),
+    ('NL2', 'src/codec/svg/lower/lower_text.c', '  return cp != 0x200B && guni_has_property', '  return guni_has_property', 'a zero width space is passed over beside a break, not asked about'),
+    ('NL3', 'src/codec/svg/lower/lower_text.c', '  if (back > 0 && glayinline_segment_break_removed(', '  if (back > 0 && after == 0x200B && glayinline_segment_break_removed(', 'a break between two ideographs is a space'),
+    ('NL4', 'src/codec/svg/lower/lower_text.c', '          t->open_break = t->count; /* the break is in', '          t->open_break = 0; /* the break is in', 'a break after a collapsible space is not looked at'),
+    ('NL5', 'src/codec/svg/lower/lower_text.c', '    shift_position(&t->lists[i].start, at);\n', '\n', 'a span after a removed break loses the positions of its first character'),
+    ('NL6', 'src/codec/svg/lower/lower_text.c', 't->styles[t->chars[at].style].content_language)', 'GLAYINLINE_CONTENT_LANGUAGE_UNSPECIFIED)', 'the content language is not asked'),
     # text-combine-upright (design.md H30f)
     ('TC2', TS, '          out->x = comb_start + (pg->y - pg->pen_y);\n          out->y = start_y + oy - (pg->x - line->baseline);', '          out->x = comb_start + (pg->y - pg->pen_y);\n          out->y = start_y + oy;', 'a composition is not centered across the column'),
     ('TC3', TS, '          out->advance = comb_first == SIZE_MAX ? em : 0;', '          out->advance = 0;', 'a composition takes no room along the column'),
