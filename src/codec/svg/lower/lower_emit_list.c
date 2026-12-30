@@ -54,6 +54,12 @@ static GVEC_Result scene_failure(gvec_lw_ctx * ctx, const gvec_lw_node * node, G
   return GVEC_ERR_INTERNAL;
 }
 
+/* The item just recorded takes the tag of the element it is drawn for. */
+static GVEC_Result tag_last(const gvec_lw_ctx * ctx, GSHSCENE_List * list, uint32_t site) {
+  const uint32_t tag = gvec_lw_tag(ctx, site);
+  return !tag || gshscene_list_set_tag(list, gshscene_list_count(list) - 1, tag) == GSHSCENE_OK ? GVEC_OK : GVEC_ERR_INTERNAL;
+}
+
 static GVEC_Result emit_use(gvec_lw_ctx * ctx, GSHSCENE_List * list, size_t table, const gvec_lw_node * use) {
   if (use->resource) {
     /* A picture the caller made (a foreignObject's content): it is instanced as it is. */
@@ -62,7 +68,8 @@ static GVEC_Result emit_use(gvec_lw_ctx * ctx, GSHSCENE_List * list, size_t tabl
     if (g != GVEC_OK || done) {
       return g;
     }
-    return gvec_lw_table_add(ctx, table, use->site, 0);
+    g = tag_last(ctx, list, use->site);
+    return g != GVEC_OK ? g : gvec_lw_table_add(ctx, table, use->site, 0);
   }
   GSHSCENE_List * picture_list = NULL;
   GSHSCENE_Result g = gshscene_list_create(ctx->scene_allocator, ctx->scene_limits, ctx->store, &picture_list);
@@ -92,6 +99,9 @@ static GVEC_Result emit_use(gvec_lw_ctx * ctx, GSHSCENE_List * list, size_t tabl
   /* The list holds its own reference to the picture. */
   gshscene_resource_release(picture);
   r = scene_failure(ctx, use, g, &skipped);
+  if (r == GVEC_OK && !skipped) {
+    r = tag_last(ctx, list, use->site);
+  }
   if (r != GVEC_OK || skipped) {
     return r;
   }
@@ -109,6 +119,9 @@ static GVEC_Result emit_nodes(gvec_lw_ctx * ctx, GSHSCENE_List * list, size_t ta
         r = scene_failure(ctx, n, gshscene_list_set_text(list, gshscene_list_count(list) - 1, n->text), &skipped);
       }
       if (r == GVEC_OK && !skipped) {
+        r = tag_last(ctx, list, n->site);
+      }
+      if (r == GVEC_OK && !skipped) {
         r = gvec_lw_table_add(ctx, table, n->site, 0);
       }
       break;
@@ -116,6 +129,9 @@ static GVEC_Result emit_nodes(gvec_lw_ctx * ctx, GSHSCENE_List * list, size_t ta
       r = scene_failure(ctx, n, gshscene_list_stroke_antialias(list, n->resource, n->style, &n->map, &n->paint, n->crisp ? GSHSCENE_ANTIALIAS_NONE : GSHSCENE_ANTIALIAS_AREA, 0, 0.0), &skipped);
       if (r == GVEC_OK && !skipped && n->text) {
         r = scene_failure(ctx, n, gshscene_list_set_text(list, gshscene_list_count(list) - 1, n->text), &skipped);
+      }
+      if (r == GVEC_OK && !skipped) {
+        r = tag_last(ctx, list, n->site);
       }
       if (r == GVEC_OK && !skipped) {
         r = gvec_lw_table_add(ctx, table, n->site, 0);
@@ -135,6 +151,9 @@ static GVEC_Result emit_nodes(gvec_lw_ctx * ctx, GSHSCENE_List * list, size_t ta
       }
       r = scene_failure(ctx, n, gshscene_list_group_push(list, &group, 0, 0.0), &skipped);
       if (r == GVEC_OK && !skipped) {
+        r = tag_last(ctx, list, n->site);
+      }
+      if (r == GVEC_OK && !skipped) {
         r = gvec_lw_table_add(ctx, table, n->site, 0);
         if (r == GVEC_OK) {
           r = emit_nodes(ctx, list, table, n->first);
@@ -150,6 +169,9 @@ static GVEC_Result emit_nodes(gvec_lw_ctx * ctx, GSHSCENE_List * list, size_t ta
     }
     case GVEC_LW_CLIP:
       r = scene_failure(ctx, n, gshscene_list_clip_push(list, n->resource, &n->map, n->rule, 0, 0.0), &skipped);
+      if (r == GVEC_OK && !skipped) {
+        r = tag_last(ctx, list, n->site);
+      }
       if (r == GVEC_OK && !skipped) {
         r = gvec_lw_table_add(ctx, table, n->site, 0);
         if (r == GVEC_OK) {

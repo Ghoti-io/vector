@@ -1353,6 +1353,10 @@ and the map the element is drawn under; the answer is a rectangle and a picture 
 - **F5. The user agent sheet.** SVG 2 (6.8) leaves a `foreignObject`'s `overflow` at `visible`, and Chromium and Firefox both clip its content to the
   rectangle (a block larger than the rectangle is cut at the edge, probed in both), so the sheet here gives it `overflow: hidden`.
 
+## The tags of elements
+
+`GVEC_Lower_Options::tag` gives an element a number, which every item drawn for it carries (ghoti.io shape-scene, "Tags"): its fills and strokes, the push of its group or clip, and the instance of a `use`, in a list and on the node of an edit alike. The items in the picture of a `use` carry the numbers of the elements they are drawn from. The picture of a `foreignObject` is the caller's: it keeps its own tags, and an item of it with none goes with the instance, which has the `foreignObject`'s. With no callback, a lowering is as it is without one.
+
 ## Animation (A1 to A12)
 
 The normative texts are SVG 2's processing modes (conform.html, "Processing modes") and styling 6.6 ("Animation of presentation attributes

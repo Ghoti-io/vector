@@ -196,6 +196,7 @@ static GVEC_Result picture_nodes(gvec_lw_ctx * ctx, GSHSCENE_Edit * edit, uint64
     }
     props.layer = item->layer;
     props.depth = item->depth;
+    props.tag = item->tag;
     GVEC_Result r = put(ctx, edit, parents[open], positions[open], key, site, &props, &id, &skipped);
     if (r != GVEC_OK || skipped) {
       return r;
@@ -232,6 +233,7 @@ static GVEC_Result emit_use(gvec_lw_ctx * ctx, GSHSCENE_Edit * edit, uint64_t gr
   gshscene_node_init(GSHSCENE_NODE_INSTANCE, &instance);
   instance.map = use->map;
   instance.target = container_id;
+  instance.tag = gvec_lw_tag(ctx, use->site);
   uint64_t instance_id = 0;
   r = put(ctx, edit, group, *position + 1, use->key, use->site, &instance, &instance_id, &skipped);
   if (r != GVEC_OK) {
@@ -261,6 +263,7 @@ static GVEC_Result edit_children(gvec_lw_ctx * ctx, GSHSCENE_Edit * edit, uint64
       props.fill_rule = n->rule;
       props.paint = n->paint;
       props.antialias = n->crisp ? GSHSCENE_ANTIALIAS_NONE : GSHSCENE_ANTIALIAS_AREA;
+      props.tag = gvec_lw_tag(ctx, n->site);
       r = put(ctx, edit, group, position, n->key, n->site, &props, &id, &skipped);
       if (r == GVEC_OK && !skipped) {
         position++;
@@ -274,6 +277,7 @@ static GVEC_Result edit_children(gvec_lw_ctx * ctx, GSHSCENE_Edit * edit, uint64
       props.style = n->style;
       props.paint = n->paint;
       props.antialias = n->crisp ? GSHSCENE_ANTIALIAS_NONE : GSHSCENE_ANTIALIAS_AREA;
+      props.tag = gvec_lw_tag(ctx, n->site);
       r = put(ctx, edit, group, position, n->key, n->site, &props, &id, &skipped);
       if (r == GVEC_OK && !skipped) {
         position++;
@@ -298,6 +302,7 @@ static GVEC_Result edit_children(gvec_lw_ctx * ctx, GSHSCENE_Edit * edit, uint64
         props.clip_map = n->map;
         props.clip_rule = n->rule;
       }
+      props.tag = gvec_lw_tag(ctx, n->site);
       r = put(ctx, edit, group, position, n->key, n->site, &props, &id, &skipped);
       if (r == GVEC_OK && !skipped) {
         r = edit_children(ctx, edit, id, n->first);

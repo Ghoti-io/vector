@@ -277,6 +277,11 @@ typedef struct gvec_lw_ctx {
   const GVEC_Svg_Element * external_use; ///< ... and the `use` of the document that names it.
 } gvec_lw_ctx;
 
+/** The tag of the element of site `site` (GVEC_Lower_Options::tag); 0 for none. */
+static inline uint32_t gvec_lw_tag(const gvec_lw_ctx * ctx, uint32_t site) {
+  return ctx->options && ctx->options->tag && site != GVEC_LW_NO_SITE ? ctx->options->tag(ctx->options->tag_user, ctx->sites[site].element) : 0;
+}
+
 /** The key of a node (AD-9): the element's key, the chain of `use` elements above it and the node's role. */
 GVEC_INTERNAL_API uint64_t gvec_lw_key(uint64_t element_key, uint64_t chain, gvec_lw_role role);
 

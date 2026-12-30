@@ -362,6 +362,14 @@ typedef struct GVEC_Page_Font {
  */
 typedef GVEC_Result (*GVEC_Page_Font_Fn)(void * user, const GFNT_FontQuery * query, uint32_t codepoint, GFNT_Tag language, GVEC_Page_Font * out);
 
+/**
+ * The caller's tag of an element (ghoti.io shape-scene list.h, TG1 to TG4): a tagged document's structure element, say, or an artifact.
+ * Every item drawn for the element carries it (a fill, a stroke, the push of its clip or its group, the instance of a `use`), in a
+ * list or on the node of an edit, and the items inside a `use`'s picture carry the tags of the elements they are drawn from. 0: untagged.
+ * It may be asked any number of times for one element, and answers the same each time.
+ */
+typedef uint32_t (*GVEC_Tag_Fn)(void * user, const GVEC_Svg_Element * element);
+
 /** Options for a lowering. Zero-fill it, then set what you need. */
 typedef struct GVEC_Lower_Options {
   uint32_t flags;                        ///< GVEC_LOWER_AT_POSITION, GVEC_LOWER_SET_FOREGROUND, GVEC_LOWER_MARKER_CLOSED_ENDS_OPEN, GVEC_LOWER_GRADIENT_NO_STOPS_USES_FALLBACK.
@@ -460,6 +468,10 @@ typedef struct GVEC_Lower_Options {
    */
   GVEC_Page_Font_Fn page_font;
   void * page_font_user;
+  /** The tags of the elements (GVEC_Tag_Fn), NULL for none; `tag_user` is its first argument. The content of a `foreignObject` keeps the
+   *  tags its picture has; an item of it with none goes with the instance that draws the picture, which has the `foreignObject`'s. */
+  GVEC_Tag_Fn tag;
+  void * tag_user;
   uint8_t _reserved[8];                  ///< Zero.
 } GVEC_Lower_Options;
 

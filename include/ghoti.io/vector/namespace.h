@@ -117,6 +117,7 @@
 #define GVEC_Svg_Unit GHOTIIO_VECTOR(GVEC_Svg_Unit)
 #define GVEC_Svg_Value_Kind GHOTIIO_VECTOR(GVEC_Svg_Value_Kind)
 #define GVEC_Svg_View_Box GHOTIIO_VECTOR(GVEC_Svg_View_Box)
+#define GVEC_Tag_Fn GHOTIIO_VECTOR(GVEC_Tag_Fn)
 #define GVEC_Transport GHOTIIO_VECTOR(GVEC_Transport)
 
 /* Internal functions and objects (the src internal headers), for the tests. */
